@@ -306,7 +306,7 @@
     "message": "प्रति पंक्ति एक रिले URL (या कॉमा से अलग)। Nostrconnect के ज़रिए कनेक्शन के लिए QR/URI बनाते समय उपयोग किया जाता है।"
   },
   "settingsNostrConnectRelaysPlaceholder": {
-    "message": "wss://relay.nsec.app"
+    "message": "wss://auth.nostr1.com"
   },
   "settingsSpecifyNostrConnectRelays": {
     "message": "Nostrconnect रिले निर्दिष्ट करें"

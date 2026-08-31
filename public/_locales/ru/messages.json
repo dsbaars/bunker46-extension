@@ -306,7 +306,7 @@
     "message": "Один URL ретранслятора на строку (или через запятую). Используются при создании QR/URI для подключения через Nostrconnect."
   },
   "settingsNostrConnectRelaysPlaceholder": {
-    "message": "wss://relay.nsec.app"
+    "message": "wss://auth.nostr1.com"
   },
   "settingsSpecifyNostrConnectRelays": {
     "message": "Указать ретрансляторы Nostrconnect"

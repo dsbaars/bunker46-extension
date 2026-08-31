@@ -306,7 +306,7 @@
     "message": "فی لائن ایک ریلے URL (یا کوما سے الگ)۔ Nostrconnect کے ذریعے کنیکشن کے لیے QR/URI بناتے وقت استعمال ہوتا ہے۔"
   },
   "settingsNostrConnectRelaysPlaceholder": {
-    "message": "wss://relay.nsec.app"
+    "message": "wss://auth.nostr1.com"
   },
   "settingsSpecifyNostrConnectRelays": {
     "message": "nostrconnect ریلیز مخصوص کریں"

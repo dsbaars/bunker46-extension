@@ -306,7 +306,7 @@
     "message": "1 行に 1 つのリレー URL（またはカンマ区切り）。Nostrconnect 経由の接続用 QR/URI 生成時に使用されます。"
   },
   "settingsNostrConnectRelaysPlaceholder": {
-    "message": "wss://relay.nsec.app"
+    "message": "wss://auth.nostr1.com"
   },
   "settingsSpecifyNostrConnectRelays": {
     "message": "Nostrconnect リレーを指定"

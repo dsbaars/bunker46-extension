@@ -306,7 +306,7 @@
     "message": "Jedna URL prenosového uzla na riadok (alebo oddelené čiarkou). Používa sa pri generovaní QR/URI na pripojenie cez Nostrconnect."
   },
   "settingsNostrConnectRelaysPlaceholder": {
-    "message": "wss://relay.nsec.app"
+    "message": "wss://auth.nostr1.com"
   },
   "settingsSpecifyNostrConnectRelays": {
     "message": "Zadať Nostrconnect prenosové uzly"

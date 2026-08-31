@@ -28,7 +28,7 @@ const connected = ref(false);
 const signerPubkey = ref('');
 const signerRelays = ref<string[]>([]);
 const baseUrl = ref('http://localhost:5173');
-const nostrConnectRelaysInput = ref('wss://relay.nsec.app');
+const nostrConnectRelaysInput = ref('wss://auth.nostr1.com');
 const privacyMode = ref(false);
 const showNostrBadge = ref(true);
 const useBunker46 = ref(false);
@@ -358,7 +358,7 @@ async function loadState() {
     if (Array.isArray(relays) && relays.length > 0) {
       nostrConnectRelaysInput.value = relays.join('\n');
     } else {
-      nostrConnectRelaysInput.value = 'wss://relay.nsec.app';
+      nostrConnectRelaysInput.value = 'wss://auth.nostr1.com';
     }
     privacyMode.value = stored.privacyMode === true;
     showNostrBadge.value = stored.showNostrBadge !== false;

@@ -306,7 +306,7 @@
     "message": "URL moja ya relay kwa kila mstari (au kutenganishwa kwa koma). Hutumiwa wakati wa kuunda QR/URI ya kuunganisha kupitia Nostrconnect."
   },
   "settingsNostrConnectRelaysPlaceholder": {
-    "message": "wss://relay.nsec.app"
+    "message": "wss://auth.nostr1.com"
   },
   "settingsSpecifyNostrConnectRelays": {
     "message": "Bainisha relays za nostrconnect"

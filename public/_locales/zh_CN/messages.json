@@ -306,7 +306,7 @@
     "message": "每行一个中继 URL（或用逗号分隔）。用于生成通过 Nostrconnect 连接的二维码/URI。"
   },
   "settingsNostrConnectRelaysPlaceholder": {
-    "message": "wss://relay.nsec.app"
+    "message": "wss://auth.nostr1.com"
   },
   "settingsSpecifyNostrConnectRelays": {
     "message": "指定 Nostrconnect 中继"

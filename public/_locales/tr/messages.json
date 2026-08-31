@@ -306,7 +306,7 @@
     "message": "Her satıra bir aktarıcı URL'si (veya virgülle ayrılmış). Nostrconnect üzerinden bağlantı için QR/URI oluştururken kullanılır."
   },
   "settingsNostrConnectRelaysPlaceholder": {
-    "message": "wss://relay.nsec.app"
+    "message": "wss://auth.nostr1.com"
   },
   "settingsSpecifyNostrConnectRelays": {
     "message": "Nostrconnect aktarıcılarını belirtin"

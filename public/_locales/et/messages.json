@@ -306,7 +306,7 @@
     "message": "Üks relee URL rea kohta (või komaga eraldatud). Kasutatakse Nostrconnecti kaudu ühendamiseks QR/URI loomisel."
   },
   "settingsNostrConnectRelaysPlaceholder": {
-    "message": "wss://relay.nsec.app"
+    "message": "wss://auth.nostr1.com"
   },
   "settingsSpecifyNostrConnectRelays": {
     "message": "Määra Nostrconnecti relee-d"

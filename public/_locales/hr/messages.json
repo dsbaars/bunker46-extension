@@ -306,7 +306,7 @@
     "message": "Jedan URL releja po retku (ili odvojen zarezima). Koristi se pri generiranju QR/URI za spajanje putem Nostrconnect."
   },
   "settingsNostrConnectRelaysPlaceholder": {
-    "message": "wss://relay.nsec.app"
+    "message": "wss://auth.nostr1.com"
   },
   "settingsSpecifyNostrConnectRelays": {
     "message": "Odredi Nostrconnect releje"

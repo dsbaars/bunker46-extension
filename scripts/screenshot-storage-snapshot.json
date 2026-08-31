@@ -38,11 +38,11 @@
   },
   "nip46_client_secret_hex": "eef6f8229f1fc41efbe40bd472ff2fc7502601293fc84712a7358cd8980d031c",
   "nip46_session": {
-    "bunkerUri": "bunker://52bc9087706bc8c318e50fb5a87e8868a0f0551e6254d6275ff64b4f99c8ad73?relay=wss%3A%2F%2Frelay.nsec.app&relay=wss%3A%2F%2Frelay.damus.io&relay=wss%3A%2F%2Fnos.lol&secret=34f0835bed08100ca2a966d3909df1e6",
-    "relays": ["wss://relay.nsec.app", "wss://relay.damus.io", "wss://nos.lol"],
+    "bunkerUri": "bunker://52bc9087706bc8c318e50fb5a87e8868a0f0551e6254d6275ff64b4f99c8ad73?relay=wss%3A%2F%2Fauth.nostr1.com&relay=wss%3A%2F%2Fnrs.primal.net&relay=wss%3A%2F%2Fnos.lol&secret=34f0835bed08100ca2a966d3909df1e6",
+    "relays": ["wss://auth.nostr1.com", "wss://nrs.primal.net", "wss://nos.lol"],
     "signerPubkey": "52bc9087706bc8c318e50fb5a87e8868a0f0551e6254d6275ff64b4f99c8ad73"
   },
-  "nostrConnectRelays": ["wss://relay.nsec.app"],
+  "nostrConnectRelays": ["wss://auth.nostr1.com"],
   "privacyMode": false,
   "showNostrBadge": true,
   "specifyNostrConnectRelays": false,

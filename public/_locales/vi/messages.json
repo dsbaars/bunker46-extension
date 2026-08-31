@@ -306,7 +306,7 @@
     "message": "Một URL relay mỗi dòng (hoặc cách nhau bằng dấu phẩy). Dùng khi tạo mã QR/URI để kết nối qua Nostrconnect."
   },
   "settingsNostrConnectRelaysPlaceholder": {
-    "message": "wss://relay.nsec.app"
+    "message": "wss://auth.nostr1.com"
   },
   "settingsSpecifyNostrConnectRelays": {
     "message": "Chỉ định relay nostrconnect"

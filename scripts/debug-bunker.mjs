@@ -8,7 +8,7 @@
  */
 
 const BUNKER_URI =
-  'bunker://27b256db6e19c0245f3b9b62c5a2bfd9a90964bd1bc6d20b56107c78203010d0?relay=wss%3A%2F%2Frelay.nsec.app&relay=wss%3A%2F%2Frelay.damus.io&relay=wss%3A%2F%2Fnos.lol&secret=587ab0c368f4301ef4b45bf0b9ad9378';
+  'bunker://27b256db6e19c0245f3b9b62c5a2bfd9a90964bd1bc6d20b56107c78203010d0?relay=wss%3A%2F%2Fauth.nostr1.com&relay=wss%3A%2F%2Fnrs.primal.net&relay=wss%3A%2F%2Fnos.lol&secret=587ab0c368f4301ef4b45bf0b9ad9378';
 
 async function main() {
   const { generateSecretKey, getPublicKey, SimplePool } = await import('nostr-tools');

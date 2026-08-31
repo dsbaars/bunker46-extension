@@ -306,7 +306,7 @@
     "message": "Ein miðlara-URL á línu (eða aðskilin með kommu). Notað þegar QR/URI er búið til fyrir tengingu í gegnum Nostrconnect."
   },
   "settingsNostrConnectRelaysPlaceholder": {
-    "message": "wss://relay.nsec.app"
+    "message": "wss://auth.nostr1.com"
   },
   "settingsSpecifyNostrConnectRelays": {
     "message": "Tilgreina Nostrconnect miðlarar"

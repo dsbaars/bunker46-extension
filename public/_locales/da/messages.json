@@ -306,7 +306,7 @@
     "message": "Én relæ-URL pr. linje (eller kommasepareret). Bruges ved generering af QR/URI til forbindelse via Nostrconnect."
   },
   "settingsNostrConnectRelaysPlaceholder": {
-    "message": "wss://relay.nsec.app"
+    "message": "wss://auth.nostr1.com"
   },
   "settingsSpecifyNostrConnectRelays": {
     "message": "Angiv Nostrconnect-relæer"

@@ -306,7 +306,7 @@
     "message": "URL relay หนึ่งรายการต่อบรรทัด (หรือคั่นด้วยจุลภาค) ใช้เมื่อสร้าง QR/URI สำหรับการเชื่อมต่อผ่าน Nostrconnect"
   },
   "settingsNostrConnectRelaysPlaceholder": {
-    "message": "wss://relay.nsec.app"
+    "message": "wss://auth.nostr1.com"
   },
   "settingsSpecifyNostrConnectRelays": {
     "message": "ระบุ nostrconnect relay"

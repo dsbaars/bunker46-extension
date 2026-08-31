@@ -306,7 +306,7 @@
     "message": "வரிக்கு ஒரு ரிலே URL (அல்லது கமாவால் பிரிக்கப்பட்டது). Nostrconnect வழியாக இணைக்க QR/URI உருவாக்கும்போது பயன்படுத்தப்படுகிறது."
   },
   "settingsNostrConnectRelaysPlaceholder": {
-    "message": "wss://relay.nsec.app"
+    "message": "wss://auth.nostr1.com"
   },
   "settingsSpecifyNostrConnectRelays": {
     "message": "nostrconnect ரிலேக்களை குறிப்பிடவும்"
