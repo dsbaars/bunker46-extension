@@ -306,7 +306,7 @@
     "message": "每行一個中繼器 URL（或以逗號分隔）。用於產生透過 Nostrconnect 連線的 QR/URI。"
   },
   "settingsNostrConnectRelaysPlaceholder": {
-    "message": "wss://relay.nsec.app"
+    "message": "wss://auth.nostr1.com"
   },
   "settingsSpecifyNostrConnectRelays": {
     "message": "指定 Nostrconnect 中繼器"

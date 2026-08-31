@@ -177,7 +177,7 @@
     "message": "Nostr Connect relays"
   },
   "settingsNostrConnectRelaysPlaceholder": {
-    "message": "wss://relay.nsec.app"
+    "message": "wss://auth.nostr1.com"
   },
   "settingsNostrConnectRelaysHint": {
     "message": "One relay URL per line (or comma-separated). Used when generating the QR/URI for connecting via Nostrconnect."

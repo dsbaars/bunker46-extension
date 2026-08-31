@@ -306,7 +306,7 @@
     "message": "한 줄에 릴레이 URL 하나(또는 쉼표로 구분). Nostrconnect를 통한 연결용 QR/URI 생성 시 사용됩니다."
   },
   "settingsNostrConnectRelaysPlaceholder": {
-    "message": "wss://relay.nsec.app"
+    "message": "wss://auth.nostr1.com"
   },
   "settingsSpecifyNostrConnectRelays": {
     "message": "Nostrconnect 릴레이 지정"

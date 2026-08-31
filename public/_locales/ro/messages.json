@@ -306,7 +306,7 @@
     "message": "Un URL de releu pe linie (sau separate prin virgulă). Utilizat la generarea QR/URI pentru conectare prin Nostrconnect."
   },
   "settingsNostrConnectRelaysPlaceholder": {
-    "message": "wss://relay.nsec.app"
+    "message": "wss://auth.nostr1.com"
   },
   "settingsSpecifyNostrConnectRelays": {
     "message": "Specificați relee Nostrconnect"

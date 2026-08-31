@@ -66,7 +66,7 @@ test('Settings tab shows nostrconnect relays textarea when Specify nostrconnect 
   await nostrSwitch.click();
   await expect(nostrSwitch).toHaveAttribute('aria-checked', 'true');
   await expect(nostrCard.getByTestId('settings-nostrconnect-relays-section')).toBeVisible();
-  await expect(nostrCard.getByPlaceholder('wss://relay.nsec.app')).toBeVisible();
+  await expect(nostrCard.getByPlaceholder('wss://auth.nostr1.com')).toBeVisible();
 });
 
 test('Settings tab shows Use Bunker46 switch and Bunker46 URL section is not rendered when switch is off', async ({

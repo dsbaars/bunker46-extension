@@ -17,7 +17,7 @@ const pathToExtension = path.resolve(__dirname, '..', '.output', 'chrome-mv3');
 const snapshotPath = path.resolve(__dirname, 'screenshot-storage-snapshot.json');
 
 const BUNKER_URI =
-  'bunker://52bc9087706bc8c318e50fb5a87e8868a0f0551e6254d6275ff64b4f99c8ad73?relay=wss%3A%2F%2Frelay.nsec.app&relay=wss%3A%2F%2Frelay.damus.io&relay=wss%3A%2F%2Fnos.lol&secret=34f0835bed08100ca2a966d3909df1e6';
+  'bunker://52bc9087706bc8c318e50fb5a87e8868a0f0551e6254d6275ff64b4f99c8ad73?relay=wss%3A%2F%2Fauth.nostr1.com&relay=wss%3A%2F%2Fnrs.primal.net&relay=wss%3A%2F%2Fnos.lol&secret=34f0835bed08100ca2a966d3909df1e6';
 
 async function main() {
   if (!fs.existsSync(path.join(pathToExtension, 'manifest.json'))) {

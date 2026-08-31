@@ -306,7 +306,7 @@
     "message": "వరుసకు ఒక రిలే URL (లేదా కామాతో వేరు చేయబడినవి). Nostrconnect ద్వారా కనెక్ట్ చేయడానికి QR/URI రూపొందించేటప్పుడు ఉపయోగించబడుతుంది."
   },
   "settingsNostrConnectRelaysPlaceholder": {
-    "message": "wss://relay.nsec.app"
+    "message": "wss://auth.nostr1.com"
   },
   "settingsSpecifyNostrConnectRelays": {
     "message": "nostrconnect రిలేలను పేర్కొనండి"

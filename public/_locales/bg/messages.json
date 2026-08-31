@@ -306,7 +306,7 @@
     "message": "Едно URL на реле на ред (или разделени със запетая). Използва се при генериране на QR/URI за свързване чрез Nostrconnect."
   },
   "settingsNostrConnectRelaysPlaceholder": {
-    "message": "wss://relay.nsec.app"
+    "message": "wss://auth.nostr1.com"
   },
   "settingsSpecifyNostrConnectRelays": {
     "message": "Задай Nostrconnect релета"

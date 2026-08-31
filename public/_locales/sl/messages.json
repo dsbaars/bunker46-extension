@@ -306,7 +306,7 @@
     "message": "En URL posrednika na vrstico (ali ločeni z vejico). Uporablja se pri ustvarjanju QR/URI za povezovanje prek Nostrconnect."
   },
   "settingsNostrConnectRelaysPlaceholder": {
-    "message": "wss://relay.nsec.app"
+    "message": "wss://auth.nostr1.com"
   },
   "settingsSpecifyNostrConnectRelays": {
     "message": "Določi Nostrconnect posrednike"

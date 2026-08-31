@@ -306,7 +306,7 @@
     "message": "כתובת URL אחת של ממסר בכל שורה (או מופרדות בפסיקים). משמש בעת יצירת QR/URI להתחברות דרך Nostrconnect."
   },
   "settingsNostrConnectRelaysPlaceholder": {
-    "message": "wss://relay.nsec.app"
+    "message": "wss://auth.nostr1.com"
   },
   "settingsSpecifyNostrConnectRelays": {
     "message": "ציין ממסרי nostrconnect"

@@ -306,7 +306,7 @@
     "message": "یک URL ریلی در هر خط (یا با کاما جدا شده). هنگام تولید QR/URI برای اتصال از طریق Nostrconnect استفاده می‌شود."
   },
   "settingsNostrConnectRelaysPlaceholder": {
-    "message": "wss://relay.nsec.app"
+    "message": "wss://auth.nostr1.com"
   },
   "settingsSpecifyNostrConnectRelays": {
     "message": "تعیین ریلی‌های nostrconnect"

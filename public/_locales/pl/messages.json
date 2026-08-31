@@ -306,7 +306,7 @@
     "message": "Jeden adres URL przekaźnika na linię (lub oddzielony przecinkami). Używany podczas generowania QR/URI do połączenia przez Nostrconnect."
   },
   "settingsNostrConnectRelaysPlaceholder": {
-    "message": "wss://relay.nsec.app"
+    "message": "wss://auth.nostr1.com"
   },
   "settingsSpecifyNostrConnectRelays": {
     "message": "Określ przekaźniki Nostrconnect"
