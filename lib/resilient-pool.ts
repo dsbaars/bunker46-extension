@@ -40,6 +40,31 @@ export interface ResilientPoolOptions extends Omit<
    * Called when partial success occurs (some relays connected, some failed).
    */
   onPartialSuccess?: (successfulRelays: string[], failedRelays: string[]) => void;
+
+  /**
+   * Longest a publish waits for this pool's earlier subscriptions on the same relay to
+   * become live (see ResilientPool.publish). Also capped by a publish's own `maxWait`.
+   * Default: DEFAULT_SUBSCRIPTION_READY_TIMEOUT_MS
+   */
+  subscriptionReadyTimeout?: number;
+}
+
+/**
+ * Default for ResilientPoolOptions.subscriptionReadyTimeout.
+ *
+ * A subscription is live after one round trip (EOSE), or about three on the NIP-42 path
+ * (CLOSED auth-required → AUTH → OK → REQ → EOSE). nostr-tools gives up on each of those
+ * steps after 4.4 s, so a subscription still pending after 5 s will not be live soon; and a
+ * NIP-46 connect (30 s budget in the background) keeps most of its time.
+ */
+export const DEFAULT_SUBSCRIPTION_READY_TIMEOUT_MS = 5000;
+
+function safeNormalizeURL(url: string): string {
+  try {
+    return normalizeURL(url);
+  } catch {
+    return url;
+  }
 }
 
 /**
@@ -51,6 +76,14 @@ export interface ResilientPoolOptions extends Omit<
 export class ResilientPool extends AbstractSimplePool {
   public minSuccessfulRelays: number;
   public onPartialSuccess?: (successfulRelays: string[], failedRelays: string[]) => void;
+  public subscriptionReadyTimeout: number;
+
+  /**
+   * Subscriptions this pool has requested that are not live yet, per normalized relay URL.
+   * Each entry settles on EOSE, on the EOSE of the re-subscription after NIP-42 auth, or
+   * when the subscription closes or its relay fails, and then removes itself.
+   */
+  private readonly pendingSubscriptions = new Map<string, Set<Promise<void>>>();
 
   constructor(options?: ResilientPoolOptions) {
     super({
@@ -62,6 +95,54 @@ export class ResilientPool extends AbstractSimplePool {
 
     this.minSuccessfulRelays = options?.minSuccessfulRelays ?? 1;
     this.onPartialSuccess = options?.onPartialSuccess;
+    this.subscriptionReadyTimeout =
+      options?.subscriptionReadyTimeout ?? DEFAULT_SUBSCRIPTION_READY_TIMEOUT_MS;
+  }
+
+  /** Registers a pending subscription on `url`; the returned function marks it live (idempotent). */
+  private trackPendingSubscription(url: string): () => void {
+    let resolve!: () => void;
+    const live = new Promise<void>((r) => {
+      resolve = r;
+    });
+    let set = this.pendingSubscriptions.get(url);
+    if (!set) {
+      set = new Set();
+      this.pendingSubscriptions.set(url, set);
+    }
+    set.add(live);
+
+    let settled = false;
+    return () => {
+      if (settled) return;
+      settled = true;
+      const current = this.pendingSubscriptions.get(url);
+      current?.delete(live);
+      if (current && current.size === 0) this.pendingSubscriptions.delete(url);
+      resolve();
+    };
+  }
+
+  /**
+   * Resolves once every subscription pending on `url` *at call time* is live, or after the
+   * cap. Never rejects. Call it synchronously, before any await, so that it covers exactly
+   * the subscriptions opened before the publish.
+   */
+  private waitForPendingSubscriptions(url: string, maxWait?: number): Promise<void> {
+    const pending = this.pendingSubscriptions.get(url);
+    if (!pending?.size) return Promise.resolve();
+
+    const cap =
+      maxWait && maxWait > 0
+        ? Math.min(this.subscriptionReadyTimeout, maxWait)
+        : this.subscriptionReadyTimeout;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    return Promise.race([
+      Promise.all([...pending]).then(() => undefined),
+      new Promise<void>((resolve) => {
+        timer = setTimeout(resolve, cap);
+      }),
+    ]).finally(() => clearTimeout(timer));
   }
 
   /**
@@ -151,10 +232,21 @@ export class ResilientPool extends AbstractSimplePool {
       return have;
     };
 
+    // Registered synchronously: nostr-tools' BunkerSigner publishes its first request in
+    // the same tick it subscribes, and that publish must see these as pending.
+    const markLive = groupedRequests.map(({ url }) =>
+      this.trackPendingSubscription(safeNormalizeURL(url))
+    );
+    // Set once a relay CLOSED the first subscription with auth-required and we authenticate:
+    // that subscription is dead (its EOSE timer may still fire), the re-subscription counts.
+    const awaitingAuth: boolean[] = [];
+    let closedByCaller = false;
+
     // Use allSettled to connect to relays
     const allOpened = Promise.allSettled(
       groupedRequests.map(async ({ url, filters }, i) => {
         if (this.allowConnectingToRelay?.(url, ['read', filters]) === false) {
+          markLive[i]!();
           failedRelays.push(url);
           throw new Error('connection skipped by allowConnectingToRelay');
         }
@@ -169,6 +261,7 @@ export class ResilientPool extends AbstractSimplePool {
             abort: params.abort,
           });
         } catch (err) {
+          markLive[i]!();
           this.onRelayConnectionFailure?.(url);
           failedRelays.push(url);
           throw err;
@@ -180,27 +273,44 @@ export class ResilientPool extends AbstractSimplePool {
 
         const subscription = relay.subscribe(filters, {
           ...params,
-          oneose: () => handleEose(i),
+          oneose: () => {
+            if (awaitingAuth[i]) return;
+            markLive[i]!();
+            handleEose(i);
+          },
           onclose: (reason: string) => {
-            if (reason.startsWith('auth-required: ') && params.onauth) {
+            if (reason.startsWith('auth-required: ') && params.onauth && !closedByCaller) {
+              awaitingAuth[i] = true;
               relay
                 .auth(params.onauth)
                 .then(() => {
-                  relay.subscribe(filters, {
+                  if (closedByCaller) {
+                    markLive[i]!();
+                    return;
+                  }
+                  const resubscription = relay.subscribe(filters, {
                     ...params,
-                    oneose: () => handleEose(i),
+                    oneose: () => {
+                      markLive[i]!();
+                      handleEose(i);
+                    },
                     onclose: (reason: string) => {
+                      markLive[i]!();
                       handleClose(i, reason);
                     },
                     alreadyHaveEvent: localAlreadyHaveEventHandler,
                     eoseTimeout: params.maxWait,
                     abort: params.abort,
                   });
+                  // Closed together with the rest when the caller closes.
+                  subs.push(resubscription);
                 })
                 .catch((err: Error) => {
+                  markLive[i]!();
                   handleClose(i, `auth was required and attempted, but failed with: ${err}`);
                 });
             } else {
+              markLive[i]!();
               handleClose(i, reason);
             }
           },
@@ -243,6 +353,7 @@ export class ResilientPool extends AbstractSimplePool {
 
     return {
       async close(reason?: string) {
+        closedByCaller = true;
         try {
           await allOpened;
         } catch {
@@ -258,6 +369,13 @@ export class ResilientPool extends AbstractSimplePool {
   /**
    * Override publish to tolerate partial failures.
    * Returns promises that resolve if at least minSuccessfulRelays succeed.
+   *
+   * Before sending, a publish waits (capped) until the subscriptions this pool already
+   * opened on that relay are live. A request/response protocol such as NIP-46 subscribes
+   * for the reply and publishes the request right away; on a relay that accepts the EVENT
+   * but CLOSEs the REQ with `auth-required:` (NIP-42 auth for reads only), the reply would
+   * otherwise arrive while no subscription exists — and ephemeral kind 24133 events are
+   * not stored, so it would be lost for good.
    */
   override publish(
     relays: string[],
@@ -274,6 +392,10 @@ export class ResilientPool extends AbstractSimplePool {
         throw new Error('connection skipped by allowConnectingToRelay');
       }
 
+      // Taken before the first await, so it covers only subscriptions opened before this
+      // publish; runs in parallel with the connection.
+      const subscriptionsLive = this.waitForPendingSubscriptions(url, params?.maxWait);
+
       let relay: AbstractRelay;
       try {
         relay = await this.ensureRelay(url, {
@@ -287,6 +409,8 @@ export class ResilientPool extends AbstractSimplePool {
         this.onRelayConnectionFailure?.(url);
         throw new Error(`connection failure: ${String(err)}`, { cause: err });
       }
+
+      await subscriptionsLive;
 
       return (relay as unknown as { publish: (event: Event) => Promise<string> })
         .publish(event)
