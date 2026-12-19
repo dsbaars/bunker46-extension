@@ -1431,13 +1431,17 @@ chrome.windows.onRemoved.addListener((windowId: number) => {
   permissionQueue.handleWindowClosed(windowId);
 });
 
-export default defineBackground(async () => {
-  // Run migration (idempotent) before anything else
-  await migrateToProfiles();
-  // Clean up one-time connect secrets stored by earlier versions (idempotent).
-  await stripStoredBunkerSecrets();
+// WXT requires a synchronous main(); the listeners above are registered at module load,
+// so only this startup work is async (#7).
+export default defineBackground(() => {
+  void (async () => {
+    // Run migration (idempotent) before anything else
+    await migrateToProfiles();
+    // Clean up one-time connect secrets stored by earlier versions (idempotent).
+    await stripStoredBunkerSecrets();
 
-  // Load active profile and attempt reconnect
-  await loadActiveProfileFromStorage();
-  if (activeProfile?.session && !bunkerSigner) void reconnectFromSession();
+    // Load active profile and attempt reconnect
+    await loadActiveProfileFromStorage();
+    if (activeProfile?.session && !bunkerSigner) void reconnectFromSession();
+  })().catch((e) => console.error(BUNKER_LOG_PREFIX, 'background startup failed', e));
 });
