@@ -52,6 +52,80 @@ export async function saveProfiles(profiles: ProfilesMap): Promise<void> {
   await chrome.storage.local.set({ [STORAGE_KEY_PROFILES]: profiles });
 }
 
+/** Where saveProfileIfCurrent() reads and writes; injectable for tests. */
+export type ProfileStore = {
+  load: () => Promise<ProfilesMap>;
+  save: (profiles: ProfilesMap) => Promise<void>;
+};
+
+const chromeProfileStore: ProfileStore = { load: getProfiles, save: saveProfiles };
+
+/** A profile written by saveProfileIfCurrent(), with a way to take the write back. */
+export type SavedProfile = { profile: Profile; undo: () => Promise<void> };
+
+function sameSession(a: Session | undefined, b: Session | undefined): boolean {
+  if (!a || !b) return a === b;
+  return (
+    a.signerPubkey === b.signerPubkey &&
+    a.bunkerUri === b.bunkerUri &&
+    a.relays.length === b.relays.length &&
+    a.relays.every((relay, i) => relay === b.relays[i])
+  );
+}
+
+/**
+ * Write a profile only while `isCurrent()` holds, and take the write back if it no longer
+ * holds once the write has landed.
+ *
+ * A connection finishes up to 30 s after it starts; by then the user may have switched
+ * profiles, disconnected or logged out, and its session must not be left behind. `build`
+ * gets the stored profile (undefined if there is none) and returns the profile to store,
+ * or null to write nothing.
+ *
+ * The undo restores the profile's previous session, or removes a profile this write
+ * created, but only while the stored session is still the one written here (compared by
+ * value): a session cleared by a disconnect, or written by a newer connection, wins.
+ *
+ * Resolves with the written profile and its undo, for a caller that only finds out later
+ * that it was superseded; or null when nothing was written or the write was taken back.
+ */
+export async function saveProfileIfCurrent(
+  profileId: string,
+  build: (existing: Profile | undefined) => Profile | null,
+  isCurrent: () => boolean,
+  store: ProfileStore = chromeProfileStore
+): Promise<SavedProfile | null> {
+  const profiles = await store.load();
+  const previous = profiles[profileId];
+  const next = build(previous);
+  // No await between this check and issuing the write.
+  if (!next || !isCurrent()) return null;
+  profiles[profileId] = next;
+  await store.save(profiles);
+
+  const undo = async () => {
+    const latest = await store.load();
+    const stored = latest[profileId];
+    if (!stored || !sameSession(stored.session, next.session)) return;
+    if (!previous) {
+      delete latest[profileId];
+    } else if (previous.session) {
+      latest[profileId] = { ...stored, session: previous.session };
+    } else {
+      const { session: _session, ...rest } = stored;
+      latest[profileId] = rest as Profile;
+    }
+    await store.save(latest);
+  };
+
+  // Superseded while the write was in flight: take it back.
+  if (!isCurrent()) {
+    await undo();
+    return null;
+  }
+  return { profile: next, undo };
+}
+
 export async function getActiveProfileId(): Promise<string | null> {
   const raw = await chrome.storage.local.get(STORAGE_KEY_ACTIVE_PROFILE_ID);
   return (raw[STORAGE_KEY_ACTIVE_PROFILE_ID] as string | null | undefined) ?? null;
