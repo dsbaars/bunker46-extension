@@ -7,6 +7,18 @@ const STORAGE_KEY_ACTIVE_PROFILE_ID = 'activeProfileId';
 async function seedMultiProfileWithOneProfile(page: import('@playwright/test').Page) {
   const profileId = 'e2e-profile-1';
   const clientSecretHex = '0'.repeat(64); // minimal valid-length hex
+  // Each test starts from a fresh install, where the background's
+  // migrateToProfiles() reads storage and then initialises `profiles` to {}.
+  // A seed written between that read and write is overwritten, so wait for
+  // the background to finish initialising before seeding.
+  await expect
+    .poll(() =>
+      page.evaluate(
+        async (key: string) => (await chrome.storage.local.get(key))[key] !== undefined,
+        STORAGE_KEY_PROFILES
+      )
+    )
+    .toBe(true);
   await page.evaluate(
     async ({
       profilesKey,
