@@ -64,6 +64,8 @@ Locale files live in `public/_locales/<code>/messages.json`. The extension uses 
 
 ## Development
 
+Requires Node.js 26 (pinned in `.nvmrc`; run `nvm use`) and pnpm 11.
+
 ```bash
 pnpm install
 pnpm run dev          # Chrome
