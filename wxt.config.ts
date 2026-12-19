@@ -35,6 +35,13 @@ export default defineConfig({
             optional: [],
           },
         },
+        // Offers the extension on Firefox for Android (AMO lists it there only with this
+        // key). 142 is the first Android release that reads data_collection_permissions;
+        // everything else used (MV3, action, tabs) is older. The permission prompt opens
+        // as a tab there, since Android has no windows API (see lib/prompt-surface.ts).
+        gecko_android: {
+          strict_min_version: '142.0',
+        },
       },
     }),
   }),

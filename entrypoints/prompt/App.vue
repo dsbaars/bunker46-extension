@@ -14,6 +14,7 @@ import {
 } from '@lucide/vue';
 import { t, getMethodLabel } from '@/lib/i18n';
 import { tokenizeJson } from '@/lib/json-highlight';
+import { isTabSurface } from '@/lib/prompt-surface';
 
 type GroupedRequest = { requestId: string; event: unknown };
 
@@ -89,14 +90,22 @@ onMounted(async () => {
   resizeWindowToContent();
 });
 
+/**
+ * Opened as a tab where the browser has no windows API (Firefox for Android). Then the
+ * window around this page is the user's browser window: never resize it, and leave closing
+ * the tab to the background.
+ */
+const inTab = isTabSurface(window.location.search);
+
 /** Resize the prompt window to fit content (no scrollbar). */
 function resizeWindowToContent(): void {
+  if (inTab) return;
   try {
     const frameHeight = window.outerHeight - window.innerHeight;
     const contentHeight = document.documentElement.scrollHeight;
     const newHeight = Math.min(Math.max(contentHeight + frameHeight, 280), 600);
     chrome.windows?.getCurrent?.((win: { id?: number } | null) => {
-      if (win?.id != null) chrome.windows.update(win.id, { height: Math.round(newHeight) });
+      if (win?.id != null) chrome.windows?.update?.(win.id, { height: Math.round(newHeight) });
     });
   } catch {
     /* ignore */
@@ -135,12 +144,14 @@ function respond(decision: string) {
     decision,
     approved,
   });
-  setTimeout(() => window.close(), 100);
+  // A tab is closed by the background once it has the decision; closing it from here is
+  // only a fallback, and may be refused for a tab the page did not open itself.
+  setTimeout(() => window.close(), inTab ? 1500 : 100);
 }
 </script>
 
 <template>
-  <div class="flex flex-col items-center p-4 gap-3">
+  <div class="flex flex-col items-center p-4 gap-3 w-full max-w-md mx-auto">
     <!-- Icon + Title -->
     <div class="flex flex-col items-center gap-1.5">
       <div class="flex items-center justify-center size-10 rounded-full bg-primary/15">

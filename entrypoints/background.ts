@@ -25,6 +25,7 @@ import {
 } from '@/lib/permissions';
 import type { DomainPolicies } from '@/lib/permissions';
 import { PermissionQueue, isPromptDecision } from '@/lib/permission-queue';
+import { PromptSurface, type PromptHandle, type PromptSurfaceApi } from '@/lib/prompt-surface';
 import type { PermissionGroup } from '@/lib/permission-queue';
 import {
   shouldExposeNostrForHost,
@@ -112,6 +113,7 @@ const permissionQueue = new PermissionQueue({
   checkPermission: (host, method, eventKind, profileId) =>
     checkPermission(host, method, eventKind, profileId),
   openPrompt: openPermissionPrompt,
+  onIdle: () => void promptSurface.returnFocus(),
 });
 
 /** Close the current bunkerSigner (if any) and null it out. Best-effort, never throws. */
@@ -791,8 +793,20 @@ function startNostrConnectConnection(opts?: { asNewProfile?: boolean }): Promise
 // Permission enforcement
 // ---------------------------------------------------------------------------
 
-/** Opens the prompt window for a group of requests. Resolves with the window id. */
-async function openPermissionPrompt(group: PermissionGroup): Promise<number> {
+/**
+ * Shows permission prompts: a popup window on desktop, a tab where the browser has no
+ * windows API (Firefox for Android). Created at startup, so its close listeners are
+ * registered synchronously; closing a prompt either way denies its group.
+ */
+const promptSurface = new PromptSurface(
+  { windows: chrome.windows, tabs: chrome.tabs } as unknown as PromptSurfaceApi,
+  (handle) => {
+    permissionQueue.handlePromptClosed(handle);
+  }
+);
+
+/** Opens the prompt for a group of requests. Resolves with its window or tab handle. */
+async function openPermissionPrompt(group: PermissionGroup): Promise<PromptHandle> {
   const qs = new URLSearchParams({
     groupKey: group.key,
     host: group.host,
@@ -802,30 +816,7 @@ async function openPermissionPrompt(group: PermissionGroup): Promise<number> {
 
   const promptUrl = chrome.runtime.getURL(`prompt.html?${qs.toString()}`);
 
-  const lastFocused = await chrome.windows.getLastFocused();
-  const width = 400;
-  const height = 440;
-  const left =
-    lastFocused.left !== undefined && lastFocused.width !== undefined
-      ? Math.round(lastFocused.left + (lastFocused.width - width) / 2)
-      : undefined;
-  const top =
-    lastFocused.top !== undefined && lastFocused.height !== undefined
-      ? Math.round(lastFocused.top + (lastFocused.height - height) / 2)
-      : undefined;
-
-  const win = await chrome.windows.create({
-    url: promptUrl,
-    type: 'popup',
-    width,
-    height,
-    left,
-    top,
-    focused: true,
-  });
-
-  if (win.id == null) throw new Error('Could not open permission prompt');
-  return win.id;
+  return promptSurface.open(promptUrl);
 }
 
 async function enforcePermission(
@@ -989,6 +980,8 @@ chrome.runtime.onMessage.addListener(
         }
 
         permissionQueue.resolve(groupKey, msg.decision, approved);
+        // A prompt window closes itself; a prompt tab (no windows API) is closed here.
+        if (group.prompt) void promptSurface.close(group.prompt);
         return {};
       }
 
@@ -1426,10 +1419,6 @@ chrome.runtime.onMessage.addListener(
     return true;
   }
 );
-
-chrome.windows.onRemoved.addListener((windowId: number) => {
-  permissionQueue.handleWindowClosed(windowId);
-});
 
 export default defineBackground(async () => {
   // Run migration (idempotent) before anything else

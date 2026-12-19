@@ -28,8 +28,11 @@
 
 - **Permissions:** `['storage', 'tabs']` on Firefox, `['storage', 'tabs', 'windows']` elsewhere
   ([wxt.config.ts:22](../wxt.config.ts#L22)). `windows` backs the permission prompt popup
-  (`chrome.windows.create` / `getLastFocused` / `onRemoved`). No `host_permissions` in config;
-  WXT derives host access from content script `matches` in MV3.
+  (`chrome.windows.create` / `getLastFocused` / `onRemoved`). Where that API is missing
+  (Firefox for Android) the prompt opens as a tab instead, which the background closes after
+  the decision and whose closing denies the group like a closed window
+  ([lib/prompt-surface.ts](../lib/prompt-surface.ts)). No `host_permissions` in config; WXT
+  derives host access from content script `matches` in MV3.
 - **Web-accessible resources:** `nostr-provider.js` with `matches: ['<all_urls>']` — any page can
   load this script (by design for NIP-07).
 - **CSP:** No custom `content_security_policy` in config; default WXT/Vite CSP applies.

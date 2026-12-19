@@ -6,6 +6,7 @@ import {
   type PermissionGroup,
 } from '@/lib/permission-queue';
 import type { PermissionDecision } from '@/lib/permissions';
+import type { PromptHandle } from '@/lib/prompt-surface';
 
 type Harness = {
   queue: PermissionQueue;
@@ -14,7 +15,9 @@ type Harness = {
   openPrompt: ReturnType<typeof vi.fn>;
 };
 
-function makeQueue(overrides: { openPrompt?: (group: PermissionGroup) => Promise<number> } = {}) {
+function makeQueue(
+  overrides: { openPrompt?: (group: PermissionGroup) => Promise<PromptHandle> } = {}
+) {
   const opened: PermissionGroup[] = [];
   const stored = new Map<string, PermissionDecision>();
   let nextWindowId = 1;
@@ -23,7 +26,7 @@ function makeQueue(overrides: { openPrompt?: (group: PermissionGroup) => Promise
   const openPrompt = vi.fn(async (group: PermissionGroup) => {
     if (overrides.openPrompt) return overrides.openPrompt(group);
     opened.push(group);
-    return nextWindowId++;
+    return { kind: 'window' as const, id: nextWindowId++ };
   });
 
   const queue = new PermissionQueue({
@@ -229,7 +232,7 @@ describe('permission queue', () => {
     const pending = [1, 2].map(() => queue.request({ host: 'a.com', method: 'getPublicKey' }));
     await settle();
 
-    const closed = queue.handleWindowClosed(opened[0]!.windowId!);
+    const closed = queue.handlePromptClosed(opened[0]!.prompt!);
     expect(closed?.key).toBe('|a.com|getPublicKey');
     await expect(Promise.all(pending)).resolves.toEqual([false, false]);
   });

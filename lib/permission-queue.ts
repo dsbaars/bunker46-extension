@@ -1,5 +1,6 @@
 import { methodKey } from '@/lib/permissions';
 import type { PermissionDecision } from '@/lib/permissions';
+import { samePromptHandle, type PromptHandle } from '@/lib/prompt-surface';
 
 /**
  * Groups concurrent permission requests and shows them one prompt at a time.
@@ -49,8 +50,8 @@ export type PermissionGroup = {
   /** Profile the requests were made under. A rule from this group is stored for it alone. */
   profileId?: string;
   requests: QueuedRequest[];
-  /** Prompt window currently showing this group, or null while it is queued. */
-  windowId: number | null;
+  /** Prompt (window, or tab where there is no windows API) showing this group, or null while queued. */
+  prompt: PromptHandle | null;
 };
 
 export type PermissionQueueDeps = {
@@ -61,8 +62,14 @@ export type PermissionQueueDeps = {
     eventKind?: number,
     profileId?: string
   ) => Promise<PermissionDecision | null>;
-  /** Open the prompt window for a group and resolve with its window id. */
-  openPrompt: (group: PermissionGroup) => Promise<number>;
+  /** Open the prompt for a group and resolve with its handle. */
+  openPrompt: (group: PermissionGroup) => Promise<PromptHandle>;
+  /**
+   * Called when the queue has drained: nothing on screen and nothing left to ask. A prompt
+   * shown as a tab returns focus to the page here, not after every single decision, so a
+   * burst of prompts does not flip back and forth between page and prompt.
+   */
+  onIdle?: () => void;
   createRequestId?: () => string;
   /** Window in which requests are collected before the prompt opens (ms). */
   collectMs?: number;
@@ -121,7 +128,7 @@ export class PermissionQueue {
         eventKind: input.eventKind,
         profileId: input.profileId,
         requests: [],
-        windowId: null,
+        prompt: null,
       };
       this.groups.set(key, group);
     }
@@ -160,10 +167,10 @@ export class PermissionQueue {
     return group;
   }
 
-  /** Closing the prompt window denies the whole group, as closing a single prompt always did. */
-  handleWindowClosed(windowId: number): PermissionGroup | null {
+  /** Closing the prompt (window or tab) denies the whole group, as closing a single prompt always did. */
+  handlePromptClosed(handle: PromptHandle): PermissionGroup | null {
     const group = this.active;
-    if (!group || group.windowId !== windowId) return null;
+    if (!group || !samePromptHandle(group.prompt, handle)) return null;
     this.finish(group, false);
     void this.pump();
     return group;
@@ -206,9 +213,9 @@ export class PermissionQueue {
           continue;
         }
 
-        let windowId: number;
+        let prompt: PromptHandle;
         try {
-          windowId = await this.deps.openPrompt(group);
+          prompt = await this.deps.openPrompt(group);
         } catch {
           this.finish(group, false);
           continue;
@@ -217,12 +224,13 @@ export class PermissionQueue {
         // Freeze: the group leaves the pending map, so later requests for the same
         // scope collect into a fresh group instead of this one.
         this.groups.delete(group.key);
-        group.windowId = windowId;
+        group.prompt = prompt;
         this.active = group;
         break;
       }
     } finally {
       this.pumping = false;
     }
+    if (this.active === null && this.groups.size === 0) this.deps.onIdle?.();
   }
 }
