@@ -15,7 +15,10 @@ import 'vue-sonner/style.css';
 import { nip19 } from 'nostr-tools';
 import QRCode from 'qrcode';
 import { DEFAULT_NOSTRCONNECT_RELAYS } from '@/lib/constants';
-import { STORAGE_KEY_NOSTRCONNECT_RELAYS, getNostrConnectRelays } from '@/lib/nostrconnect-relays';
+import {
+  STORAGE_KEY_NOSTRCONNECT_RELAYS,
+  getEditableNostrConnectRelays,
+} from '@/lib/nostrconnect-relays';
 import { t, getMethodLabel } from '@/lib/i18n';
 import { getPermissionDomains, filterAndPinDomains } from '@/lib/domains';
 import { runRelayUiProbes, type RelayUiProbeStatus } from '@/lib/relay-ui-probe';
@@ -355,9 +358,8 @@ async function loadState() {
     if (!touchedUseBunker46.value) useBunker46.value = stored.useBunker46 === true;
     if (!touchedSpecifyNostrConnectRelays.value)
       specifyNostrConnectRelays.value = stored.specifyNostrConnectRelays === true;
-    // The user's own list, or the defaults (a stored copy of the retired default is dropped).
-    const { relays } = await getNostrConnectRelays();
-    nostrConnectRelaysInput.value = relays.join('\n');
+    // The saved list (kept while the switch is off), or the defaults.
+    nostrConnectRelaysInput.value = (await getEditableNostrConnectRelays()).join('\n');
     privacyMode.value = stored.privacyMode === true;
     showNostrBadge.value = stored.showNostrBadge !== false;
     multiProfileEnabled.value = stored.multiProfileEnabled === true;

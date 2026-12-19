@@ -6,7 +6,9 @@ import { DEFAULT_NOSTRCONNECT_RELAYS, NIP46_APP_NAME } from '@/lib/constants';
 import { isValidNostrConnectUri } from '@/lib/nostrconnect';
 import {
   STORAGE_KEY_NOSTRCONNECT_RELAYS,
+  STORAGE_KEY_SPECIFY_NOSTRCONNECT_RELAYS,
   customNostrConnectRelays,
+  getEditableNostrConnectRelays,
   getNostrConnectRelays,
   isRetiredDefaultRelayList,
 } from './nostrconnect-relays';
@@ -59,33 +61,71 @@ describe('customNostrConnectRelays', () => {
   });
 });
 
+const CUSTOM = ['wss://relay.example', 'wss://other.example'];
+const DEFAULTS = { relays: DEFAULT_NOSTRCONNECT_RELAYS, custom: false };
+
+async function save(opts: { relays?: unknown; specify?: boolean }): Promise<void> {
+  if (opts.relays !== undefined)
+    await chrome.storage.local.set({ [STORAGE_KEY_NOSTRCONNECT_RELAYS]: opts.relays });
+  if (opts.specify !== undefined)
+    await chrome.storage.local.set({ [STORAGE_KEY_SPECIFY_NOSTRCONNECT_RELAYS]: opts.specify });
+}
+
 describe('getNostrConnectRelays', () => {
   it('uses the defaults when nothing is stored', async () => {
-    expect(await getNostrConnectRelays()).toEqual({
-      relays: DEFAULT_NOSTRCONNECT_RELAYS,
-      custom: false,
-    });
+    expect(await getNostrConnectRelays()).toEqual(DEFAULTS);
+  });
+
+  it('uses the defaults while the switch is off, and keeps the saved list', async () => {
+    await save({ relays: CUSTOM, specify: false });
+    expect(await getNostrConnectRelays()).toEqual(DEFAULTS);
+    expect(await stored()).toEqual(CUSTOM);
+  });
+
+  it('uses the defaults when the switch was never set', async () => {
+    await save({ relays: CUSTOM });
+    expect(await getNostrConnectRelays()).toEqual(DEFAULTS);
+    expect(await stored()).toEqual(CUSTOM);
+  });
+
+  it('uses the saved list while the switch is on', async () => {
+    await save({ relays: CUSTOM, specify: true });
+    expect(await getNostrConnectRelays()).toEqual({ relays: CUSTOM, custom: true });
+  });
+
+  it('restores the saved list when the switch is turned back on', async () => {
+    await save({ relays: CUSTOM, specify: false });
+    expect(await getNostrConnectRelays()).toEqual(DEFAULTS);
+    await save({ specify: true });
+    expect(await getNostrConnectRelays()).toEqual({ relays: CUSTOM, custom: true });
+  });
+
+  it('uses the defaults when the switch is on but the saved list is empty', async () => {
+    await save({ relays: [], specify: true });
+    expect(await getNostrConnectRelays()).toEqual(DEFAULTS);
+    await save({ relays: ['  ', ''] });
+    expect(await getNostrConnectRelays()).toEqual(DEFAULTS);
   });
 
   it('drops a stored copy of the retired default, and is idempotent', async () => {
-    await chrome.storage.local.set({ [STORAGE_KEY_NOSTRCONNECT_RELAYS]: ['wss://relay.nsec.app'] });
+    await save({ relays: ['wss://relay.nsec.app'], specify: true });
 
-    expect(await getNostrConnectRelays()).toEqual({
-      relays: DEFAULT_NOSTRCONNECT_RELAYS,
-      custom: false,
-    });
+    expect(await getNostrConnectRelays()).toEqual(DEFAULTS);
     expect(await stored()).toBeUndefined();
 
-    expect(await getNostrConnectRelays()).toEqual({
-      relays: DEFAULT_NOSTRCONNECT_RELAYS,
-      custom: false,
-    });
+    expect(await getNostrConnectRelays()).toEqual(DEFAULTS);
+    expect(await stored()).toBeUndefined();
+  });
+
+  it('drops the retired default with the switch off as well', async () => {
+    await save({ relays: ['wss://relay.nsec.app'], specify: false });
+    expect(await getNostrConnectRelays()).toEqual(DEFAULTS);
     expect(await stored()).toBeUndefined();
   });
 
   it('keeps a custom list untouched, even one that includes relay.nsec.app', async () => {
     const custom = ['wss://relay.nsec.app', 'wss://relay.example'];
-    await chrome.storage.local.set({ [STORAGE_KEY_NOSTRCONNECT_RELAYS]: custom });
+    await save({ relays: custom, specify: true });
 
     expect(await getNostrConnectRelays()).toEqual({ relays: custom, custom: true });
     expect(await stored()).toEqual(custom);
@@ -95,6 +135,22 @@ describe('getNostrConnectRelays', () => {
     const { relays } = await getNostrConnectRelays();
     relays.push('wss://mutated.example');
     expect(DEFAULT_NOSTRCONNECT_RELAYS).not.toContain('wss://mutated.example');
+  });
+});
+
+describe('getEditableNostrConnectRelays', () => {
+  it('shows the saved list whatever the switch says', async () => {
+    await save({ relays: CUSTOM, specify: false });
+    expect(await getEditableNostrConnectRelays()).toEqual(CUSTOM);
+    await save({ specify: true });
+    expect(await getEditableNostrConnectRelays()).toEqual(CUSTOM);
+  });
+
+  it('shows the defaults when nothing usable is saved, dropping the retired default', async () => {
+    expect(await getEditableNostrConnectRelays()).toEqual(DEFAULT_NOSTRCONNECT_RELAYS);
+    await save({ relays: ['wss://relay.nsec.app'] });
+    expect(await getEditableNostrConnectRelays()).toEqual(DEFAULT_NOSTRCONNECT_RELAYS);
+    expect(await stored()).toBeUndefined();
   });
 });
 
