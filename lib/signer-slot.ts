@@ -143,13 +143,21 @@ export class SignerSlot<E extends SignerSlotEntry> {
    * Reconnect `profileId`, sharing an attempt already in flight for it. `attempt` must
    * capture everything it needs synchronously, and resolve with the connected entry or
    * null (it may also throw). Its result is installed only if still current.
+   *
+   * With `signerPubkey`, an installed signer counts as connected only if boundTo() accepts
+   * it, the same test callers use; one for another identity is replaced by a new attempt.
+   * Without it, any signer installed for the profile counts.
    */
   reconnect(
     profileId: string,
     attempt: (ticket: SignerTicket) => Promise<E | null>,
-    opts?: { respectCooldown?: boolean }
+    opts?: { respectCooldown?: boolean; signerPubkey?: string }
   ): Promise<boolean> {
-    if (this.entry?.profileId === profileId) return Promise.resolve(true);
+    const connected =
+      opts && 'signerPubkey' in opts
+        ? this.boundTo(profileId, opts.signerPubkey) !== null
+        : this.entry?.profileId === profileId;
+    if (connected) return Promise.resolve(true);
     const generation = this.gen;
     const inFlight = this.flight;
     if (inFlight && inFlight.profileId === profileId && inFlight.generation === generation) {

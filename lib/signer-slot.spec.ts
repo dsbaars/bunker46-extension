@@ -204,6 +204,41 @@ describe('SignerSlot', () => {
     expect(slot.hasFailed('A')).toBe(true);
   });
 
+  it('with signerPubkey, a signer for another identity does not count and is replaced', async () => {
+    const { slot, disposed } = makeSlot();
+    await slot.reconnect('A', async () => ({ ...entry('A', 'A-old'), signerPubkey: 'pk-old' }));
+    expect(slot.boundTo('A', 'pk-A')).toBeNull();
+
+    const attempt = vi.fn(async () => entry('A', 'A-new'));
+    const r = slot.reconnect('A', attempt, { signerPubkey: 'pk-A' });
+    // A real attempt runs (the popup sees `reconnecting`), instead of a shortcut `true`.
+    expect(slot.isReconnecting('A')).toBe(true);
+    expect(await r).toBe(true);
+    expect(attempt).toHaveBeenCalledTimes(1);
+    expect(slot.boundTo('A', 'pk-A')?.name).toBe('A-new');
+    expect(disposed).toEqual(['A-old']);
+
+    // Now bound: no further attempt.
+    expect(await slot.reconnect('A', attempt, { signerPubkey: 'pk-A' })).toBe(true);
+    expect(attempt).toHaveBeenCalledTimes(1);
+  });
+
+  it('without signerPubkey, any signer for the profile still counts (unchanged)', async () => {
+    const { slot } = makeSlot();
+    await slot.reconnect('A', async () => ({ ...entry('A'), signerPubkey: 'pk-old' }));
+    const attempt = vi.fn(async () => entry('A'));
+    expect(await slot.reconnect('A', attempt)).toBe(true);
+    expect(attempt).not.toHaveBeenCalled();
+  });
+
+  it('an unknown expected identity never counts as connected', async () => {
+    const { slot } = makeSlot();
+    await slot.reconnect('A', async () => entry('A'));
+    const attempt = vi.fn(async () => null);
+    expect(await slot.reconnect('A', attempt, { signerPubkey: undefined })).toBe(false);
+    expect(attempt).toHaveBeenCalledTimes(1);
+  });
+
   it('boundTo requires both the profile and the identity', async () => {
     const { slot } = makeSlot();
     await slot.reconnect('A', async () => entry('A'));

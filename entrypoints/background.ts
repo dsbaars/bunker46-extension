@@ -47,8 +47,9 @@ import {
   profilesToSummaries,
   stripBunkerUriSecret,
   stripStoredBunkerSecrets,
+  saveProfileIfCurrent,
 } from '@/lib/profiles';
-import type { Profile, Session } from '@/lib/profiles';
+import type { Profile, SavedProfile, Session } from '@/lib/profiles';
 import {
   canUseNip46SecretForRelayProbe,
   probeRelayAuthStatus,
@@ -157,24 +158,23 @@ async function loadActiveProfileFromStorage(): Promise<void> {
 }
 
 /**
- * Store `session` on the profile. `stillWanted` is checked right before the write: a
+ * Store `session` on an existing profile, only while `stillWanted()` holds; the write is
+ * taken back if it stops holding while the write lands (see saveProfileIfCurrent). A
  * connection that finishes after a logout or disconnect must not bring the session back.
- * Returns whether the session was written.
+ * Resolves with the write and its undo, or null when nothing was written.
  */
 async function persistProfileSession(
   profileId: string,
   session: Session,
-  stillWanted?: () => boolean
-): Promise<boolean> {
-  const profiles = await getProfiles();
-  if (!profiles[profileId]) return false;
-  if (stillWanted && !stillWanted()) return false;
-  profiles[profileId] = { ...profiles[profileId], session };
-  await saveProfiles(profiles);
-  if (profileId === activeProfileId) {
-    activeProfile = profiles[profileId];
-  }
-  return true;
+  stillWanted: () => boolean = () => true
+): Promise<SavedProfile | null> {
+  const saved = await saveProfileIfCurrent(
+    profileId,
+    (existing) => (existing ? { ...existing, session } : null),
+    stillWanted
+  );
+  if (saved && profileId === activeProfileId) activeProfile = saved.profile;
+  return saved;
 }
 
 async function clearProfileSession(profileId: string): Promise<void> {
@@ -601,7 +601,12 @@ function reconnectFromSession(opts?: { respectCooldown?: boolean }): Promise<boo
   const profileId = activeProfileId;
   const profile = activeProfile;
   if (!profileId || !profile) return Promise.resolve(false);
-  return signerSlot.reconnect(profileId, () => connectFromSession(profileId, profile), opts);
+  // Connected means boundTo(profile, signerPubkey), as GET_SESSION and the NIP-07 path
+  // check it; a signer for another identity is replaced rather than reported as fine.
+  return signerSlot.reconnect(profileId, () => connectFromSession(profileId, profile), {
+    ...opts,
+    signerPubkey: profile.session?.signerPubkey,
+  });
 }
 
 /** True when the active profile has a session but no signer created for it. */
@@ -789,39 +794,45 @@ async function connectWithBunkerUri(
       bunkerUri: stripBunkerUriSecret(uri),
     };
 
-    const profiles = await getProfiles();
-    const existing = profiles[profileId];
-    // Checked right before the write: after a switch, disconnect or logout (or removal of
-    // the profile) this connection no longer belongs to the state it was started for.
-    if (!stillCurrent(profileId) || (!createNew && !existing)) {
+    // Written only while this connection still belongs to the state it was started for,
+    // and taken back if a switch, disconnect or logout lands while the write is in
+    // flight. A profile removed meanwhile is not recreated.
+    const saved = await saveProfileIfCurrent(
+      profileId,
+      (existing) =>
+        createNew
+          ? { id: profileId, clientSecretHex, session }
+          : existing
+            ? {
+                ...existing,
+                id: existing.id ?? profileId,
+                clientSecretHex: existing.clientSecretHex ?? clientSecretHex,
+                session,
+              }
+            : null,
+      () => stillCurrent(profileId)
+    );
+    if (!saved || !stillCurrent(profileId)) {
+      await saved?.undo();
       await disposeSigner(signer, pool);
       return { success: false, error: CONNECT_SUPERSEDED_ERROR };
     }
-    const updated: Profile = createNew
-      ? { id: profileId, clientSecretHex, session }
-      : {
-          ...existing,
-          id: existing?.id ?? profileId,
-          clientSecretHex: existing?.clientSecretHex ?? clientSecretHex,
-          session,
-        };
-    profiles[profileId] = updated;
-    await saveProfiles(profiles);
-
-    // A switch or logout that landed during the write wins: the signer is closed and
-    // nothing is activated (a new profile stays saved, inactive).
-    if (!stillCurrent(profileId)) {
-      await disposeSigner(signer, pool);
-      return { success: false, error: CONNECT_SUPERSEDED_ERROR };
-    }
+    const previousActiveId = activeProfileId;
+    const previousActive = activeProfile;
     activeProfileId = profileId;
-    activeProfile = updated;
+    activeProfile = saved.profile;
     // replace() moves the generation on: requests decided under the previous identity
-    // are refused, and the previous signer is closed with its sockets.
+    // are refused, and the previous signer is closed with its sockets. It cannot fail
+    // here (checked just above, no await in between); the branch is defensive.
     const installed = await signerSlot.replace(ticket, { signer, pool, profileId, signerPubkey });
     signer = null;
     pool = null;
-    if (!installed) return { success: false, error: CONNECT_SUPERSEDED_ERROR };
+    if (!installed) {
+      activeProfileId = previousActiveId;
+      activeProfile = previousActive;
+      await saved.undo();
+      return { success: false, error: CONNECT_SUPERSEDED_ERROR };
+    }
     await setActiveProfileId(profileId);
     invalidateRelayAuthProbeCache();
 
@@ -929,14 +940,20 @@ function startNostrConnectConnection(opts?: { asNewProfile?: boolean }): Promise
             await setActiveProfileId(profileId);
           } else {
             // An existing profile's session is not written back after a switch,
-            // disconnect or logout: that would undo what the user just did.
+            // disconnect or logout (and is taken back if one lands during the write):
+            // that would undo what the user just did.
             const written = await persistProfileSession(profileId, session, stillCurrent);
             if (!written || !stillCurrent()) {
+              await written?.undo();
               await disposeSigner(signer, pool);
               return;
             }
             installed = await signerSlot.replace(ticket, connected);
-            if (!installed) return;
+            // Defensive: cannot fail right after the check above.
+            if (!installed) {
+              await written.undo();
+              return;
+            }
           }
 
           invalidateRelayAuthProbeCache();
