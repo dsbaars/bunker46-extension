@@ -6,19 +6,25 @@ allowBuilds:
   vue-demi: false
 
 overrides:
-  # adm-zip and shell-quote come in via web-ext; esbuild via vite.
+  # adm-zip, node-forge and shell-quote come in via web-ext; esbuild via vite.
   # vite itself is a peer everywhere, so overrides don't reach it — it is
-  # declared explicitly in devDependencies instead (pinned to 7.x for wxt).
-  adm-zip: '>=0.6.0'
-  brace-expansion: '>=5.0.5'
+  # declared explicitly in devDependencies instead (kept on 7.x; vite 8 is a
+  # separate major upgrade).
+  adm-zip: '>=0.6.1'
+  brace-expansion: '>=5.0.12'
+  # web-ext > addons-linter > cheerio > cheerio-select still asks for css-what
+  # ^6; the fixes exist only in 8.1.0. 7.x was a re-release of 6.2.0 and 8.x
+  # only went ESM-only, so the API is unchanged and the CJS consumers load it
+  # through require(esm) (Node >= 20.19).
+  'css-what@<8.1.0': '^8.1.0'
   esbuild: '>=0.28.1'
   flatted: '>=3.4.2'
-  minimatch: '>=10.2.3'
-  node-forge: '>=1.4.0'
+  # js-beautify (via @vue/test-utils) asks for glob ^13, which has no patched
+  # release; it only uses globSync/hasMagic in its CLI, both unchanged in 14.
+  'glob@>=13 <14.0.6': '^14.0.6'
+  minimatch: '>=11.0.8'
+  node-forge: '>=1.4.4'
   'picomatch@<2.3.2': '>=2.3.2'
   'picomatch@>=4 <4.0.4': '>=4.0.4'
   rollup@4.58.0: 4.59.0
-  shell-quote: '>=1.9.0'
-
-patchedDependencies:
-  multimatch@6.0.0: patches/multimatch@6.0.0.patch
+  shell-quote: '>=1.11.0'
