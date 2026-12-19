@@ -33,6 +33,20 @@ type Mode =
 
 type ClientMsg = [string, ...unknown[]];
 
+/** Relay-side latency, to model slow NIP-42 handshakes. */
+type Delays = {
+  /** Before the AUTH challenge + `CLOSED auth-required` answering a REQ. */
+  closedMs?: number;
+  /** Before the OK answering the client's AUTH. */
+  authOkMs?: number;
+};
+
+/** Runs `fn` now, or after `ms` when given. */
+function later(ms: number | undefined, fn: () => void): void {
+  if (ms) setTimeout(fn, ms);
+  else fn();
+}
+
 const RELAY_URL = 'wss://relay.test/';
 const NIP46_KIND = 24133;
 
@@ -47,6 +61,7 @@ class FakeRelay {
 
   constructor(
     readonly mode: Mode,
+    private readonly delays: Delays = {},
     private readonly bunkerSk: Uint8Array = generateSecretKey()
   ) {}
 
@@ -67,8 +82,10 @@ class FakeRelay {
       const [subId, ...filters] = rest as [string, ...Filter[]];
       if (this.mode === 'silent-req') return;
       if (this.requiresAuthToRead(filters) && !socket.authedAs) {
-        socket.sendChallenge();
-        socket.deliver(['CLOSED', subId, 'auth-required: authenticate to read this kind']);
+        later(this.delays.closedMs, () => {
+          socket.sendChallenge();
+          socket.deliver(['CLOSED', subId, 'auth-required: authenticate to read this kind']);
+        });
         return;
       }
       socket.subs.set(subId, filters);
@@ -82,7 +99,9 @@ class FakeRelay {
         verifyEvent(evt) &&
         evt.tags.some((t) => t[0] === 'challenge' && t[1] === socket.challenge);
       if (ok) socket.authedAs = evt.pubkey;
-      socket.deliver(['OK', evt.id, ok, ok ? '' : 'auth failed']);
+      later(this.delays.authOkMs, () =>
+        socket.deliver(['OK', evt.id, ok, ok ? '' : 'auth failed'])
+      );
     } else if (type === 'EVENT') {
       const evt = rest[0] as Event;
       this.eventArrivals.push(Date.now());
@@ -190,8 +209,8 @@ class FakeSocket {
   }
 }
 
-function useRelay(mode: Mode): FakeRelay {
-  const relay = new FakeRelay(mode);
+function useRelay(mode: Mode, delays?: Delays): FakeRelay {
+  const relay = new FakeRelay(mode, delays);
   FakeSocket.relay = relay;
   // ResilientPool reads the global WebSocket when it is constructed.
   vi.stubGlobal('WebSocket', FakeSocket);
@@ -207,8 +226,16 @@ function timeout(ms: number): Promise<never> {
   return new Promise((_, reject) => setTimeout(() => reject(new Error('timed out')), ms));
 }
 
-async function connectOver(mode: Mode): Promise<{ connected: boolean; relay: FakeRelay }> {
-  const relay = useRelay(mode);
+/**
+ * With `fakeTimers`, the caller has called vi.useFakeTimers(); time is advanced here until the
+ * connect settles, so multi-second relay delays cost no real time.
+ */
+async function connectOver(
+  mode: Mode,
+  opts: { delays?: Delays; limitMs?: number; fakeTimers?: boolean } = {}
+): Promise<{ connected: boolean; relay: FakeRelay; elapsedMs: number }> {
+  const limitMs = opts.limitMs ?? 1500;
+  const relay = useRelay(mode, opts.delays);
   const clientSk = generateSecretKey();
   const pool = new Nip42ResilientPool(clientSk, [RELAY_URL], { maxWaitForConnection: 2000 });
   const signer = BunkerSigner.fromBunker(
@@ -216,11 +243,19 @@ async function connectOver(mode: Mode): Promise<{ connected: boolean; relay: Fak
     { pubkey: relay.bunkerPubkey, relays: [RELAY_URL], secret: 'one-time-secret' },
     { pool }
   );
+  const start = Date.now();
+  const attempt = Promise.race([signer.connect(), timeout(limitMs)]).then(
+    () => true,
+    () => false
+  );
   try {
-    await Promise.race([signer.connect(), timeout(1500)]);
-    return { connected: true, relay };
-  } catch {
-    return { connected: false, relay };
+    if (opts.fakeTimers) {
+      let done = false;
+      void attempt.then(() => (done = true));
+      for (let t = 0; !done && t <= limitMs; t += 50) await vi.advanceTimersByTimeAsync(50);
+    }
+    const connected = await attempt;
+    return { connected, relay, elapsedMs: Date.now() - start };
   } finally {
     await signer.close();
     pool.destroy();
@@ -228,15 +263,45 @@ async function connectOver(mode: Mode): Promise<{ connected: boolean; relay: Fak
 }
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
 describe('NIP-46 connect over NIP-42 relays (issue #8)', () => {
   it('connects when the relay requires AUTH only to read kind 24133', async () => {
-    const { connected, relay } = await connectOver('read-auth');
+    const { connected, relay, elapsedMs } = await connectOver('read-auth');
     expect(relay.dropped).toBe(0);
     expect(connected).toBe(true);
     // Subscribed (and re-subscribed after AUTH) before the request went out, exactly once.
+    expect(withoutClose(relay.inbound)).toEqual(['REQ', 'AUTH', 'REQ', 'EVENT']);
+    // Released by the EOSE itself, not by a timeout.
+    expect(elapsedMs).toBeLessThan(1000);
+  });
+
+  it("waits past nostr-tools' 4.4 s EOSE timeout for a late CLOSED auth-required", async () => {
+    // nostr-tools fires a subscription's EOSE callback on its own after 4.4 s; that must not
+    // count as "live", or the request goes out before the relay rejects the REQ.
+    vi.useFakeTimers();
+    const { connected, relay } = await connectOver('read-auth', {
+      delays: { closedMs: 4600 },
+      fakeTimers: true,
+      limitMs: 25_000,
+    });
+    expect(relay.dropped).toBe(0);
+    expect(connected).toBe(true);
+    expect(withoutClose(relay.inbound)).toEqual(['REQ', 'AUTH', 'REQ', 'EVENT']);
+  });
+
+  it('waits for a slow sequential NIP-42 handshake that takes longer than 5 s', async () => {
+    vi.useFakeTimers();
+    const { connected, relay, elapsedMs } = await connectOver('read-auth', {
+      delays: { closedMs: 800, authOkMs: 4300 },
+      fakeTimers: true,
+      limitMs: 25_000,
+    });
+    expect(relay.dropped).toBe(0);
+    expect(connected).toBe(true);
+    expect(elapsedMs).toBeGreaterThan(5000);
     expect(withoutClose(relay.inbound)).toEqual(['REQ', 'AUTH', 'REQ', 'EVENT']);
   });
 
@@ -246,10 +311,11 @@ describe('NIP-46 connect over NIP-42 relays (issue #8)', () => {
     expect(relay.dropped).toBe(0);
   });
 
-  it('still connects over a relay without NIP-42', async () => {
-    const { connected, relay } = await connectOver('open');
+  it('still connects over a relay without NIP-42, without waiting for a timeout', async () => {
+    const { connected, relay, elapsedMs } = await connectOver('open');
     expect(connected).toBe(true);
     expect(withoutClose(relay.inbound)).toEqual(['REQ', 'EVENT']);
+    expect(elapsedMs).toBeLessThan(1000);
   });
 });
 
@@ -290,6 +356,49 @@ describe('ResilientPool waiting for its subscriptions before publishing', () => 
     expect(pendingCount(pool)).toBe(1);
     await live;
     expect(pendingCount(pool)).toBe(0);
+    pool.destroy();
+  });
+
+  it("does not count nostr-tools' EOSE timeout as live, but still tells the caller", async () => {
+    vi.useFakeTimers();
+    useRelay('silent-req');
+    const pool = new ResilientPool();
+    let callerEose = false;
+    const sub = pool.subscribe(
+      [RELAY_URL],
+      { kinds: [1] },
+      { onevent: () => {}, oneose: () => (callerEose = true) }
+    );
+    await vi.advanceTimersByTimeAsync(4500);
+    expect(callerEose).toBe(true);
+    expect(pendingCount(pool)).toBe(1);
+    // Released by the readiness budget instead.
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect(pendingCount(pool)).toBe(0);
+    await sub.close();
+    pool.destroy();
+  });
+
+  it('keeps the EOSE timeout callers see (pool.get on a relay that never sends EOSE)', async () => {
+    // The extension's kind-0 (no maxWait → 4.4 s) and NIP-65 (maxWait 8 s) lookups rely on it.
+    vi.useFakeTimers();
+    useRelay('silent-req');
+    const pool = new ResilientPool();
+    const resolvesAfter = async (maxWait?: number): Promise<number> => {
+      const start = Date.now();
+      let at = 0;
+      void pool
+        .get([RELAY_URL], { kinds: [0] }, maxWait ? { maxWait } : undefined)
+        .then(() => (at = Date.now() - start));
+      while (!at && Date.now() - start < 20_000) await vi.advanceTimersByTimeAsync(100);
+      return at;
+    };
+    const byDefault = await resolvesAfter();
+    expect(byDefault).toBeGreaterThanOrEqual(4400);
+    expect(byDefault).toBeLessThan(4600);
+    const withMaxWait = await resolvesAfter(8000);
+    expect(withMaxWait).toBeGreaterThanOrEqual(8000);
+    expect(withMaxWait).toBeLessThan(8200);
     pool.destroy();
   });
 

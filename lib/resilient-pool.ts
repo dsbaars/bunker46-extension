@@ -42,8 +42,9 @@ export interface ResilientPoolOptions extends Omit<
   onPartialSuccess?: (successfulRelays: string[], failedRelays: string[]) => void;
 
   /**
-   * Longest a publish waits for this pool's earlier subscriptions on the same relay to
-   * become live (see ResilientPool.publish). Also capped by a publish's own `maxWait`.
+   * Longest a subscription that is not live yet holds back publishes on its relay (see
+   * ResilientPool.publish); after that it no longer counts as pending. A publish's own
+   * `maxWait` can shorten its wait, not lengthen it.
    * Default: DEFAULT_SUBSCRIPTION_READY_TIMEOUT_MS
    */
   subscriptionReadyTimeout?: number;
@@ -52,12 +53,14 @@ export interface ResilientPoolOptions extends Omit<
 /**
  * Default for ResilientPoolOptions.subscriptionReadyTimeout.
  *
- * A subscription is live after one round trip (EOSE), or about three on the NIP-42 path
- * (CLOSED auth-required → AUTH → OK → REQ → EOSE). nostr-tools gives up on each of those
- * steps after 4.4 s, so a subscription still pending after 5 s will not be live soon; and a
- * NIP-46 connect (30 s budget in the background) keeps most of its time.
+ * Normally a subscription is live after one round trip (EOSE) and nobody waits longer. The
+ * budget is for the NIP-42 path, which is sequential — CLOSED auth-required → AUTH → OK →
+ * REQ → EOSE — and on which nostr-tools allows 4.4 s for the AUTH OK alone, so a valid
+ * handshake can take well over 5 s. 15 s covers that, yet leaves half of the 30 s that
+ * nostr-tools' BunkerSigner gives a request (and the extension gives a connect) for the
+ * remote signer, which may be waiting for its user to approve.
  */
-export const DEFAULT_SUBSCRIPTION_READY_TIMEOUT_MS = 5000;
+export const DEFAULT_SUBSCRIPTION_READY_TIMEOUT_MS = 15_000;
 
 function safeNormalizeURL(url: string): string {
   try {
@@ -80,8 +83,9 @@ export class ResilientPool extends AbstractSimplePool {
 
   /**
    * Subscriptions this pool has requested that are not live yet, per normalized relay URL.
-   * Each entry settles on EOSE, on the EOSE of the re-subscription after NIP-42 auth, or
-   * when the subscription closes or its relay fails, and then removes itself.
+   * Each entry settles on the relay's EOSE, on the EOSE of the re-subscription after NIP-42
+   * auth, when the subscription closes or its relay fails, or after subscriptionReadyTimeout,
+   * and then removes itself.
    */
   private readonly pendingSubscriptions = new Map<string, Set<Promise<void>>>();
 
@@ -113,20 +117,26 @@ export class ResilientPool extends AbstractSimplePool {
     set.add(live);
 
     let settled = false;
-    return () => {
+    const settle = () => {
       if (settled) return;
       settled = true;
+      clearTimeout(giveUp);
       const current = this.pendingSubscriptions.get(url);
       current?.delete(live);
       if (current && current.size === 0) this.pendingSubscriptions.delete(url);
       resolve();
     };
+    // A subscription that never settles must not hold back later publishes for good.
+    const giveUp = setTimeout(settle, this.subscriptionReadyTimeout);
+    (giveUp as { unref?: () => void }).unref?.();
+    return settle;
   }
 
   /**
-   * Resolves once every subscription pending on `url` *at call time* is live, or after the
-   * cap. Never rejects. Call it synchronously, before any await, so that it covers exactly
-   * the subscriptions opened before the publish.
+   * Resolves once every subscription pending on `url` *at call time* has settled, or after
+   * the cap (the publish's maxWait, at most subscriptionReadyTimeout). Never rejects. Call it
+   * synchronously, before any await, so that it covers exactly the subscriptions opened
+   * before the publish.
    */
   private waitForPendingSubscriptions(url: string, maxWait?: number): Promise<void> {
     const pending = this.pendingSubscriptions.get(url);
@@ -238,9 +248,11 @@ export class ResilientPool extends AbstractSimplePool {
       this.trackPendingSubscription(safeNormalizeURL(url))
     );
     // Set once a relay CLOSED the first subscription with auth-required and we authenticate:
-    // that subscription is dead (its EOSE timer may still fire), the re-subscription counts.
+    // that subscription is dead, the re-subscription counts.
     const awaitingAuth: boolean[] = [];
     let closedByCaller = false;
+    // Callers' EOSE timeouts, kept here instead of in nostr-tools (see below).
+    const callerEoseTimers: (ReturnType<typeof setTimeout> | undefined)[] = [];
 
     // Use allSettled to connect to relays
     const allOpened = Promise.allSettled(
@@ -271,53 +283,77 @@ export class ResilientPool extends AbstractSimplePool {
         successfulRelays.push(url);
         connectedIndexes.add(i);
 
+        // nostr-tools stops waiting for EOSE after a subscription's `eoseTimeout` and then
+        // calls the very same oneose as a relay EOSE, so a timed-out subscription would look
+        // live. Its timer is therefore set past the readiness budget — within the budget,
+        // oneose can only mean the relay sent EOSE — and the timeout callers rely on (maxWait,
+        // else the relay's baseEoseTimeout, as before) is kept here, where it only reaches
+        // handleEose and never marks the subscription live.
+        const callerEoseTimeout = params.maxWait || relay.baseEoseTimeout;
+        const internalEoseTimeout =
+          Math.max(callerEoseTimeout, this.subscriptionReadyTimeout) + 1000;
+        const armCallerEoseTimer = () => {
+          clearTimeout(callerEoseTimers[i]);
+          callerEoseTimers[i] = setTimeout(() => handleEose(i), callerEoseTimeout);
+        };
+        /** The subscription is live, or will never be: stop timing it and release publishes. */
+        const settle = () => {
+          clearTimeout(callerEoseTimers[i]);
+          markLive[i]!();
+        };
+
         const subscription = relay.subscribe(filters, {
           ...params,
           oneose: () => {
+            // After CLOSED auth-required this subscription is dead; the re-subscription counts.
             if (awaitingAuth[i]) return;
-            markLive[i]!();
+            settle();
             handleEose(i);
           },
           onclose: (reason: string) => {
             if (reason.startsWith('auth-required: ') && params.onauth && !closedByCaller) {
+              // Keep publishes waiting through AUTH and the re-subscription's EOSE.
               awaitingAuth[i] = true;
+              clearTimeout(callerEoseTimers[i]);
               relay
                 .auth(params.onauth)
                 .then(() => {
                   if (closedByCaller) {
-                    markLive[i]!();
+                    settle();
                     return;
                   }
                   const resubscription = relay.subscribe(filters, {
                     ...params,
                     oneose: () => {
-                      markLive[i]!();
+                      settle();
                       handleEose(i);
                     },
                     onclose: (reason: string) => {
-                      markLive[i]!();
+                      settle();
                       handleClose(i, reason);
                     },
                     alreadyHaveEvent: localAlreadyHaveEventHandler,
-                    eoseTimeout: params.maxWait,
+                    eoseTimeout: internalEoseTimeout,
                     abort: params.abort,
                   });
+                  armCallerEoseTimer();
                   // Closed together with the rest when the caller closes.
                   subs.push(resubscription);
                 })
                 .catch((err: Error) => {
-                  markLive[i]!();
+                  settle();
                   handleClose(i, `auth was required and attempted, but failed with: ${err}`);
                 });
             } else {
-              markLive[i]!();
+              settle();
               handleClose(i, reason);
             }
           },
           alreadyHaveEvent: localAlreadyHaveEventHandler,
-          eoseTimeout: params.maxWait,
+          eoseTimeout: internalEoseTimeout,
           abort: params.abort,
         });
+        armCallerEoseTimer();
 
         subs.push(subscription);
         return { relay, subscription, url };
