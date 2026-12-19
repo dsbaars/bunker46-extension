@@ -61,6 +61,7 @@ import {
   setRelayAuthProbeCache,
 } from '@/lib/relay-auth-probe-cache';
 import type { RelayUiProbeStatus } from '@/lib/relay-ui-probe';
+import { SignerSlot } from '@/lib/signer-slot';
 
 const STORAGE_KEY_NOSTRCONNECT_RELAYS = 'nostrConnectRelays';
 
@@ -94,17 +95,44 @@ function validateSignEventInput(event: unknown): event is NIP07SignEventInput {
 // In-memory state
 // ---------------------------------------------------------------------------
 
-let bunkerSigner: BunkerSigner | null = null;
 let activeProfile: Profile | null = null;
 let activeProfileId: string | null = null;
-/** True while reconnectFromSession() is running (e.g. after SWITCH_PROFILE). GET_SESSION returns reconnecting: true without blocking. */
-let reconnecting = false;
-/** Relays being tried during the current reconnect attempt. */
-let reconnectingRelays: string[] = [];
-/** True after a reconnect attempt failed. Reset on new connect/switch/logout. */
-let reconnectionFailed = false;
-/** Relays that were tried in the last failed reconnect attempt. */
-let reconnectionFailedRelays: string[] = [];
+
+/** A connected NIP-46 signer and the profile + identity it was created for. */
+type ConnectedSigner = {
+  signer: BunkerSigner;
+  pool: Nip42ResilientPool;
+  profileId: string;
+  /** The session's user pubkey: the identity this signer signs as. */
+  signerPubkey: string;
+};
+
+/** Close a signer and its relay sockets: BunkerSigner.close() only ends its subscription. */
+async function disposeSigner(signer: BunkerSigner, pool: Nip42ResilientPool): Promise<void> {
+  try {
+    await signer.close();
+  } catch {
+    /* ignore — relay may already be gone */
+  }
+  try {
+    pool.destroy();
+  } catch {
+    /* ignore */
+  }
+}
+
+/**
+ * The signer NIP-07 requests are served with. Connect attempts install into it only while
+ * still current: SWITCH_PROFILE, REMOVE_PROFILE (of the active profile), DISCONNECT,
+ * FULL_LOGOUT and every new connection move its generation on, which makes attempts still
+ * in flight inert and refuses requests decided under the previous identity. Reconnects are
+ * single-flight, and failed ones are remembered for the popup and the NIP-07 cooldown.
+ */
+const signerSlot = new SignerSlot<ConnectedSigner>({
+  dispose: (e) => disposeSigner(e.signer, e.pool),
+  // A signer may only ever serve the active profile.
+  canInstall: (e) => e.profileId === activeProfileId,
+});
 /** Groups concurrent permission requests and shows them one prompt window at a time. */
 const permissionQueue = new PermissionQueue({
   // The profile comes from the group, not from the current global: the user may have
@@ -113,18 +141,6 @@ const permissionQueue = new PermissionQueue({
     checkPermission(host, method, eventKind, profileId),
   openPrompt: openPermissionPrompt,
 });
-
-/** Close the current bunkerSigner (if any) and null it out. Best-effort, never throws. */
-async function closeBunkerSigner(): Promise<void> {
-  if (!bunkerSigner) return;
-  const old = bunkerSigner;
-  bunkerSigner = null;
-  try {
-    await old.close();
-  } catch {
-    /* ignore — relay may already be gone */
-  }
-}
 
 // ---------------------------------------------------------------------------
 // Profile state management
@@ -140,14 +156,25 @@ async function loadActiveProfileFromStorage(): Promise<void> {
   activeProfile = profiles[activeProfileId] ?? null;
 }
 
-async function persistProfileSession(profileId: string, session: Session): Promise<void> {
+/**
+ * Store `session` on the profile. `stillWanted` is checked right before the write: a
+ * connection that finishes after a logout or disconnect must not bring the session back.
+ * Returns whether the session was written.
+ */
+async function persistProfileSession(
+  profileId: string,
+  session: Session,
+  stillWanted?: () => boolean
+): Promise<boolean> {
   const profiles = await getProfiles();
-  if (!profiles[profileId]) return;
+  if (!profiles[profileId]) return false;
+  if (stillWanted && !stillWanted()) return false;
   profiles[profileId] = { ...profiles[profileId], session };
   await saveProfiles(profiles);
   if (profileId === activeProfileId) {
     activeProfile = profiles[profileId];
   }
+  return true;
 }
 
 async function clearProfileSession(profileId: string): Promise<void> {
@@ -158,7 +185,8 @@ async function clearProfileSession(profileId: string): Promise<void> {
   await saveProfiles(profiles);
   if (profileId === activeProfileId) {
     activeProfile = profiles[profileId];
-    bunkerSigner = null;
+    // Close (not just forget) a signer still serving this session, with its sockets.
+    if (signerSlot.current?.profileId === profileId) await signerSlot.reset();
   }
 }
 
@@ -560,17 +588,43 @@ async function fetchKind0ForProfile(
 // Connection helpers
 // ---------------------------------------------------------------------------
 
-/** Reconnect to the bunker using the active profile's stored session + client secret. */
-async function reconnectFromSession(): Promise<boolean> {
-  const session = activeProfile?.session;
-  if (!session?.signerPubkey || !session.relays?.length) return false;
-  if (!activeProfile) return false;
+/**
+ * Reconnect the active profile from its stored session + client secret.
+ *
+ * Concurrent callers share one attempt, and its signer is installed only if the profile
+ * is still active and nothing (switch, disconnect, logout, new connection) invalidated
+ * the attempt meanwhile; otherwise it is closed. With `respectCooldown`, a recent failed
+ * attempt returns false instead of dialing again: NIP-07 requests come from pages, which
+ * must not be able to drive a connect loop against the user's relays and bunker.
+ */
+function reconnectFromSession(opts?: { respectCooldown?: boolean }): Promise<boolean> {
+  const profileId = activeProfileId;
+  const profile = activeProfile;
+  if (!profileId || !profile) return Promise.resolve(false);
+  return signerSlot.reconnect(profileId, () => connectFromSession(profileId, profile), opts);
+}
+
+/**
+ * The connect attempt behind reconnectFromSession(). It works from the `profile` snapshot
+ * taken when the attempt started, so a profile switch meanwhile cannot mix one profile's
+ * session with another's client key. Resolves null on failure, after closing what it
+ * opened: a timed-out connect would otherwise keep its pool and sockets alive.
+ */
+async function connectFromSession(
+  profileId: string,
+  profile: Profile
+): Promise<ConnectedSigner | null> {
+  const session = profile.session;
+  if (!session?.signerPubkey || !session.relays?.length) return null;
   let logRelays: string[] = session.relays;
+  let signer: BunkerSigner | null = null;
+  let pool: Nip42ResilientPool | null = null;
   try {
+    const secret = getClientSecretBytes(profile);
     let bp: { pubkey: string; relays: string[]; secret: string | null };
     if (session.bunkerUri) {
       const parsed = await parseBunkerInput(session.bunkerUri);
-      if (!parsed) return false;
+      if (!parsed) return null;
       bp = parsed;
     } else {
       bp = {
@@ -585,23 +639,26 @@ async function reconnectFromSession(): Promise<boolean> {
       relays: normalizedRelayUrls(bp.relays),
       hasBunkerSecretInUri: Boolean(bp.secret),
     });
-    const secret = getClientSecretBytes(activeProfile);
-    const pool = new Nip42ResilientPool(secret, bp.relays, { maxWaitForConnection: 10_000 });
-    const signer = BunkerSigner.fromBunker(secret, bp, { pool });
+    pool = new Nip42ResilientPool(secret, bp.relays, { maxWaitForConnection: 10_000 });
+    signer = BunkerSigner.fromBunker(secret, bp, { pool });
     await withTimeout(
       withRelayProbe(signer.connect(), bp.relays),
       BUNKER_CONNECT_TIMEOUT_MS,
       'Reconnection timed out.'
     );
-    bunkerSigner = signer;
     invalidateRelayAuthProbeCache();
     console.info(BUNKER_LOG_PREFIX, 'reconnectFromSession: ok');
-    return true;
+    return { signer, pool, profileId, signerPubkey: session.signerPubkey };
   } catch (e) {
     logBunkerFailure('reconnectFromSession failed', e, logRelays);
-    return false;
+    if (signer && pool) await disposeSigner(signer, pool);
+    else pool?.destroy();
+    return null;
   }
 }
+
+/** Result of a connect whose profile/generation was invalidated before it could be installed. */
+const CONNECT_SUPERSEDED_ERROR = 'Active profile changed while connecting. Try again.';
 
 /**
  * Connect to a bunker via URI.
@@ -612,7 +669,19 @@ async function connectWithBunkerUri(
   uri: string,
   opts?: { asNewProfile?: boolean }
 ): Promise<{ success: boolean; signerPubkey?: string; profileId?: string; error?: string }> {
+  // Captured before the first await: the generation this connection may install into,
+  // and the profile it is for. A switch, disconnect or logout while it connects makes
+  // it stale, and then it must neither write a session nor activate a profile.
+  const ticket = signerSlot.ticket();
+  const createNew = opts?.asNewProfile === true || !activeProfileId;
+  const baseProfileId = activeProfileId;
+  const baseProfile = activeProfile;
+  const stillCurrent = (profileId: string) =>
+    signerSlot.isCurrent(ticket) && (createNew || activeProfileId === profileId);
+
   let relaysForError: string[] = [];
+  let signer: BunkerSigner | null = null;
+  let pool: Nip42ResilientPool | null = null;
   try {
     const bp = await parseBunkerInput(uri);
     if (!bp) return { success: false, error: 'Invalid bunker URI' };
@@ -624,10 +693,8 @@ async function connectWithBunkerUri(
       targetPubkey: bp.pubkey.slice(0, 16) + '…',
       relays: normalizedRelayUrls(bp.relays),
       hasSignerSecretInUri: Boolean(bp.secret),
-      asNewProfile: opts?.asNewProfile === true || !activeProfileId,
+      asNewProfile: createNew,
     });
-
-    const createNew = opts?.asNewProfile === true || !activeProfileId;
 
     let profileId: string;
     let clientSecretBytes: Uint8Array;
@@ -639,15 +706,15 @@ async function connectWithBunkerUri(
       clientSecretBytes = bytes;
       profileId = crypto.randomUUID();
     } else {
-      profileId = activeProfileId!;
-      clientSecretBytes = getClientSecretBytes(activeProfile!);
-      clientSecretHex = activeProfile!.clientSecretHex;
+      profileId = baseProfileId!;
+      clientSecretBytes = getClientSecretBytes(baseProfile!);
+      clientSecretHex = baseProfile!.clientSecretHex;
     }
 
-    const pool = new Nip42ResilientPool(clientSecretBytes, bp.relays, {
+    pool = new Nip42ResilientPool(clientSecretBytes, bp.relays, {
       maxWaitForConnection: 10_000,
     });
-    const signer = BunkerSigner.fromBunker(clientSecretBytes, bp, { pool });
+    signer = BunkerSigner.fromBunker(clientSecretBytes, bp, { pool });
 
     console.info(BUNKER_LOG_PREFIX, 'connectWithBunkerUri: awaiting signer.connect()…');
     await withTimeout(
@@ -667,6 +734,12 @@ async function connectWithBunkerUri(
 
     const profiles = await getProfiles();
     const existing = profiles[profileId];
+    // Checked right before the write: after a switch, disconnect or logout (or removal of
+    // the profile) this connection no longer belongs to the state it was started for.
+    if (!stillCurrent(profileId) || (!createNew && !existing)) {
+      await disposeSigner(signer, pool);
+      return { success: false, error: CONNECT_SUPERSEDED_ERROR };
+    }
     const updated: Profile = createNew
       ? { id: profileId, clientSecretHex, session }
       : {
@@ -678,14 +751,21 @@ async function connectWithBunkerUri(
     profiles[profileId] = updated;
     await saveProfiles(profiles);
 
+    // A switch or logout that landed during the write wins: the signer is closed and
+    // nothing is activated (a new profile stays saved, inactive).
+    if (!stillCurrent(profileId)) {
+      await disposeSigner(signer, pool);
+      return { success: false, error: CONNECT_SUPERSEDED_ERROR };
+    }
     activeProfileId = profileId;
     activeProfile = updated;
+    // replace() moves the generation on: requests decided under the previous identity
+    // are refused, and the previous signer is closed with its sockets.
+    const installed = await signerSlot.replace(ticket, { signer, pool, profileId, signerPubkey });
+    signer = null;
+    pool = null;
+    if (!installed) return { success: false, error: CONNECT_SUPERSEDED_ERROR };
     await setActiveProfileId(profileId);
-    await closeBunkerSigner();
-    bunkerSigner = signer;
-    reconnectionFailed = false;
-    reconnectingRelays = [];
-    reconnectionFailedRelays = [];
     invalidateRelayAuthProbeCache();
 
     void fetchKind0ForProfile(profileId, signerPubkey, bp.relays);
@@ -695,6 +775,9 @@ async function connectWithBunkerUri(
     });
     return { success: true, signerPubkey, profileId };
   } catch (e) {
+    // A timed-out connect keeps running inside nostr-tools; closing the pool ends it.
+    if (signer && pool) await disposeSigner(signer, pool);
+    else pool?.destroy();
     if (relaysForError.length) logBunkerFailure('connectWithBunkerUri failed', e, relaysForError);
     else console.error(BUNKER_LOG_PREFIX, 'connectWithBunkerUri failed (no relays context)', e);
     return { success: false, error: formatBunkerConnectionError(e, relaysForError) };
@@ -712,6 +795,9 @@ function randomNostrConnectSecret(): string {
  */
 function startNostrConnectConnection(opts?: { asNewProfile?: boolean }): Promise<{ uri: string }> {
   return (async () => {
+    // Captured before the first await; see connectWithBunkerUri. The bunker may answer up
+    // to 30 s later, after the user switched profiles, disconnected or logged out.
+    const ticket = signerSlot.ticket();
     const createNew = opts?.asNewProfile === true || !activeProfileId;
 
     let profileId: string;
@@ -751,37 +837,64 @@ function startNostrConnectConnection(opts?: { asNewProfile?: boolean }): Promise
       name: NIP46_APP_NAME,
     });
 
+    const stillCurrent = () =>
+      signerSlot.isCurrent(ticket) && (createNew || activeProfileId === profileId);
+
     // Wait for bunker to connect in the background; create/persist profile only on success
-    BunkerSigner.fromURI(clientSecretBytesVal, uri, { pool }, BUNKER_CONNECT_TIMEOUT_MS)
-      .then(async (signer) => {
-        const signerPubkey = await signer.getPublicKey();
-        const session: Session = {
-          signerPubkey,
-          relays: signer.bp.relays,
-          // toBunkerURL() embeds bp.secret; the one-time token is not persisted.
-          bunkerUri: stripBunkerUriSecret(toBunkerURL(signer.bp)),
-        };
+    BunkerSigner.fromURI(clientSecretBytesVal, uri, { pool }, BUNKER_CONNECT_TIMEOUT_MS).then(
+      async (signer) => {
+        let installed = false;
+        try {
+          const signerPubkey = await signer.getPublicKey();
+          const session: Session = {
+            signerPubkey,
+            relays: signer.bp.relays,
+            // toBunkerURL() embeds bp.secret; the one-time token is not persisted.
+            bunkerUri: stripBunkerUriSecret(toBunkerURL(signer.bp)),
+          };
+          const connected: ConnectedSigner = { signer, pool, profileId, signerPubkey };
 
-        if (createNew) {
-          const profiles = await getProfiles();
-          const created: Profile = { id: profileId, clientSecretHex, session };
-          profiles[profileId] = created;
-          await saveProfiles(profiles);
-          activeProfileId = profileId;
-          activeProfile = created;
-          await setActiveProfileId(profileId);
-        } else {
-          await persistProfileSession(profileId, session);
+          if (createNew) {
+            // The bunker approved this new client, so the profile is kept even when the
+            // user moved on meanwhile; it just does not take over from what they chose.
+            const profiles = await getProfiles();
+            const created: Profile = { id: profileId, clientSecretHex, session };
+            profiles[profileId] = created;
+            await saveProfiles(profiles);
+            if (!stillCurrent()) {
+              await disposeSigner(signer, pool);
+              return;
+            }
+            activeProfileId = profileId;
+            activeProfile = created;
+            installed = await signerSlot.replace(ticket, connected);
+            if (!installed) return;
+            await setActiveProfileId(profileId);
+          } else {
+            // An existing profile's session is not written back after a switch,
+            // disconnect or logout: that would undo what the user just did.
+            const written = await persistProfileSession(profileId, session, stillCurrent);
+            if (!written || !stillCurrent()) {
+              await disposeSigner(signer, pool);
+              return;
+            }
+            installed = await signerSlot.replace(ticket, connected);
+            if (!installed) return;
+          }
+
+          invalidateRelayAuthProbeCache();
+          void fetchKind0ForProfile(profileId, signerPubkey, signer.bp.relays);
+        } catch {
+          // Once installed, the slot owns the signer; otherwise close what was opened.
+          if (!installed) await disposeSigner(signer, pool);
         }
-
-        await closeBunkerSigner();
-        bunkerSigner = signer;
-        invalidateRelayAuthProbeCache();
-        void fetchKind0ForProfile(profileId, signerPubkey, signer.bp.relays);
-      })
-      .catch(() => {
-        // Popup may poll GET_SESSION; no need to surface timeout here
-      });
+      },
+      () => {
+        // Timed out or closed. Popup may poll GET_SESSION; no need to surface it here,
+        // but the pool's relay sockets must not outlive the attempt.
+        pool.destroy();
+      }
+    );
 
     return { uri };
   })();
@@ -1028,52 +1141,48 @@ chrome.runtime.onMessage.addListener(
 
       if (msg.type === 'GET_SESSION') {
         await loadActiveProfileFromStorage();
-        if (reconnecting) {
+        // The relays a reconnect of the active profile tries (and, after a failure, tried).
+        const sessionRelays = activeProfile?.session?.relays ?? [];
+        if (signerSlot.isReconnecting(activeProfileId)) {
           return {
             connected: false,
             reconnecting: true,
-            reconnectingRelays,
+            reconnectingRelays: sessionRelays,
             activeProfileId,
             profileName: activeProfile?.name,
             profilePicture: activeProfile?.picture,
           };
         }
-        if (activeProfile?.session && !bunkerSigner) {
-          if (reconnectionFailed) {
+        // Connected only with a signer created for this profile and identity.
+        const connectedSigner = signerSlot.boundTo(
+          activeProfileId,
+          activeProfile?.session?.signerPubkey
+        );
+        if (activeProfile?.session && !connectedSigner) {
+          if (signerSlot.hasFailed(activeProfileId)) {
             return {
               connected: false,
               reconnectionFailed: true,
-              reconnectionFailedRelays,
+              reconnectionFailedRelays: sessionRelays,
               activeProfileId,
               profileName: activeProfile.name,
               profilePicture: activeProfile.picture,
             };
           }
-          // Kick off reconnect in the background; return reconnecting:true immediately
-          // so the popup doesn't block for 30 s on a slow/failing relay.
-          reconnecting = true;
-          reconnectingRelays = activeProfile.session.relays ?? [];
-          reconnectFromSession()
-            .then((success) => {
-              if (!success) {
-                reconnectionFailed = true;
-                reconnectionFailedRelays = [...reconnectingRelays];
-              }
-            })
-            .finally(() => {
-              reconnecting = false;
-            });
+          // Kick off reconnect in the background (shared with any attempt already
+          // running); return reconnecting:true immediately so the popup doesn't block for
+          // 30 s on a slow/failing relay.
+          void reconnectFromSession();
           return {
             connected: false,
             reconnecting: true,
-            reconnectingRelays,
+            reconnectingRelays: sessionRelays,
             activeProfileId,
             profileName: activeProfile.name,
             profilePicture: activeProfile.picture,
           };
         }
-        if (bunkerSigner && activeProfile?.session) {
-          reconnectionFailed = false;
+        if (connectedSigner && activeProfile?.session) {
           return {
             connected: true,
             signerPubkey: activeProfile.session.signerPubkey,
@@ -1112,28 +1221,16 @@ chrome.runtime.onMessage.addListener(
 
         invalidateRelayAuthProbeCache();
 
-        await closeBunkerSigner();
+        // Closes the current signer and makes any connect still in flight inert, so it
+        // cannot install the previous profile's signer under this one (A -> B -> A).
+        await signerSlot.reset();
 
         activeProfileId = targetId;
         activeProfile = profiles[targetId];
         await setActiveProfileId(targetId);
 
         // Reconnect in background so UI can update immediately
-        if (activeProfile.session?.signerPubkey) {
-          reconnecting = true;
-          reconnectionFailed = false;
-          reconnectingRelays = activeProfile.session.relays ?? [];
-          reconnectFromSession()
-            .then((success) => {
-              if (!success) {
-                reconnectionFailed = true;
-                reconnectionFailedRelays = [...reconnectingRelays];
-              }
-            })
-            .finally(() => {
-              reconnecting = false;
-            });
-        }
+        if (activeProfile.session?.signerPubkey) void reconnectFromSession();
 
         return {
           success: true,
@@ -1154,7 +1251,8 @@ chrome.runtime.onMessage.addListener(
 
         const wasActive = targetId === activeProfileId;
 
-        if (wasActive) await closeBunkerSigner();
+        // Only removing the active profile changes the identity requests are served with.
+        if (wasActive) await signerSlot.reset();
 
         // Remove profile and its data
         delete profiles[targetId];
@@ -1277,17 +1375,16 @@ chrome.runtime.onMessage.addListener(
 
       if (msg.type === 'DISCONNECT') {
         invalidateRelayAuthProbeCache();
-        await closeBunkerSigner();
+        // Also makes connects still in flight inert: none may bring the session back.
+        await signerSlot.reset();
         if (activeProfileId) await clearProfileSession(activeProfileId);
         return {};
       }
 
       if (msg.type === 'FULL_LOGOUT') {
         invalidateRelayAuthProbeCache();
-        await closeBunkerSigner();
-        reconnectionFailed = false;
-        reconnectingRelays = [];
-        reconnectionFailedRelays = [];
+        // Closes the signer, forgets reconnect failures, and makes connects in flight inert.
+        await signerSlot.reset();
         const profileId = activeProfileId ?? undefined;
         if (activeProfileId) await clearProfileSession(activeProfileId);
         await clearAllPermissions(profileId);
@@ -1329,17 +1426,30 @@ chrome.runtime.onMessage.addListener(
       const nip07Method = NIP07_METHOD_MAP[msg.type];
       if (nip07Method) {
         await loadActiveProfileFromStorage();
-        if (activeProfile?.session && !bunkerSigner) await reconnectFromSession();
-        if (!bunkerSigner || !activeProfile?.session) {
+        // Runs before the permission check, so it is shared with any reconnect already in
+        // flight and held back for a while after a failure: a page, approved or not, must
+        // not be able to turn its requests into connect attempts.
+        if (
+          activeProfile?.session &&
+          !signerSlot.boundTo(activeProfileId, activeProfile.session.signerPubkey)
+        ) {
+          await reconnectFromSession({ respectCooldown: true });
+        }
+        if (
+          !activeProfile?.session ||
+          !signerSlot.boundTo(activeProfileId, activeProfile.session.signerPubkey)
+        ) {
           return { error: 'Not connected to signer. Connect in the extension popup.' };
         }
 
         // Snapshot the identity this request is decided for. activeProfile,
-        // activeProfileId and bunkerSigner are module globals that SWITCH_PROFILE can
-        // replace while the permission prompt is open.
+        // activeProfileId and the installed signer are module state that SWITCH_PROFILE,
+        // DISCONNECT, FULL_LOGOUT or a new connection can replace while the permission
+        // prompt is open; each of those moves the signer generation on.
         const reqProfile = activeProfile;
         const reqSession = activeProfile.session;
         const reqProfileId = activeProfileId;
+        const reqGeneration = signerSlot.generation;
 
         // Validate before the permission decision, not after: an event without a valid
         // `kind` would otherwise be scoped to the blanket `signEvent` rule.
@@ -1361,12 +1471,12 @@ chrome.runtime.onMessage.addListener(
         }
 
         // Signing now would use a different identity than the one the user approved for.
-        if (activeProfileId !== reqProfileId) {
+        // Comparing profile ids alone is not enough: A -> B -> A ends on the same id.
+        if (activeProfileId !== reqProfileId || signerSlot.generation !== reqGeneration) {
           return { error: 'Active profile changed while this request was pending. Try again.' };
         }
-        // Same profile, so same identity — but a reconnect may have swapped in a fresh
-        // signer while the prompt was open. Read it once, after the profile check.
-        const reqSigner = bunkerSigner;
+        // Only a signer created for this profile and this identity may answer.
+        const reqSigner = signerSlot.boundTo(reqProfileId, reqSession.signerPubkey)?.signer;
         if (!reqSigner) {
           return { error: 'Not connected to signer. Connect in the extension popup.' };
         }
@@ -1439,5 +1549,5 @@ export default defineBackground(async () => {
 
   // Load active profile and attempt reconnect
   await loadActiveProfileFromStorage();
-  if (activeProfile?.session && !bunkerSigner) void reconnectFromSession();
+  if (activeProfile?.session && !signerSlot.current) void reconnectFromSession();
 });
