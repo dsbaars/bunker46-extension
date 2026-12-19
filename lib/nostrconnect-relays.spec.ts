@@ -82,12 +82,6 @@ describe('getNostrConnectRelays', () => {
     expect(await stored()).toEqual(CUSTOM);
   });
 
-  it('uses the defaults when the switch was never set', async () => {
-    await save({ relays: CUSTOM });
-    expect(await getNostrConnectRelays()).toEqual(DEFAULTS);
-    expect(await stored()).toEqual(CUSTOM);
-  });
-
   it('uses the saved list while the switch is on', async () => {
     await save({ relays: CUSTOM, specify: true });
     expect(await getNostrConnectRelays()).toEqual({ relays: CUSTOM, custom: true });
@@ -138,18 +132,84 @@ describe('getNostrConnectRelays', () => {
   });
 });
 
-describe('getEditableNostrConnectRelays', () => {
-  it('shows the saved list whatever the switch says', async () => {
+describe('switch migration for installs that saved relays before the switch existed', () => {
+  async function specifyKey(): Promise<unknown> {
+    const data = await chrome.storage.local.get(STORAGE_KEY_SPECIFY_NOSTRCONNECT_RELAYS);
+    return data[STORAGE_KEY_SPECIFY_NOSTRCONNECT_RELAYS];
+  }
+
+  it('turns a missing switch on when a custom list is stored, and uses the list', async () => {
+    await save({ relays: CUSTOM });
+    expect(await getNostrConnectRelays()).toEqual({ relays: CUSTOM, custom: true });
+    expect(await specifyKey()).toBe(true);
+    expect(await stored()).toEqual(CUSTOM);
+  });
+
+  it('drops the retired default and leaves a missing switch missing', async () => {
+    await save({ relays: ['wss://relay.nsec.app'] });
+    expect(await getNostrConnectRelays()).toEqual(DEFAULTS);
+    expect(await stored()).toBeUndefined();
+    expect(await specifyKey()).toBeUndefined();
+  });
+
+  it('leaves a missing switch missing when the list is empty or absent', async () => {
+    await save({ relays: ['  ', ''] });
+    expect(await getNostrConnectRelays()).toEqual(DEFAULTS);
+    expect(await specifyKey()).toBeUndefined();
+
+    fakeBrowser.reset();
+    expect(await getNostrConnectRelays()).toEqual(DEFAULTS);
+    expect(await specifyKey()).toBeUndefined();
+  });
+
+  it('never touches an explicit false', async () => {
     await save({ relays: CUSTOM, specify: false });
-    expect(await getEditableNostrConnectRelays()).toEqual(CUSTOM);
+    expect(await getNostrConnectRelays()).toEqual(DEFAULTS);
+    expect(await specifyKey()).toBe(false);
+    expect(await stored()).toEqual(CUSTOM);
+  });
+
+  it('changes nothing on a second run', async () => {
+    for (const setup of [
+      { relays: CUSTOM },
+      { relays: ['wss://relay.nsec.app'] },
+      { relays: CUSTOM, specify: false },
+      { relays: CUSTOM, specify: true },
+    ]) {
+      fakeBrowser.reset();
+      await save(setup);
+      const first = await getNostrConnectRelays();
+      const afterFirst = await chrome.storage.local.get(null);
+
+      expect(await getNostrConnectRelays()).toEqual(first);
+      expect(await chrome.storage.local.get(null)).toEqual(afterFirst);
+    }
+  });
+});
+
+describe('getEditableNostrConnectRelays', () => {
+  it('shows the saved list whatever the switch says, with the switch', async () => {
+    await save({ relays: CUSTOM, specify: false });
+    expect(await getEditableNostrConnectRelays()).toEqual({ relays: CUSTOM, specify: false });
     await save({ specify: true });
-    expect(await getEditableNostrConnectRelays()).toEqual(CUSTOM);
+    expect(await getEditableNostrConnectRelays()).toEqual({ relays: CUSTOM, specify: true });
+  });
+
+  it('returns the switch after the migration, so the editor shows it on', async () => {
+    await save({ relays: CUSTOM });
+    expect(await getEditableNostrConnectRelays()).toEqual({ relays: CUSTOM, specify: true });
   });
 
   it('shows the defaults when nothing usable is saved, dropping the retired default', async () => {
-    expect(await getEditableNostrConnectRelays()).toEqual(DEFAULT_NOSTRCONNECT_RELAYS);
+    expect(await getEditableNostrConnectRelays()).toEqual({
+      relays: DEFAULT_NOSTRCONNECT_RELAYS,
+      specify: false,
+    });
     await save({ relays: ['wss://relay.nsec.app'] });
-    expect(await getEditableNostrConnectRelays()).toEqual(DEFAULT_NOSTRCONNECT_RELAYS);
+    expect(await getEditableNostrConnectRelays()).toEqual({
+      relays: DEFAULT_NOSTRCONNECT_RELAYS,
+      specify: false,
+    });
     expect(await stored()).toBeUndefined();
   });
 });

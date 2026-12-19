@@ -349,17 +349,18 @@ async function loadState() {
     const stored = await chrome.storage.local.get([
       'bunker46BaseUrl',
       'useBunker46',
-      'specifyNostrConnectRelays',
       'privacyMode',
       'showNostrBadge',
       'multiProfileEnabled',
     ]);
     if (stored.bunker46BaseUrl) baseUrl.value = stored.bunker46BaseUrl as string;
     if (!touchedUseBunker46.value) useBunker46.value = stored.useBunker46 === true;
+    // Read through the relay-setting migrations, which may turn the switch on for an install
+    // that saved relays before the switch existed. The list is kept while the switch is off.
+    const nostrConnect = await getEditableNostrConnectRelays();
     if (!touchedSpecifyNostrConnectRelays.value)
-      specifyNostrConnectRelays.value = stored.specifyNostrConnectRelays === true;
-    // The saved list (kept while the switch is off), or the defaults.
-    nostrConnectRelaysInput.value = (await getEditableNostrConnectRelays()).join('\n');
+      specifyNostrConnectRelays.value = nostrConnect.specify;
+    nostrConnectRelaysInput.value = nostrConnect.relays.join('\n');
     privacyMode.value = stored.privacyMode === true;
     showNostrBadge.value = stored.showNostrBadge !== false;
     multiProfileEnabled.value = stored.multiProfileEnabled === true;

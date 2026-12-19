@@ -41,14 +41,37 @@ export function customNostrConnectRelays(stored: unknown): string[] | null {
 }
 
 /**
- * The saved list, or null. A stored copy of the retired default is removed on the way
- * (idempotent), so it cannot pin the dead relay and later default changes apply.
+ * Reads the saved list and the switch, running two one-time migrations first (both
+ * idempotent, in this order):
+ *
+ * 1. A stored copy of the retired default is removed, so it cannot pin the dead relay and
+ *    later default changes apply.
+ * 2. Release v2026.2.26.15 had the list but not the switch, and showed Save at all times: a
+ *    usable list saved there was a deliberate choice, and later versions kept using it. When
+ *    the switch was never set and such a list is stored, the switch is turned on, so honouring
+ *    the switch does not silently drop those relays. An explicit true or false is never
+ *    touched.
  */
-async function savedNostrConnectRelays(stored: unknown): Promise<string[] | null> {
+async function readNostrConnectRelaySettings(): Promise<{
+  saved: string[] | null;
+  specify: boolean;
+}> {
+  const data = await chrome.storage.local.get([
+    STORAGE_KEY_NOSTRCONNECT_RELAYS,
+    STORAGE_KEY_SPECIFY_NOSTRCONNECT_RELAYS,
+  ]);
+  const stored: unknown = data[STORAGE_KEY_NOSTRCONNECT_RELAYS];
   if (isRetiredDefaultRelayList(stored)) {
     await chrome.storage.local.remove(STORAGE_KEY_NOSTRCONNECT_RELAYS);
   }
-  return customNostrConnectRelays(stored);
+  const saved = customNostrConnectRelays(stored);
+
+  let specify: unknown = data[STORAGE_KEY_SPECIFY_NOSTRCONNECT_RELAYS];
+  if (specify === undefined && saved) {
+    await chrome.storage.local.set({ [STORAGE_KEY_SPECIFY_NOSTRCONNECT_RELAYS]: true });
+    specify = true;
+  }
+  return { saved, specify: specify === true };
 }
 
 /**
@@ -56,24 +79,23 @@ async function savedNostrConnectRelays(stored: unknown): Promise<string[] | null
  * nostrconnect relays" switch is on; otherwise the defaults do.
  */
 export async function getNostrConnectRelays(): Promise<{ relays: string[]; custom: boolean }> {
-  const data = await chrome.storage.local.get([
-    STORAGE_KEY_NOSTRCONNECT_RELAYS,
-    STORAGE_KEY_SPECIFY_NOSTRCONNECT_RELAYS,
-  ]);
-  const saved = await savedNostrConnectRelays(data[STORAGE_KEY_NOSTRCONNECT_RELAYS]);
-  const custom = data[STORAGE_KEY_SPECIFY_NOSTRCONNECT_RELAYS] === true ? saved : null;
+  const { saved, specify } = await readNostrConnectRelaySettings();
+  const custom = specify ? saved : null;
   return custom
     ? { relays: custom, custom: true }
     : { relays: [...DEFAULT_NOSTRCONNECT_RELAYS], custom: false };
 }
 
 /**
- * The list the Settings editor shows: the saved one, or the defaults. It ignores the switch:
- * the list stays stored while the switch is off, so turning it back on shows the user's
- * relays again.
+ * What the Settings editor shows: the saved list (or the defaults) and the switch. The list
+ * ignores the switch: it stays stored while the switch is off, so turning it back on shows
+ * the user's relays again. The switch is returned after the migrations, so the editor never
+ * shows it off while it is stored as on.
  */
-export async function getEditableNostrConnectRelays(): Promise<string[]> {
-  const data = await chrome.storage.local.get(STORAGE_KEY_NOSTRCONNECT_RELAYS);
-  const saved = await savedNostrConnectRelays(data[STORAGE_KEY_NOSTRCONNECT_RELAYS]);
-  return saved ?? [...DEFAULT_NOSTRCONNECT_RELAYS];
+export async function getEditableNostrConnectRelays(): Promise<{
+  relays: string[];
+  specify: boolean;
+}> {
+  const { saved, specify } = await readNostrConnectRelaySettings();
+  return { relays: saved ?? [...DEFAULT_NOSTRCONNECT_RELAYS], specify };
 }
