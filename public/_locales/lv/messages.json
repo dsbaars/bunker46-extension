@@ -219,7 +219,13 @@
     "message": "$1 (skenēt, lai izmantotu)"
   },
   "reconnectionFailedMessage": {
-    "message": "Savienojumu neizdevās atjaunot. Bunker, iespējams, ir atsaucis piekļuvi."
+    "message": "Neizdevās sasniegt jūsu parakstītāju. Pārbaudiet savienojumu un relejus, pēc tam mēģiniet vēlreiz."
+  },
+  "reconnect": {
+    "message": "Savienot vēlreiz"
+  },
+  "reconnectAutoRetry": {
+    "message": "Automātisks atkārtots mēģinājums pēc $1 s"
   },
   "relayNip42AuthFailedTitle": {
     "message": "NIP-42 releja autentifikācija neizdevās vai beidzās laiks."

@@ -219,7 +219,13 @@
     "message": "$1 (naskenujte pro použití)"
   },
   "reconnectionFailedMessage": {
-    "message": "Připojení se nepodařilo obnovit. Bunker mohl odvolat přístup."
+    "message": "Váš podepisovatel není dostupný. Zkontrolujte připojení a relé a zkuste to znovu."
+  },
+  "reconnect": {
+    "message": "Znovu připojit"
+  },
+  "reconnectAutoRetry": {
+    "message": "Automatický další pokus za $1 s"
   },
   "relayNip42AuthFailedTitle": {
     "message": "NIP-42 ověření relaye selhalo nebo vypršel čas."

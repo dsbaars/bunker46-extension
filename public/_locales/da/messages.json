@@ -219,7 +219,13 @@
     "message": "$1 (scan for at bruge)"
   },
   "reconnectionFailedMessage": {
-    "message": "Forbindelsen kunne ikke gendannes. Bunkeren har muligvis tilbagekaldt adgangen."
+    "message": "Din underskriver kunne ikke nås. Tjek din forbindelse og dine relæer, og prøv igen."
+  },
+  "reconnect": {
+    "message": "Forbind igen"
+  },
+  "reconnectAutoRetry": {
+    "message": "Prøver automatisk igen om $1 s"
   },
   "relayNip42AuthFailedTitle": {
     "message": "NIP-42 relay-godkendelse mislykkedes eller fik timeout."

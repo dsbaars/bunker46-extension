@@ -219,7 +219,13 @@
     "message": "$1 (kullanmak için tarayın)"
   },
   "reconnectionFailedMessage": {
-    "message": "Bağlantı geri yüklenemedi. Bunker erişimi iptal etmiş olabilir."
+    "message": "İmzalayıcınıza ulaşılamadı. Bağlantınızı ve röleleri kontrol edip tekrar deneyin."
+  },
+  "reconnect": {
+    "message": "Yeniden bağlan"
+  },
+  "reconnectAutoRetry": {
+    "message": "$1 sn içinde otomatik olarak yeniden denenecek"
   },
   "relayNip42AuthFailedTitle": {
     "message": "NIP-42 relay kimlik doğrulaması başarısız veya zaman aşımı."

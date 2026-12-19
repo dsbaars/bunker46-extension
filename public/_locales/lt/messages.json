@@ -219,7 +219,13 @@
     "message": "$1 (nuskaitykite naudojimui)"
   },
   "reconnectionFailedMessage": {
-    "message": "Ryšio nepavyko atkurti. Bunker gali būti atšaukęs prieigą."
+    "message": "Nepavyko pasiekti jūsų pasirašytojo. Patikrinkite ryšį ir retransliatorius, tada bandykite dar kartą."
+  },
+  "reconnect": {
+    "message": "Prisijungti iš naujo"
+  },
+  "reconnectAutoRetry": {
+    "message": "Automatiškai bandoma iš naujo po $1 s"
   },
   "relayNip42AuthFailedTitle": {
     "message": "NIP-42 rele autentifikacija nepavyko arba baigėsi laikas."

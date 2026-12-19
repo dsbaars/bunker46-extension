@@ -378,7 +378,13 @@
     "message": "Failed to remove profile"
   },
   "reconnectionFailedMessage": {
-    "message": "Connection could not be restored. The bunker may have revoked access."
+    "message": "Could not reach your signer. Check your connection and relays, then try again."
+  },
+  "reconnect": {
+    "message": "Reconnect"
+  },
+  "reconnectAutoRetry": {
+    "message": "Trying again automatically in $1 s"
   },
   "renameProfile": {
     "message": "Rename profile"

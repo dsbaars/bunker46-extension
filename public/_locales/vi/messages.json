@@ -219,7 +219,13 @@
     "message": "$1 (quét để sử dụng)"
   },
   "reconnectionFailedMessage": {
-    "message": "Không thể khôi phục kết nối. Bunker có thể đã thu hồi quyền truy cập."
+    "message": "Không thể liên lạc với người ký của bạn. Hãy kiểm tra kết nối và các relay, rồi thử lại."
+  },
+  "reconnect": {
+    "message": "Kết nối lại"
+  },
+  "reconnectAutoRetry": {
+    "message": "Tự động thử lại sau $1 giây"
   },
   "relayNip42AuthFailedTitle": {
     "message": "Xác thực relay NIP-42 thất bại hoặc hết thời gian."

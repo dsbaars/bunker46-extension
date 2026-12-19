@@ -604,6 +604,63 @@ function reconnectFromSession(opts?: { respectCooldown?: boolean }): Promise<boo
   return signerSlot.reconnect(profileId, () => connectFromSession(profileId, profile), opts);
 }
 
+/** True when the active profile has a session but no signer created for it. */
+function activeProfileNeedsSigner(): boolean {
+  const session = activeProfile?.session;
+  return !!session && !signerSlot.boundTo(activeProfileId, session.signerPubkey);
+}
+
+/**
+ * Connection state of the active profile, as GET_SESSION and RECONNECT report it to the
+ * popup. Reads state only; starting a reconnect is up to the caller.
+ */
+function sessionStatus() {
+  // The relays a reconnect of the active profile tries (and, after a failure, tried).
+  const sessionRelays = activeProfile?.session?.relays ?? [];
+  if (signerSlot.isReconnecting(activeProfileId)) {
+    return {
+      connected: false,
+      reconnecting: true,
+      reconnectingRelays: sessionRelays,
+      activeProfileId,
+      profileName: activeProfile?.name,
+      profilePicture: activeProfile?.picture,
+    };
+  }
+  if (activeProfile?.session && activeProfileNeedsSigner()) {
+    if (signerSlot.hasFailed(activeProfileId)) {
+      return {
+        connected: false,
+        reconnectionFailed: true,
+        reconnectionFailedRelays: sessionRelays,
+        activeProfileId,
+        profileName: activeProfile.name,
+        profilePicture: activeProfile.picture,
+      };
+    }
+    // No signer and no attempt recorded yet: the caller has just started one, or will.
+    return {
+      connected: false,
+      reconnecting: true,
+      reconnectingRelays: sessionRelays,
+      activeProfileId,
+      profileName: activeProfile.name,
+      profilePicture: activeProfile.picture,
+    };
+  }
+  if (activeProfile?.session) {
+    return {
+      connected: true,
+      signerPubkey: activeProfile.session.signerPubkey,
+      relays: activeProfile.session.relays,
+      profileName: activeProfile.name,
+      profilePicture: activeProfile.picture,
+      activeProfileId,
+    };
+  }
+  return { connected: false, activeProfileId };
+}
+
 /**
  * The connect attempt behind reconnectFromSession(). It works from the `profile` snapshot
  * taken when the attempt started, so a profile switch meanwhile cannot mix one profile's
@@ -992,6 +1049,7 @@ async function enforcePermission(
 const PRIVILEGED_MESSAGE_TYPES = new Set([
   'PERMISSION_RESPONSE',
   'GET_SESSION',
+  'RECONNECT',
   'CONNECT_BUNKER_URI',
   'CONNECT_VIA_NOSTRCONNECT',
   'GET_PROFILES',
@@ -1141,58 +1199,27 @@ chrome.runtime.onMessage.addListener(
 
       if (msg.type === 'GET_SESSION') {
         await loadActiveProfileFromStorage();
-        // The relays a reconnect of the active profile tries (and, after a failure, tried).
-        const sessionRelays = activeProfile?.session?.relays ?? [];
-        if (signerSlot.isReconnecting(activeProfileId)) {
-          return {
-            connected: false,
-            reconnecting: true,
-            reconnectingRelays: sessionRelays,
-            activeProfileId,
-            profileName: activeProfile?.name,
-            profilePicture: activeProfile?.picture,
-          };
-        }
-        // Connected only with a signer created for this profile and identity.
-        const connectedSigner = signerSlot.boundTo(
-          activeProfileId,
-          activeProfile?.session?.signerPubkey
-        );
-        if (activeProfile?.session && !connectedSigner) {
-          if (signerSlot.hasFailed(activeProfileId)) {
-            return {
-              connected: false,
-              reconnectionFailed: true,
-              reconnectionFailedRelays: sessionRelays,
-              activeProfileId,
-              profileName: activeProfile.name,
-              profilePicture: activeProfile.picture,
-            };
-          }
+        if (activeProfileNeedsSigner()) {
           // Kick off reconnect in the background (shared with any attempt already
-          // running); return reconnecting:true immediately so the popup doesn't block for
-          // 30 s on a slow/failing relay.
+          // running), so the popup doesn't block for 30 s on a slow/failing relay. After a
+          // failure this dials again only once the cooldown has passed: reopening the
+          // popup later retries, while a popup polling GET_SESSION cannot loop.
+          void reconnectFromSession({ respectCooldown: true });
+        }
+        return sessionStatus();
+      }
+
+      if (msg.type === 'RECONNECT') {
+        await loadActiveProfileFromStorage();
+        if (activeProfileNeedsSigner()) {
+          // An explicit request from the popup: forget the failure and its cooldown and
+          // dial now (shared with any attempt already running). Extension pages only, so
+          // a web page cannot use this to skip the cooldown.
+          signerSlot.clearFailure();
+          invalidateRelayAuthProbeCache();
           void reconnectFromSession();
-          return {
-            connected: false,
-            reconnecting: true,
-            reconnectingRelays: sessionRelays,
-            activeProfileId,
-            profileName: activeProfile.name,
-            profilePicture: activeProfile.picture,
-          };
         }
-        if (connectedSigner && activeProfile?.session) {
-          return {
-            connected: true,
-            signerPubkey: activeProfile.session.signerPubkey,
-            relays: activeProfile.session.relays,
-            profileName: activeProfile.name,
-            profilePicture: activeProfile.picture,
-            activeProfileId,
-          };
-        }
-        return { connected: false, activeProfileId };
+        return sessionStatus();
       }
 
       if (msg.type === 'CONNECT_BUNKER_URI' && msg.uri) {

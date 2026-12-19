@@ -219,7 +219,13 @@
     "message": "$1 (امسح للاستخدام)"
   },
   "reconnectionFailedMessage": {
-    "message": "تعذّر استعادة الاتصال. ربما أبطل الـ bunker الوصول."
+    "message": "تعذّر الوصول إلى موقّعك. تحقّق من اتصالك والمرحّلات، ثم حاول مجددًا."
+  },
+  "reconnect": {
+    "message": "إعادة الاتصال"
+  },
+  "reconnectAutoRetry": {
+    "message": "إعادة المحاولة تلقائيًا خلال $1 ث"
   },
   "relayNip42AuthFailedTitle": {
     "message": "فشلت مصادقة المرحّل NIP-42 أو انتهت المهلة."
