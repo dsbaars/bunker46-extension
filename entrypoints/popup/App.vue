@@ -14,6 +14,8 @@ import { Toaster, toast } from 'vue-sonner';
 import 'vue-sonner/style.css';
 import { nip19 } from 'nostr-tools';
 import QRCode from 'qrcode';
+import { DEFAULT_NOSTRCONNECT_RELAYS } from '@/lib/constants';
+import { STORAGE_KEY_NOSTRCONNECT_RELAYS, getNostrConnectRelays } from '@/lib/nostrconnect-relays';
 import { t, getMethodLabel } from '@/lib/i18n';
 import { getPermissionDomains, filterAndPinDomains } from '@/lib/domains';
 import { runRelayUiProbes, type RelayUiProbeStatus } from '@/lib/relay-ui-probe';
@@ -28,7 +30,7 @@ const connected = ref(false);
 const signerPubkey = ref('');
 const signerRelays = ref<string[]>([]);
 const baseUrl = ref('http://localhost:5173');
-const nostrConnectRelaysInput = ref('wss://relay.nsec.app');
+const nostrConnectRelaysInput = ref(DEFAULT_NOSTRCONNECT_RELAYS.join('\n'));
 const privacyMode = ref(false);
 const showNostrBadge = ref(true);
 const useBunker46 = ref(false);
@@ -345,7 +347,6 @@ async function loadState() {
       'bunker46BaseUrl',
       'useBunker46',
       'specifyNostrConnectRelays',
-      'nostrConnectRelays',
       'privacyMode',
       'showNostrBadge',
       'multiProfileEnabled',
@@ -354,12 +355,9 @@ async function loadState() {
     if (!touchedUseBunker46.value) useBunker46.value = stored.useBunker46 === true;
     if (!touchedSpecifyNostrConnectRelays.value)
       specifyNostrConnectRelays.value = stored.specifyNostrConnectRelays === true;
-    const relays = stored.nostrConnectRelays as string[] | undefined;
-    if (Array.isArray(relays) && relays.length > 0) {
-      nostrConnectRelaysInput.value = relays.join('\n');
-    } else {
-      nostrConnectRelaysInput.value = 'wss://relay.nsec.app';
-    }
+    // The user's own list, or the defaults (a stored copy of the retired default is dropped).
+    const { relays } = await getNostrConnectRelays();
+    nostrConnectRelaysInput.value = relays.join('\n');
     privacyMode.value = stored.privacyMode === true;
     showNostrBadge.value = stored.showNostrBadge !== false;
     multiProfileEnabled.value = stored.multiProfileEnabled === true;
@@ -620,7 +618,7 @@ function parseRelaysInput(text: string): string[] {
 
 async function saveNostrConnectRelays() {
   const relays = parseRelaysInput(nostrConnectRelaysInput.value);
-  await chrome.storage.local.set({ nostrConnectRelays: relays });
+  await chrome.storage.local.set({ [STORAGE_KEY_NOSTRCONNECT_RELAYS]: relays });
   toast.success(t('toastSettingsSaved'));
 }
 
