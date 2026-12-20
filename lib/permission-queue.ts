@@ -43,6 +43,11 @@ export type QueuedRequest = {
   peer?: string;
   /** The tab the request came from: it is dropped when that tab closes or loads a new page. */
   tabId?: number;
+  /**
+   * The document the request came from (Chrome). A same-document navigation (history API, a
+   * fragment change) keeps it, so its requests stay; only a document that is gone drops them.
+   */
+  documentId?: string;
   resolve: (allowed: boolean) => void;
 };
 
@@ -188,6 +193,7 @@ export class PermissionQueue {
     incognito?: boolean;
     policy?: GroupPolicy;
     tabId?: number;
+    documentId?: string;
     variant?: string;
   }): Promise<boolean> {
     const key = groupKeyFor(
@@ -236,6 +242,7 @@ export class PermissionQueue {
         rawEvent: input.rawEvent,
         peer: input.peer,
         tabId: input.tabId,
+        documentId: input.documentId,
         resolve,
       });
     });
@@ -319,11 +326,36 @@ export class PermissionQueue {
    * of its requests came from that tab.
    */
   cancelTab(tabId: number): void {
+    this.cancelWhere((r) => r.tabId === tabId);
+  }
+
+  /** Deny the requests of one document of `tabId`, which is gone. */
+  cancelDocument(tabId: number, documentId: string): void {
+    this.cancelWhere((r) => r.tabId === tabId && r.documentId === documentId);
+  }
+
+  /** Deny the requests of `tabId` that carry no document id, on a load in that tab. */
+  cancelTabWithoutDocument(tabId: number): void {
+    this.cancelWhere((r) => r.tabId === tabId && r.documentId === undefined);
+  }
+
+  /** The documents of `tabId` with requests waiting or on screen. */
+  documentsInTab(tabId: number): string[] {
+    const ids = new Set<string>();
+    for (const group of [...this.groups.values(), ...(this.active ? [this.active] : [])]) {
+      for (const r of group.requests) {
+        if (r.tabId === tabId && r.documentId !== undefined) ids.add(r.documentId);
+      }
+    }
+    return [...ids];
+  }
+
+  private cancelWhere(match: (r: QueuedRequest) => boolean): void {
     const drop = (group: PermissionGroup): boolean => {
-      const gone = group.requests.filter((r) => r.tabId === tabId);
+      const gone = group.requests.filter(match);
       if (!gone.length) return false;
       for (const r of gone) r.resolve(false);
-      group.requests = group.requests.filter((r) => r.tabId !== tabId);
+      group.requests = group.requests.filter((r) => !match(r));
       return group.requests.length === 0;
     };
     for (const group of [...this.groups.values()]) {

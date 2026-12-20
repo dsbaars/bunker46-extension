@@ -108,6 +108,17 @@ export default defineContentScript({
       return;
     }
 
+    // The background asks whether this document still exists before it drops its requests on
+    // a navigation in the tab: a same-document navigation keeps them (Chrome).
+    if (!import.meta.env.FIREFOX) {
+      chrome.runtime.onMessage.addListener(
+        (msg: unknown, _sender: unknown, sendResponse: (reply: unknown) => void) => {
+          if ((msg as { type?: unknown } | null)?.type !== 'NIP07_DOCUMENT_PING') return;
+          sendResponse({ alive: true });
+        }
+      );
+    }
+
     // A request may wait on the permission prompt or a slow remote signer for longer than
     // the ~30 s after which the browser stops an idle background, which would lose it.
     // While any request is pending, ping the background and (Chrome) tell the page it is alive.

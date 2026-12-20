@@ -443,6 +443,39 @@ describe('permission queue', () => {
     expect(closePrompt).toHaveBeenCalledWith({ kind: 'window', id: 7 });
   });
 
+  it('drops only the requests of a document that is gone', async () => {
+    const { queue, opened } = makeQueue();
+    const oldPage = queue.request({
+      origin: 'https://a.example',
+      method: 'getPublicKey',
+      tabId: 1,
+      documentId: 'doc-old',
+    });
+    const samePage = queue.request({
+      origin: 'https://a.example',
+      method: 'getPublicKey',
+      tabId: 1,
+      documentId: 'doc-new',
+    });
+    const noDocument = queue.request({
+      origin: 'https://a.example',
+      method: 'getPublicKey',
+      tabId: 1,
+    });
+    await settle();
+    expect(queue.documentsInTab(1).sort()).toEqual(['doc-new', 'doc-old']);
+    expect(queue.documentsInTab(2)).toEqual([]);
+
+    queue.cancelTabWithoutDocument(1);
+    await expect(noDocument).resolves.toBe(false);
+    queue.cancelDocument(1, 'doc-old');
+    await expect(oldPage).resolves.toBe(false);
+    expect(queue.documentsInTab(1)).toEqual(['doc-new']);
+    expect(opened[0]!.requests.map((r) => r.documentId)).toEqual(['doc-new']);
+    queue.resolve(opened[0]!.key, 'allow_once', allIds(opened[0]!));
+    await expect(samePage).resolves.toBe(true);
+  });
+
   it('caps what one origin can have waiting', async () => {
     const { queue } = makeQueue();
     // One group on screen, then fill the waiting groups for this origin.
