@@ -67,6 +67,7 @@ import {
   setActiveProfileId,
   generateNewClientSecret,
   getClientSecretBytes,
+  isUserPubkey,
   profilesToSummaries,
   stripBunkerUriSecret,
   parseStoredBunkerPointer,
@@ -1011,6 +1012,8 @@ async function pinResolvedBunkerPointer(
   if (written && profileId === activeProfileId) activeProfile = written;
 }
 
+const INVALID_SIGNER_PUBKEY_ERROR = 'The remote signer did not answer with a valid public key.';
+
 /** Result of a connect whose profile/generation was invalidated before it could be installed. */
 const CONNECT_SUPERSEDED_ERROR = 'Active profile changed while connecting. Try again.';
 
@@ -1108,6 +1111,7 @@ async function connectWithBunkerUri(
     console.info(BUNKER_LOG_PREFIX, 'connectWithBunkerUri: connect RPC ok, fetching public key…');
 
     const signerPubkey = await signer.getPublicKey();
+    if (!isUserPubkey(signerPubkey)) throw new Error(INVALID_SIGNER_PUBKEY_ERROR);
     // Store the pointer that was connected to, never the input: a NIP-05 address would be
     // resolved again at every reconnect and let its domain choose another remote signer.
     // The one-time connect secret has served its purpose and is left out.
@@ -1275,6 +1279,7 @@ function startNostrConnectConnection(opts?: { asNewProfile?: boolean }): Promise
           try {
             await switchRelaysChecked(signer);
             const signerPubkey = await signer.getPublicKey();
+            if (!isUserPubkey(signerPubkey)) throw new Error(INVALID_SIGNER_PUBKEY_ERROR);
             const sessionRelays = allowedRelayUrls(signer.bp.relays);
             const session: Session = {
               signerPubkey,

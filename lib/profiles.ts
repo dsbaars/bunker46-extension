@@ -191,6 +191,15 @@ export async function stripStoredBunkerSecrets(): Promise<void> {
 }
 
 /** Generate a brand-new client keypair for a profile. */
+/**
+ * Whether a remote signer's get_public_key answer can be a user's pubkey: 64 lower-case hex
+ * characters, as NIP-01 writes it. Anything else is not stored as an identity: it would be shown
+ * as one, compared with later answers, and handed to pages by getPublicKey.
+ */
+export function isUserPubkey(value: unknown): value is string {
+  return typeof value === 'string' && /^[0-9a-f]{64}$/.test(value);
+}
+
 export function generateNewClientSecret(): { hex: string; bytes: Uint8Array } {
   const bytes = generateSecretKey();
   return { hex: bytesToHex(bytes), bytes };
