@@ -16,7 +16,7 @@ A **NIP-07 compliant** browser extension that exposes `window.nostr` to web page
 - **Privacy mode** — When enabled (Settings), `window.nostr` is only exposed on domains you add to a whitelist, reducing fingerprinting; add or remove domains from the Permissions tab.
 - **Extension icon badge** — Optional (Settings): show the number of granted permissions for the current tab on the extension icon.
 - **Bunker46 URL** — Optional (Settings): set the base URL of your Bunker46 instance; used when you click nostrconnect links or “Get URI from Bunker46” so the extension redirects to your instance.
-- **Custom nostrconnect relays** — Optional (Settings): set custom relay URLs for the Nostrconnect QR/URI when connecting.
+- **Custom nostrconnect relays** — Optional (Settings): turn on “Specify nostrconnect relays” and set custom relay URLs for the Nostrconnect QR/URI. With the switch off, the defaults apply (`wss://relay.nip46.com`, `wss://nrs.primal.net`, `wss://bucket.coracle.social`); your list is kept for when you turn it back on.
 - **Full logout** — Disconnect asks for confirmation and then disconnects, clears all permissions, and clears the privacy whitelist (for the active profile) in one step.
 - **nostrconnect:// links** — Clicking nostrconnect links opens your configured Bunker46 instance so you can add or manage connections there.
 - **Chrome & Firefox** — Built with [WXT](https://wxt.dev); Chrome and Firefox (MV3) builds are supported.
