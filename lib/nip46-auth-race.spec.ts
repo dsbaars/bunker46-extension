@@ -319,7 +319,7 @@ describe('NIP-46 connect over NIP-42 relays (issue #8)', () => {
   });
 
   // nostr-tools does not bound the wait for a CLOSED, so it can come late in the first
-  // phase; the handshake it starts must not be cut off by that phase's 15 s bound.
+  // phase; the handshake it starts must not be cut off by that phase's bound (30 s, the request budget).
   for (const closedMs of [11_000, 14_500]) {
     it(`waits out the NIP-42 handshake after a CLOSED at ${closedMs / 1000} s`, async () => {
       vi.useFakeTimers();
