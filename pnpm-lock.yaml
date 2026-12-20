@@ -5,18 +5,18 @@ settings:
   excludeLinksFromLockfile: false
 
 overrides:
-  adm-zip: '>=0.6.1'
-  brace-expansion: '>=5.0.12'
+  adm-zip: ^0.6.1
+  brace-expansion: ^5.0.12
   css-what@<8.1.0: ^8.1.0
-  esbuild: '>=0.28.1'
-  flatted: '>=3.4.2'
+  esbuild: ^0.28.1
+  flatted: ^3.4.2
   glob@>=13 <14.0.6: ^14.0.6
-  minimatch: '>=11.0.8'
-  node-forge: '>=1.4.4'
-  picomatch@<2.3.2: '>=2.3.2'
-  picomatch@>=4 <4.0.4: '>=4.0.4'
+  minimatch: ^11.0.8
+  node-forge: ^1.4.4
+  picomatch@<2.3.2: ^2.3.2
+  picomatch@>=4 <4.0.4: ^4.0.4
   rollup@4.58.0: 4.59.0
-  shell-quote: '>=1.11.0'
+  shell-quote: ^1.11.0
 
 importers:
 
@@ -1584,7 +1584,7 @@ packages:
     resolution: {integrity: sha512-tIbYtZbucOs0BRGqPJkshJUYdL+SDH7dVM8gjy+ERp3WAUjLEFJE+02kanyHtwjWOnwrKYBiwAmM0p4kLJAnXg==}
     engines: {node: '>=12.0.0'}
     peerDependencies:
-      picomatch: '>=4.0.4'
+      picomatch: ^4.0.4
     peerDependenciesMeta:
       picomatch:
         optional: true
@@ -2216,6 +2216,10 @@ packages:
   picocolors@1.1.1:
     resolution: {integrity: sha512-xceH2snhtb5M9liqDsmEw56le376mTZkEX/jEb/RxNFyegNul7eNslCXP9FDj/Lcu0X8KEyMceP2ntpaHrDEVA==}
 
+  picomatch@2.3.2:
+    resolution: {integrity: sha512-V7+vQEJ06Z+c5tSye8S+nHUfI51xoXIXjHQ99cQtKUkQqqO1kO/KCJUfZXuB47h/YBlDhah2H3hdUGXn8ie0oA==}
+    engines: {node: '>=8.6'}
+
   picomatch@4.0.7:
     resolution: {integrity: sha512-qcJu88Q2IWqJsDD529JKMdwGm/dvInW4HvQnRwiH9JtihJvzGOscDtHE3x1pBKeUOTysQ8kVmLnJ2kJu7yhcGA==}
     engines: {node: '>=12'}
@@ -2624,7 +2628,7 @@ packages:
       '@rsbuild/core': '*'
       '@rspack/core': '*'
       bun-types-no-globals: '*'
-      esbuild: '>=0.28.1'
+      esbuild: ^0.28.1
       rolldown: '*'
       rollup: 4.59.0
       unloader: '*'
@@ -2949,7 +2953,7 @@ snapshots:
   '@aklinker1/rollup-plugin-visualizer@5.12.0(rollup@4.59.0)':
     dependencies:
       open: 8.4.2
-      picomatch: 4.0.7
+      picomatch: 2.3.2
       source-map: 0.7.6
       yargs: 17.7.3
     optionalDependencies:
@@ -4962,6 +4966,8 @@ snapshots:
   perfect-debounce@2.1.0: {}
 
   picocolors@1.1.1: {}
+
+  picomatch@2.3.2: {}
 
   picomatch@4.0.7: {}
 

@@ -9,7 +9,8 @@ export default tseslint.config(
     ignores: [
       '.output/**',
       'node_modules/**',
-      'public/**',
+      // public/ holds the main-world provider (linted below) and static assets.
+      'public/**/*.json',
       '*.min.js',
       '.wxt/**',
       'scripts/**',
@@ -20,6 +21,12 @@ export default tseslint.config(
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,
+  {
+    // Runs in the page's main world as a plain script (see entrypoints/content.ts).
+    files: ['public/**/*.js'],
+    languageOptions: { sourceType: 'script', globals: globals.browser },
+    rules: { 'no-eval': 'error', 'no-implied-eval': 'error', 'no-new-func': 'error' },
+  },
   ...pluginVue.configs['flat/recommended'],
   {
     files: ['**/*.vue'],
