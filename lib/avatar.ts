@@ -40,6 +40,9 @@ export async function fetchAvatarDataUrl(
       signal: AbortSignal.timeout(AVATAR_TIMEOUT_MS),
     });
     if (!res.ok) return null;
+    // Redirects are followed (image hosts often send you on to a CDN), but the last hop must be
+    // https as well: an http hop could hand back bytes anyone on the network chose.
+    if (new URL(res.url || parsed.toString()).protocol !== 'https:') return null;
     const type = (res.headers.get('content-type') ?? '').split(';')[0]!.trim().toLowerCase();
     if (!IMAGE_TYPES.has(type)) return null;
     if (Number(res.headers.get('content-length') ?? 0) > MAX_AVATAR_BYTES) return null;
