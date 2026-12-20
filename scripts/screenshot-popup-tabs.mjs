@@ -1,15 +1,18 @@
 /**
- * Takes screenshots of each popup tab (Connection, Permissions, Settings) and
- * the prompt dialog. Loads storage from scripts/screenshot-storage-snapshot.json
- * (must contain a connected session; run scripts/capture-screenshot-snapshot.mjs once).
- * No live NIP-46 connection is made. Screenshots the #app element (360px wide).
+ * Takes screenshots of each popup tab (Connection, Permissions, Settings) and of the
+ * permission prompt.
  *
- * Prompt: opened with URL params only; the raw-event block (with JSON syntax
- * highlighting) is injected by this script via DOM after load—no extension code
- * is changed for screenshots.
+ * Prompt: the real prompt page. This script answers its GET_PERMISSION_GROUP the way the
+ * background would, as e2e/permission-prompt.spec.ts does, so no connection is needed.
+ * Popup: a demo profile with example permissions is written to storage, and the page answers
+ * GET_SESSION (connected), the relay probe and the profile metadata itself. Everything else
+ * (profiles, permissions, whitelist, settings) comes from the real background. All network
+ * access is blocked, so no bunker, relay or account is involved and the result is the same
+ * on every run.
  *
  * Run: pnpm run build && pnpm run screenshots
- * Screenshots are saved to docs/screenshots/
+ *      SCREENSHOTS=prompt pnpm run screenshots   (prompt only)
+ * Screenshots are saved to docs/screenshots/, 360px wide (the #app element).
  */
 import { chromium } from '@playwright/test';
 import path from 'path';
@@ -19,67 +22,105 @@ import { fileURLToPath } from 'url';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const pathToExtension = path.resolve(__dirname, '..', '.output', 'chrome-mv3');
 const outDir = path.resolve(__dirname, '..', 'docs', 'screenshots');
-const snapshotPath = path.resolve(__dirname, 'screenshot-storage-snapshot.json');
 
 const POPUP_WIDTH = 360;
 
-/** Tokenize pretty-printed JSON for syntax-highlight HTML (matches lib/json-highlight.ts). */
-function tokenizeJson(json) {
-  const trimmed = json.trim();
-  const tokens = [];
-  let i = 0;
-  const n = trimmed.length;
-  let nextIsKey = true;
-  const PUNCT = /^[{}[\],:]/;
-  const STRING = /^"(?:[^"\\]|\\.)*"/;
-  const NUMBER = /^-?\d+\.?\d*([eE][+-]?\d+)?/;
-  const LITERAL = /^(true|false|null)/;
+/** Example origin shown in the prompt screenshots. */
+const PROMPT_ORIGIN = 'https://example.com';
 
-  while (i < n) {
-    const rest = trimmed.slice(i);
-    const ws = /^\s+/.exec(rest);
-    if (ws) {
-      tokens.push({ type: 'punctuation', text: ws[0] });
-      i += ws[0].length;
-      continue;
+/**
+ * Screenshot the prompt for one signEvent request of `event.kind`. The background's reply to
+ * GET_PERMISSION_GROUP is stubbed in the page; everything else is the real prompt.
+ */
+async function shootPrompt(context, extensionOrigin, { file, event, expandRaw = false }) {
+  const page = await context.newPage();
+  await page.addInitScript(
+    (requests) => {
+      window.close = () => {};
+      chrome.runtime.sendMessage = async (msg) =>
+        msg?.type === 'GET_PERMISSION_GROUP' ? { requests } : {};
+    },
+    [{ requestId: 'screenshot', event }]
+  );
+  await page.setViewportSize({ width: POPUP_WIDTH, height: 640 });
+  const qs = new URLSearchParams({
+    groupKey: `|${PROMPT_ORIGIN}|signEvent:${event.kind}`,
+    origin: PROMPT_ORIGIN,
+    method: 'signEvent',
+    eventKind: String(event.kind),
+  });
+  await page.goto(`${extensionOrigin}/prompt.html?${qs.toString()}`);
+  // Buttons are dimmed until the prompt has been on screen for a moment.
+  await page.locator('[data-testid="prompt-decisions"][data-armed="true"]').waitFor();
+  if (expandRaw) await page.getByRole('button', { name: 'View raw message' }).click();
+  // No hover state, and no focus ring on the initially focused "Deny" button.
+  await page.mouse.move(0, 0);
+  await page.evaluate(() => document.activeElement?.blur());
+  await page.waitForTimeout(150);
+  await page.locator('#app').screenshot({ path: path.join(outDir, file) });
+  console.log(`Saved docs/screenshots/${file}`);
+  await page.close();
+}
+
+/**
+ * The demo identity shown in the popup screenshots. Its pubkey belongs to no one: it is derived
+ * from sha256("bunker46 screenshot demo identity (not a real account)").
+ */
+const DEMO = {
+  profileId: 'demo',
+  name: 'Alice',
+  pubkey: '79517cc4932139ee9b85bde3d85195d6a16b540e3e6a5a7b72dccbdd33021178',
+  relays: ['wss://relay.nsec.app', 'wss://nos.lol'],
+};
+
+/** Storage as the extension writes it: one connected profile with a few approvals. */
+function demoStorage() {
+  const allow = { decision: 'allow', created_at: 1766188800000 };
+  const deny = { decision: 'deny', created_at: 1766188800000 };
+  const remoteSigner = 'a'.repeat(64);
+  return {
+    profiles: {
+      [DEMO.profileId]: {
+        id: DEMO.profileId,
+        name: DEMO.name,
+        clientSecretHex: '1'.repeat(64),
+        session: {
+          signerPubkey: DEMO.pubkey,
+          relays: DEMO.relays,
+          bunkerUri: `bunker://${remoteSigner}?${DEMO.relays.map((r) => `relay=${encodeURIComponent(r)}`).join('&')}`,
+        },
+      },
+    },
+    activeProfileId: DEMO.profileId,
+    [`domain_policies_${DEMO.profileId}`]: {
+      'https://example.com': { getPublicKey: allow, 'signEvent:1': allow, 'signEvent:7': allow },
+      'https://nostr.example.org': { getPublicKey: allow, nip44_decrypt: allow },
+      'https://tracker.example': { getPublicKey: deny },
+    },
+    [`privacyModeWhitelist_${DEMO.profileId}`]: ['https://example.com'],
+    showNostrBadge: true,
+  };
+}
+
+/**
+ * Runs in the popup before its own code: answers the messages that would need a live bunker or
+ * relays (the connection status, the relay probe, profile metadata); passes the rest on.
+ */
+function stubConnection({ session, profileName }) {
+  const send = chrome.runtime.sendMessage.bind(chrome.runtime);
+  chrome.runtime.sendMessage = async (msg, ...rest) => {
+    switch (msg?.type) {
+      case 'GET_SESSION':
+      case 'RECONNECT':
+        return session;
+      case 'RELAY_AUTH_PROBE':
+        return { results: Object.fromEntries((msg.relays ?? []).map((r) => [r, 'ok'])) };
+      case 'FETCH_PROFILE_METADATA':
+        return { success: true, name: profileName };
+      default:
+        return send(msg, ...rest);
     }
-    const punct = PUNCT.exec(rest);
-    if (punct) {
-      const ch = punct[0];
-      tokens.push({ type: 'punctuation', text: ch });
-      i += ch.length;
-      nextIsKey = ch === '{' || ch === ',' || ch === '[';
-      continue;
-    }
-    const str = STRING.exec(rest);
-    if (str) {
-      tokens.push({ type: nextIsKey ? 'key' : 'string', text: str[0] });
-      i += str[0].length;
-      const after = trimmed.slice(i);
-      const afterWs = /^\s*/.exec(after);
-      const afterIdx = i + (afterWs?.[0]?.length ?? 0);
-      nextIsKey = trimmed[afterIdx] === ':';
-      continue;
-    }
-    const num = NUMBER.exec(rest);
-    if (num) {
-      tokens.push({ type: 'number', text: num[0] });
-      i += num[0].length;
-      nextIsKey = false;
-      continue;
-    }
-    const lit = LITERAL.exec(rest);
-    if (lit) {
-      const val = lit[1];
-      tokens.push({ type: val === 'null' ? 'null' : 'boolean', text: val });
-      i += val.length;
-      nextIsKey = false;
-      continue;
-    }
-    tokens.push({ type: 'punctuation', text: rest[0] ?? '' });
-    i += 1;
-  }
-  return tokens;
+  };
 }
 
 async function main() {
@@ -88,18 +129,18 @@ async function main() {
     process.exit(1);
   }
 
-  if (!fs.existsSync(snapshotPath)) {
-    console.error('Snapshot not found. Run: node scripts/capture-screenshot-snapshot.mjs first');
-    process.exit(1);
-  }
-
-  const snapshot = JSON.parse(fs.readFileSync(snapshotPath, 'utf8'));
+  const promptOnly = process.env.SCREENSHOTS === 'prompt';
   fs.mkdirSync(outDir, { recursive: true });
 
   const context = await chromium.launchPersistentContext('', {
     channel: 'chromium',
     headless: true,
-    args: [`--disable-extensions-except=${pathToExtension}`, `--load-extension=${pathToExtension}`],
+    args: [
+      `--disable-extensions-except=${pathToExtension}`,
+      `--load-extension=${pathToExtension}`,
+      // Nothing leaves the machine: every host name fails to resolve.
+      '--host-resolver-rules=MAP * ~NOTFOUND',
+    ],
   });
 
   let [serviceWorker] = context.serviceWorkers();
@@ -109,18 +150,62 @@ async function main() {
   const extensionId = serviceWorker.url().split('/')[2];
   const extensionOrigin = `chrome-extension://${extensionId}`;
 
+  const now = Math.floor(Date.now() / 1000);
+  // A note: the kind's name and NIP link, and the event itself.
+  await shootPrompt(context, extensionOrigin, {
+    file: 'prompt-permission.png',
+    event: {
+      kind: 1,
+      content: 'Hello from Bunker46',
+      tags: [['client', 'bunker46-extension']],
+      created_at: now,
+    },
+    expandRaw: true,
+  });
+  // A relay login (NIP-42): the warning and the relay it is valid for.
+  await shootPrompt(context, extensionOrigin, {
+    file: 'prompt-login-warning.png',
+    event: {
+      kind: 22242,
+      content: '',
+      tags: [
+        ['relay', 'wss://relay.example.com'],
+        ['challenge', 'b6a1e4c2'],
+      ],
+      created_at: now,
+    },
+  });
+
+  if (promptOnly) {
+    await context.close();
+    return;
+  }
+
   const optionsPage = await context.newPage();
   await optionsPage.goto(`${extensionOrigin}/options.html`);
-  await optionsPage.evaluate((data) => {
-    return chrome.storage.local.set(data);
-  }, snapshot);
+  await optionsPage.evaluate((data) => chrome.storage.local.set(data), demoStorage());
+  // Restart the background so it loads the demo profile like after a browser restart.
+  const cdp = await context.newCDPSession(optionsPage);
+  await cdp.send('ServiceWorker.enable');
+  await cdp.send('ServiceWorker.stopAllWorkers');
+  await cdp.detach();
   await optionsPage.close();
 
   const page = await context.newPage();
+  await page.addInitScript(stubConnection, {
+    session: {
+      connected: true,
+      signerPubkey: DEMO.pubkey,
+      relays: DEMO.relays,
+      profileName: DEMO.name,
+      activeProfileId: DEMO.profileId,
+    },
+    profileName: DEMO.name,
+  });
   await page.setViewportSize({ width: POPUP_WIDTH, height: 640 });
   await page.goto(`${extensionOrigin}/popup.html`);
   await page.waitForLoadState('networkidle');
-  await page.waitForTimeout(400);
+  await page.waitForTimeout(600);
 
   const app = page.locator('#app');
 
@@ -142,68 +227,6 @@ async function main() {
     path: path.join(outDir, 'popup-settings.png'),
   });
   console.log('Saved docs/screenshots/popup-settings.png');
-
-  // Prompt dialog: open with URL params only (no extension changes). Inject the
-  // raw-event block from the screenshot script so the JSON syntax highlighting appears.
-  const sampleEvent = {
-    kind: 1,
-    content: 'Hello from Bunker',
-    tags: [['client', 'bunker46-extension']],
-    created_at: Math.floor(Date.now() / 1000),
-  };
-  const jsonStr = JSON.stringify(sampleEvent, null, 2).trim();
-  const tokens = tokenizeJson(jsonStr);
-  const escape = (s) =>
-    String(s)
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;');
-  const spansHtml = tokens
-    .map((t) => `<span class="json-${t.type}">${escape(t.text)}</span>`)
-    .join('');
-  const rawBlockHtml = `
-    <div class="w-full flex flex-col gap-1.5 min-h-0">
-      <button type="button" class="w-full justify-between h-8 text-xs text-muted-foreground hover:text-foreground inline-flex items-center rounded-md px-3 font-medium">
-        <span>Hide raw message</span>
-        <svg class="size-3.5 shrink-0" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m18 15-6-6-6 6"/></svg>
-      </button>
-      <div class="rounded-lg border border-border bg-card overflow-auto max-h-32 min-h-0 json-pre">
-        <pre class="p-3 text-xs whitespace-pre-wrap wrap-break-word m-0">${spansHtml}</pre>
-      </div>
-    </div>
-  `.trim();
-
-  const promptPage = await context.newPage();
-  const promptQs = new URLSearchParams({
-    requestId: 'screenshot',
-    host: 'example.com',
-    method: 'signEvent',
-    eventKind: '1',
-  });
-  await promptPage.setViewportSize({ width: 360, height: 480 });
-  await promptPage.goto(`${extensionOrigin}/prompt.html?${promptQs.toString()}`);
-  await promptPage.waitForLoadState('networkidle');
-  await promptPage.waitForTimeout(400);
-
-  await promptPage.evaluate((html) => {
-    const btn = Array.from(document.querySelectorAll('button')).find((b) =>
-      b.textContent?.includes('Allow always')
-    );
-    const grid = btn?.closest('.grid') ?? btn?.parentElement;
-    if (!grid?.parentElement) return;
-    const wrapper = document.createElement('div');
-    wrapper.innerHTML = html;
-    grid.parentElement.insertBefore(wrapper.firstElementChild, grid);
-  }, rawBlockHtml);
-
-  await promptPage.waitForTimeout(100);
-  const promptApp = promptPage.locator('#app');
-  await promptApp.screenshot({
-    path: path.join(outDir, 'prompt-permission.png'),
-  });
-  console.log('Saved docs/screenshots/prompt-permission.png');
-  await promptPage.close();
 
   await context.close();
 }
