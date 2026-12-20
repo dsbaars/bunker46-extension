@@ -1,0 +1,255 @@
+/**
+ * NIP-07 handling in the real entrypoints/background.ts, with a fake NIP-46 signer.
+ *
+ * chrome.storage.local answers asynchronously and in FIFO order (one macrotask per call), as
+ * the browser's does. BunkerSigner is a fake that records what reaches it; sockets are
+ * in-memory and carry no traffic. No network.
+ */
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { fakeBrowser } from 'wxt/testing/fake-browser';
+import { generateSecretKey, getPublicKey } from 'nostr-tools/pure';
+import { hexToBytes } from '@/lib/hex';
+
+const H = vi.hoisted(() => ({
+  connects: 0,
+  connectError: null as string | null,
+  identities: new Map<string, string>(),
+  decrypts: [] as { peer: string; text: string }[],
+  pings: 0,
+}));
+
+vi.mock('nostr-tools/nip46', async (importOriginal) => {
+  const orig = (await importOriginal()) as Record<string, unknown>;
+  class FakeBunkerSigner {
+    constructor(
+      _secret: Uint8Array,
+      public bp: { pubkey: string; relays: string[]; secret: string | null }
+    ) {}
+    static fromBunker(secret: Uint8Array, bp: never) {
+      return new FakeBunkerSigner(secret, bp);
+    }
+    async connect() {
+      H.connects++;
+      if (H.connectError) throw new Error(H.connectError);
+    }
+    async ping() {
+      H.pings++;
+    }
+    async getPublicKey() {
+      return H.identities.get(this.bp.pubkey) ?? 'unknown';
+    }
+    async nip44Decrypt(peer: string, text: string) {
+      H.decrypts.push({ peer, text });
+      return 'plaintext';
+    }
+    async close() {}
+  }
+  return { ...orig, BunkerSigner: FakeBunkerSigner };
+});
+
+class QuietSocket {
+  static CONNECTING = 0;
+  static OPEN = 1;
+  static CLOSING = 2;
+  static CLOSED = 3;
+  readyState = 0;
+  private readonly handlers: Record<string, ((e: unknown) => void)[]> = {};
+  constructor(public url: string) {
+    setTimeout(() => {
+      this.readyState = 1;
+      for (const fn of this.handlers.open ?? []) fn({ type: 'open' });
+    }, 0);
+  }
+  addEventListener(type: string, fn: (e: unknown) => void) {
+    (this.handlers[type] ??= []).push(fn);
+  }
+  removeEventListener() {}
+  send() {}
+  close() {
+    this.readyState = 3;
+  }
+}
+
+function asyncStorage(): Record<string, unknown> {
+  const store: Record<string, unknown> = {};
+  const tick = () => new Promise((r) => setTimeout(r, 0));
+  const clone = <T>(v: T): T => (v === undefined ? v : structuredClone(v));
+  const local = chrome.storage.local as unknown as {
+    get: (keys?: string | string[] | null) => Promise<Record<string, unknown>>;
+    set: (items: Record<string, unknown>) => Promise<void>;
+    remove: (keys: string | string[]) => Promise<void>;
+  };
+  vi.spyOn(local, 'get').mockImplementation(async (keys) => {
+    await tick();
+    const list = keys == null ? Object.keys(store) : Array.isArray(keys) ? keys : [keys];
+    const out: Record<string, unknown> = {};
+    for (const k of list) if (k in store) out[k] = clone(store[k]);
+    return out;
+  });
+  vi.spyOn(local, 'set').mockImplementation(async (items) => {
+    await tick();
+    for (const [k, v] of Object.entries(items)) store[k] = clone(v);
+  });
+  vi.spyOn(local, 'remove').mockImplementation(async (keys) => {
+    await tick();
+    for (const k of Array.isArray(keys) ? keys : [keys]) delete store[k];
+  });
+  return store;
+}
+
+type Listener = (msg: unknown, sender: unknown, respond: (r: unknown) => void) => void;
+
+const ORIGIN = 'https://site.example';
+
+async function freshBackground() {
+  vi.resetModules();
+  const add = vi.spyOn(chrome.runtime.onMessage, 'addListener');
+  const mod = (await import('@/entrypoints/background')) as unknown as {
+    default: { main: () => void };
+  };
+  const listener = add.mock.calls.at(-1)![0] as unknown as Listener;
+  add.mockRestore();
+  const popup = { url: chrome.runtime.getURL('popup.html') };
+  const page = { url: `${ORIGIN}/app`, origin: ORIGIN, tab: { id: 7 } };
+  const call = (msg: unknown, sender: unknown) =>
+    new Promise<Record<string, unknown>>((resolve) =>
+      listener(msg, sender, (r) => resolve(r as Record<string, unknown>))
+    );
+  return {
+    /** Runs the startup work (migrations, loading the active profile, first reconnect). */
+    start: async () => {
+      mod.default.main();
+      await new Promise((r) => setTimeout(r, 150));
+    },
+    popup: (msg: unknown) => call(msg, popup),
+    page: (msg: unknown) => call(msg, page),
+  };
+}
+
+const USER = getPublicKey(generateSecretKey());
+const BUNKER = getPublicKey(generateSecretKey());
+const RELAY = 'ws://127.0.0.1:48211';
+const BUNKER_URI = `bunker://${BUNKER}?relay=${encodeURIComponent(RELAY)}`;
+const SECRET_A = '11'.repeat(32);
+const SECRET_B = '22'.repeat(32);
+const CLIENT_A = getPublicKey(hexToBytes(SECRET_A));
+const CLIENT_B = getPublicKey(hexToBytes(SECRET_B));
+const STRANGER = getPublicKey(generateSecretKey());
+
+let store: Record<string, unknown>;
+
+const session = { signerPubkey: USER, relays: [RELAY], bunkerUri: BUNKER_URI };
+
+function seed(policies: Record<string, unknown>, extraProfiles: Record<string, unknown> = {}) {
+  Object.assign(store, {
+    profiles: {
+      A: { id: 'A', clientSecretHex: SECRET_A, permissionsSignerPubkey: USER, session },
+      ...extraProfiles,
+    },
+    activeProfileId: 'A',
+    domain_policies_A: policies,
+  });
+}
+
+const rule = (method: string, decision: 'allow' | 'deny') => ({
+  [ORIGIN]: { [method]: { decision, created_at: 1 } },
+});
+
+beforeEach(() => {
+  fakeBrowser.reset();
+  vi.restoreAllMocks();
+  vi.stubGlobal('WebSocket', QuietSocket);
+  H.connects = 0;
+  H.connectError = null;
+  H.decrypts.length = 0;
+  H.pings = 0;
+  H.identities.clear();
+  H.identities.set(BUNKER, USER);
+  store = asyncStorage();
+});
+
+describe('a NIP-04/NIP-44 peer that is one of the extension’s client keys', () => {
+  it('gets the same answer as any other peer from a site that may not decrypt', async () => {
+    seed(rule('nip44_decrypt', 'deny'));
+    const bg = await freshBackground();
+    for (const peer of [CLIENT_A, STRANGER]) {
+      expect(await bg.page({ type: 'NIP44_DECRYPT', params: [peer, 'c'] })).toEqual({
+        error: 'Permission denied',
+      });
+    }
+    expect(H.decrypts).toEqual([]);
+  });
+
+  it('is refused after the decision, in the words of a failed signer call, after a round trip', async () => {
+    seed(rule('nip44_decrypt', 'allow'));
+    const bg = await freshBackground();
+    expect(await bg.page({ type: 'NIP44_DECRYPT', params: [CLIENT_A.toUpperCase(), 'c'] })).toEqual(
+      { error: 'The signer rejected the request' }
+    );
+    expect(H.pings).toBe(1);
+    expect(H.decrypts).toEqual([]);
+    // Any other peer reaches the signer.
+    expect(await bg.page({ type: 'NIP44_DECRYPT', params: [STRANGER, 'c'] })).toEqual({
+      result: 'plaintext',
+    });
+  });
+
+  it('stays refused once Log out replaced it', async () => {
+    seed(rule('nip44_decrypt', 'allow'));
+    const bg = await freshBackground();
+    await bg.start();
+    expect(await bg.popup({ type: 'FULL_LOGOUT', profileId: 'A' })).toEqual({});
+    const profiles = store.profiles as Record<string, { clientSecretHex: string }>;
+    expect(profiles.A!.clientSecretHex).not.toBe(SECRET_A);
+
+    expect(await bg.popup({ type: 'CONNECT_BUNKER_URI', uri: BUNKER_URI })).toMatchObject({
+      success: true,
+    });
+    store.domain_policies_A = rule('nip44_decrypt', 'allow');
+    expect(await bg.page({ type: 'NIP44_DECRYPT', params: [CLIENT_A, 'c'] })).toEqual({
+      error: 'The signer rejected the request',
+    });
+    expect(H.decrypts).toEqual([]);
+  });
+
+  it('stays refused once its profile was removed', async () => {
+    seed(rule('nip44_decrypt', 'allow'), {
+      B: { id: 'B', clientSecretHex: SECRET_B },
+    });
+    const bg = await freshBackground();
+    await bg.start();
+    expect(await bg.popup({ type: 'REMOVE_PROFILE', profileId: 'B' })).toMatchObject({
+      success: true,
+    });
+    expect(await bg.page({ type: 'NIP44_DECRYPT', params: [CLIENT_B, 'c'] })).toEqual({
+      error: 'The signer rejected the request',
+    });
+    expect(H.decrypts).toEqual([]);
+  });
+});
+
+describe('connecting for a page', () => {
+  it('does not dial the bunker for a request the site may not make', async () => {
+    seed(rule('getPublicKey', 'deny'));
+    // Not started: no startup reconnect, and no failed one whose cooldown would hide a dial.
+    const bg = await freshBackground();
+    expect(await bg.page({ type: 'NIP07_GET_PUBLIC_KEY' })).toEqual({
+      error: 'Permission denied',
+    });
+    expect(H.connects).toBe(0);
+  });
+
+  it('connects for an allowed request, and tells an approved site when that fails', async () => {
+    seed(rule('getPublicKey', 'allow'));
+    const bg = await freshBackground();
+    expect(await bg.page({ type: 'NIP07_GET_PUBLIC_KEY' })).toEqual({ result: USER });
+    expect(H.connects).toBe(1);
+
+    seed(rule('getPublicKey', 'allow'));
+    H.connectError = 'unreachable';
+    const again = await freshBackground();
+    expect(await again.page({ type: 'NIP07_GET_PUBLIC_KEY' })).toEqual({
+      error: 'Not connected to signer. Connect in the extension popup.',
+    });
+  });
+});

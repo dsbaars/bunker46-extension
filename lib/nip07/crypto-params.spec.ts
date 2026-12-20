@@ -1,26 +1,25 @@
 import { describe, expect, it } from 'vitest';
-import { checkCryptoParams } from './crypto-params';
+import { checkCryptoParams, isOwnTransportKey } from './crypto-params';
 
 const peer = 'ab'.repeat(32);
 const client = 'cd'.repeat(32);
 
 describe('checkCryptoParams', () => {
   it('accepts a hex pubkey and a string, and lower-cases the pubkey', () => {
-    expect(checkCryptoParams([peer.toUpperCase(), 'hi'], [client])).toEqual({
+    expect(checkCryptoParams([peer.toUpperCase(), 'hi'])).toEqual({
       ok: true,
       peer,
       text: 'hi',
     });
-    expect(checkCryptoParams([peer, ''], [])).toMatchObject({ ok: true });
+    expect(checkCryptoParams([peer, ''])).toMatchObject({ ok: true });
   });
 
-  it('refuses the extension’s own NIP-46 client key as the peer, in any case', () => {
-    for (const p of [client, client.toUpperCase()]) {
-      expect(checkCryptoParams([p, 'ciphertext'], ['ff'.repeat(32), client])).toEqual({
-        ok: false,
-        error: "Refused: that pubkey is this extension's own NIP-46 key",
-      });
-    }
+  it('accepts a client key too: that refusal comes after the permission decision', () => {
+    expect(checkCryptoParams([client, 'ciphertext'])).toEqual({
+      ok: true,
+      peer: client,
+      text: 'ciphertext',
+    });
   });
 
   it('refuses anything that is not (64-hex pubkey, string)', () => {
@@ -34,10 +33,19 @@ describe('checkCryptoParams', () => {
       [`${peer}00`, 'hi'],
       [{ toString: () => peer }, 'hi'],
     ]) {
-      expect(checkCryptoParams(params as unknown[] | undefined, [client])).toMatchObject({
+      expect(checkCryptoParams(params as unknown[] | undefined)).toMatchObject({
         ok: false,
         error: 'Invalid params: NIP-04/NIP-44 methods take a hex pubkey and a string',
       });
     }
+  });
+});
+
+describe('isOwnTransportKey', () => {
+  it('matches a current or retired client key, in any case', () => {
+    const own = ['ff'.repeat(32), client.toUpperCase()];
+    expect(isOwnTransportKey(client, own)).toBe(true);
+    expect(isOwnTransportKey(peer, own)).toBe(false);
+    expect(isOwnTransportKey(peer, [])).toBe(false);
   });
 });
