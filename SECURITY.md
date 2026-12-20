@@ -6,7 +6,7 @@ Only the newest [GitHub release](https://github.com/dsbaars/bunker46-extension/r
 security fixes. Every change merged into `main` is released there first; the
 [Chrome Web Store](https://chromewebstore.google.com/detail/bunker46/hffbfaedhainmpaodhdgepnmmkmpahaa)
 and [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/bunker46/) listings follow after
-their review, so they can be a few versions behind. Please check that the problem still exists in
+their review, so they can lag several releases behind. Please check that the problem still exists in
 the newest GitHub release or on `main` before reporting it.
 
 ## Reporting a vulnerability
