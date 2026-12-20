@@ -40,6 +40,7 @@ import { originFromSender, originFromUrl } from '@/lib/origin';
 import type { NIP07SignEventInput } from '@/lib/nip07/types';
 import { checkCryptoParams } from '@/lib/nip07/crypto-params';
 import { INVALID_EVENT_ERROR, isValidKind, toEventTemplate } from '@/lib/nip07/event-template';
+import { checkSignedEvent, SIGNED_EVENT_MISMATCH_ERROR } from '@/lib/nip07/signed-event';
 import { isValidNostrConnectUri } from '@/lib/nostrconnect';
 import {
   migrateToProfiles,
@@ -732,14 +733,16 @@ async function connectFromSession(
       BUNKER_CONNECT_TIMEOUT_MS,
       'Reconnection timed out.'
     );
-    if (unpinnedInput !== null) {
-      if ((await signer.getPublicKey()) !== session.signerPubkey) {
-        throw new Error(
-          'The remote signer behind this NIP-05 address reports a different identity now. Connect again to trust it.'
-        );
-      }
-      await pinResolvedBunkerPointer(profileId, unpinnedInput, bp);
+    // The approvals and the identity check of #13 are bound to session.signerPubkey. A
+    // signer that now answers for another identity must not be installed under that label.
+    if ((await signer.getPublicKey()) !== session.signerPubkey) {
+      throw new Error(
+        unpinnedInput !== null
+          ? 'The remote signer behind this NIP-05 address reports a different identity now. Connect again to trust it.'
+          : 'The remote signer reports a different identity now. Connect again to trust it.'
+      );
     }
+    if (unpinnedInput !== null) await pinResolvedBunkerPointer(profileId, unpinnedInput, bp);
     invalidateRelayAuthProbeCache();
     console.info(BUNKER_LOG_PREFIX, 'reconnectFromSession: ok');
     return { signer, pool, profileId, signerPubkey: session.signerPubkey };
@@ -1735,12 +1738,23 @@ chrome.runtime.onMessage.addListener(
 
         if (msg.type === 'NIP07_GET_PUBLIC_KEY') {
           const pubkey = await reqSigner.getPublicKey();
+          if (pubkey !== reqSession.signerPubkey) {
+            return {
+              error: 'The signer reports a different identity. Reconnect in the extension popup.',
+            };
+          }
           return { result: pubkey };
         }
 
         if (msg.type === 'NIP07_SIGN_EVENT' && signEventInput) {
-          const event = await reqSigner.signEvent(signEventInput);
-          return { result: event };
+          // Only a valid signature by this identity over exactly the approved template.
+          const signed = checkSignedEvent(
+            await reqSigner.signEvent(signEventInput),
+            signEventInput,
+            reqSession.signerPubkey
+          );
+          if (!signed) return { error: SIGNED_EVENT_MISMATCH_ERROR };
+          return { result: signed };
         }
 
         if (msg.type === 'NIP07_GET_RELAYS') {
