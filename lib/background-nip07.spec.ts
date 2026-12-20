@@ -297,3 +297,24 @@ describe('connecting a bunker', () => {
     expect(String(res.error)).not.toContain('within 10 minutes');
   });
 });
+
+describe('switching profiles', () => {
+  it('a request in flight during a switch does not put the previous profile back', async () => {
+    seed(rule('getPublicKey', 'allow'), { B: { id: 'B', clientSecretHex: SECRET_B } });
+    store.domain_policies_B = {};
+    const bg = await freshBackground();
+    await bg.start();
+    expect(await bg.page({ type: 'NIP07_GET_PUBLIC_KEY' })).toEqual({ result: USER });
+
+    // The request reloads the active profile from storage while the switch writes it.
+    const switched = bg.popup({ type: 'SWITCH_PROFILE', profileId: 'B' });
+    const inFlight = bg.page({ type: 'NIP07_GET_PUBLIC_KEY' });
+    expect(await switched).toMatchObject({
+      success: true,
+      activeProfileId: 'B',
+      hasSession: false,
+    });
+    expect(await inFlight).not.toEqual({ result: USER });
+    expect(await bg.popup({ type: 'GET_PERMISSIONS' })).toMatchObject({ permissions: {} });
+  });
+});
