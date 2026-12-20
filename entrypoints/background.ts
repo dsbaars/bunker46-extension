@@ -65,6 +65,7 @@ import {
 } from '@/lib/relay-auth-probe-cache';
 import type { RelayUiProbeStatus } from '@/lib/relay-ui-probe';
 import { SignerSlot } from '@/lib/signer-slot';
+import { restrictStorageToTrustedContexts } from '@/lib/storage-access';
 import {
   migratePermissionsIdentities,
   storePromptDecisionIfSameIdentity,
@@ -1670,6 +1671,12 @@ chrome.runtime.onMessage.addListener(
 // WXT requires a synchronous main(); the listeners above are registered at module load,
 // so only this startup work is async (#7).
 export default defineBackground(() => {
+  // Before anything else: content scripts must not reach the client secrets or the
+  // permission maps in storage.local. Nothing below depends on it, so it is not awaited.
+  restrictStorageToTrustedContexts(chrome.storage.local).catch((e) =>
+    console.warn(BUNKER_LOG_PREFIX, 'could not restrict storage.local to trusted contexts', e)
+  );
+
   void (async () => {
     // Run migration (idempotent) before anything else
     await migrateToProfiles();
