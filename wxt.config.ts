@@ -19,6 +19,18 @@ export default defineConfig({
       port: 3456,
     },
   },
+  // The Firefox sources zip (for AMO review) carries what the build needs, not the docs,
+  // tests, scripts or local test output.
+  zip: {
+    excludeSources: [
+      'docs/**',
+      'e2e/**',
+      'scripts/**',
+      'test-results/**',
+      'playwright-report/**',
+      '**/*.log',
+    ],
+  },
   manifest: ({ browser }) => ({
     name: '__MSG_extName__',
     description: '__MSG_extDescription__',
