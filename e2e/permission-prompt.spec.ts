@@ -11,7 +11,7 @@ type StubRequest = { requestId: string; event: unknown };
 async function openPrompt(
   page: Page,
   extensionId: string,
-  opts: { method: string; eventKind?: number; host?: string; requests: StubRequest[] }
+  opts: { method: string; eventKind?: number; origin?: string; requests: StubRequest[] }
 ): Promise<void> {
   await page.addInitScript((requests: StubRequest[]) => {
     const w = window as unknown as {
@@ -36,14 +36,14 @@ async function openPrompt(
     runtime.onMessage.removeListener = () => {};
   }, opts.requests);
 
-  const host = opts.host ?? 'client.test';
+  const origin = opts.origin ?? 'https://client.test';
   const scope =
     opts.method === 'signEvent' && opts.eventKind !== undefined
       ? `signEvent:${opts.eventKind}`
       : opts.method;
   const qs = new URLSearchParams({
-    groupKey: `${host}|${scope}`,
-    host,
+    groupKey: `|${origin}|${scope}`,
+    origin,
     method: opts.method,
   });
   if (opts.eventKind !== undefined) qs.set('eventKind', String(opts.eventKind));
@@ -78,7 +78,8 @@ test('single request looks exactly as before: no count, no pager', async ({
     requests: signRequests(1),
   });
 
-  await expect(page.getByText('client.test')).toBeVisible();
+  await expect(page.getByTestId('prompt-origin')).toHaveText('https://client.test');
+  await expect(page.getByTestId('prompt-origin-insecure')).toHaveCount(0);
   await expect(page.getByText('Event kind 22242')).toBeVisible();
   await expect(page.getByText(/\d+ requests/)).toHaveCount(0);
   await expect(page.getByText(/Request \d+ of \d+/)).toHaveCount(0);
@@ -189,4 +190,16 @@ test('the group is frozen once the prompt is on screen', async ({ page, extensio
   await expect
     .poll(() => sentDecision(page))
     .toMatchObject({ decision: 'allow_once', approved: ['req-1', 'req-2'] });
+});
+
+test('shows the full origin and marks plain http', async ({ page, extensionId }) => {
+  await openPrompt(page, extensionId, {
+    method: 'getPublicKey',
+    origin: 'http://127.0.0.1:8080',
+    requests: [{ requestId: 'a', event: null }],
+  });
+
+  // Scheme and port are part of the scope a rule applies to, so both are on screen.
+  await expect(page.getByTestId('prompt-origin')).toHaveText('http://127.0.0.1:8080');
+  await expect(page.getByTestId('prompt-origin-insecure')).toBeVisible();
 });
