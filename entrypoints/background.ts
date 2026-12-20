@@ -328,10 +328,44 @@ if (import.meta.env.FIREFOX) {
 // Profile state management
 // ---------------------------------------------------------------------------
 
+/**
+ * Moves on whenever this background changes the active profile in memory. Handlers reload the
+ * active profile from storage on every call; a reload that overlapped such a change may have
+ * read the state from before it, and assigning that would put the previous profile back into
+ * memory, so it is dropped. Memory is then the newer of the two.
+ */
+let activeStateEpoch = 0;
+/** Changes of the active profile under way: memory set, storage write not yet done. */
+let activeChangesInFlight = 0;
+
+/**
+ * Runs a change of the active profile (memory, maybe a signer install, then storage). `change`
+ * starts synchronously, so checks made just before it still hold when it sets memory.
+ */
+async function changeActiveProfile(change: () => Promise<void>): Promise<void> {
+  activeChangesInFlight++;
+  activeStateEpoch++;
+  try {
+    await change();
+  } finally {
+    activeChangesInFlight--;
+    activeStateEpoch++;
+  }
+}
+
+/** Replaces the active profile's object in memory after a write to storage. */
+function setActiveProfileObject(profile: Profile | null): void {
+  activeStateEpoch++;
+  activeProfile = profile;
+}
+
 async function loadActiveProfileFromStorage(): Promise<void> {
+  if (activeChangesInFlight > 0) return;
+  const epoch = activeStateEpoch;
   // Read both, then assign both: a reader in between must never see the id of one profile
   // next to the profile object of another.
   const [id, profiles] = await Promise.all([getActiveProfileId(), getProfiles()]);
+  if (epoch !== activeStateEpoch || activeChangesInFlight > 0) return;
   activeProfileId = id ?? null;
   activeProfile = id ? (profiles[id] ?? null) : null;
 }
@@ -369,7 +403,7 @@ async function persistProfileSession(
   if (!write) return null;
   // Prompts opened under the previous identity must not decide for the new one.
   if (write.identityChanged) permissionQueue.cancelProfile(profileId);
-  if (profileId === activeProfileId) activeProfile = write.result;
+  if (profileId === activeProfileId) setActiveProfileObject(write.result);
   return { profile: write.result, permissionsCleared: write.permissionsCleared };
 }
 
@@ -414,7 +448,7 @@ async function clearProfileSession(profileId: string): Promise<void> {
   if (replaced.profile) await retireClientKeysOf([replaced.profile]);
   if (!cleared) return;
   if (profileId === activeProfileId) {
-    activeProfile = cleared;
+    setActiveProfileObject(cleared);
     // Close a signer still serving this session, with its sockets, and make a reconnect
     // that started from the old session (a NIP-07 request in flight) unable to install.
     await signerSlot.reset();
@@ -783,9 +817,7 @@ async function fetchKind0ForProfile(
       else delete next.picture;
       return (profiles[profileId] = next);
     });
-    if (updated && profileId === activeProfileId) {
-      activeProfile = updated;
-    }
+    if (updated && profileId === activeProfileId) setActiveProfileObject(updated);
   } catch {
     try {
       pool.close(relayList);
@@ -977,7 +1009,7 @@ async function pinResolvedBunkerPointer(
       },
     });
   });
-  if (written && profileId === activeProfileId) activeProfile = written;
+  if (written && profileId === activeProfileId) setActiveProfileObject(written);
 }
 
 const INVALID_SIGNER_PUBKEY_ERROR = 'The remote signer did not answer with a valid public key.';
@@ -1121,23 +1153,31 @@ async function connectWithBunkerUri(
       await disposeSigner(signer, pool);
       return { success: false, error: CONNECT_SUPERSEDED_ERROR };
     }
-    const previousActiveId = activeProfileId;
-    const previousActive = activeProfile;
-    activeProfileId = profileId;
-    activeProfile = saved;
-    // replace() moves the generation on: requests decided under the previous identity
-    // are refused, and the previous signer is closed with its sockets. It cannot fail
-    // here (checked just above, no await in between); the branch is defensive.
-    const installed = await signerSlot.replace(ticket, { signer, pool, profileId, signerPubkey });
-    signer = null;
-    pool = null;
+    const entry: ConnectedSigner = { signer, pool, profileId, signerPubkey };
+    let installed = false;
+    await changeActiveProfile(async () => {
+      const previousActiveId = activeProfileId;
+      const previousActive = activeProfile;
+      activeProfileId = profileId;
+      activeProfile = saved;
+      // replace() moves the generation on: requests decided under the previous identity
+      // are refused, and the previous signer is closed with its sockets. It cannot fail
+      // here (checked just above, no await in between); the branch is defensive.
+      installed = await signerSlot.replace(ticket, entry);
+      // The slot owns or has closed them now.
+      signer = null;
+      pool = null;
+      if (!installed) {
+        activeProfileId = previousActiveId;
+        activeProfile = previousActive;
+        return;
+      }
+      await setActiveProfileId(profileId);
+    });
     if (!installed) {
-      activeProfileId = previousActiveId;
-      activeProfile = previousActive;
       if (createNew) await removeProfileCreatedByConnect(profileId);
       return { success: false, error: CONNECT_SUPERSEDED_ERROR };
     }
-    await setActiveProfileId(profileId);
     invalidateRelayAuthProbeCache();
     if (permissionsCleared) notePermissionsCleared(profileId);
 
@@ -1278,11 +1318,13 @@ function startNostrConnectConnection(opts?: { asNewProfile?: boolean }): Promise
                 await disposeSigner(signer, pool);
                 return;
               }
-              activeProfileId = profileId;
-              activeProfile = created;
-              installed = await signerSlot.replace(ticket, connected);
+              await changeActiveProfile(async () => {
+                activeProfileId = profileId;
+                activeProfile = created;
+                installed = await signerSlot.replace(ticket, connected);
+                if (installed) await setActiveProfileId(profileId);
+              });
               if (!installed) return;
-              await setActiveProfileId(profileId);
             } else {
               // An existing profile's session is not written back after a switch,
               // disconnect or logout: that would undo what the user just did. A disconnect
@@ -1726,20 +1768,23 @@ chrome.runtime.onMessage.addListener(
           permissionQueue.cancelProfile(activeProfileId);
         }
 
-        activeProfileId = targetId;
-        activeProfile = profiles[targetId];
-        await setActiveProfileId(targetId);
+        const target = profiles[targetId];
+        await changeActiveProfile(async () => {
+          activeProfileId = targetId;
+          activeProfile = target;
+          await setActiveProfileId(targetId);
+        });
 
         // Reconnect in background so UI can update immediately
-        if (activeProfile.session?.signerPubkey) void reconnectFromSession();
+        if (target.session?.signerPubkey) void reconnectFromSession();
 
         return {
           success: true,
           activeProfileId: targetId,
-          profileName: cleanProfileName(activeProfile.name),
-          profilePicture: activeProfile.picture,
-          hasSession: Boolean(activeProfile.session?.signerPubkey),
-          reconnectingRelays: activeProfile.session?.relays ?? [],
+          profileName: cleanProfileName(target.name),
+          profilePicture: target.picture,
+          hasSession: Boolean(target.session?.signerPubkey),
+          reconnectingRelays: target.session?.relays ?? [],
         };
       }
 
@@ -1780,9 +1825,12 @@ chrome.runtime.onMessage.addListener(
           // Switch to another profile if available
           const remaining = Object.keys(profiles);
           newActiveId = remaining[0] ?? null;
-          activeProfileId = newActiveId;
-          activeProfile = newActiveId ? (profiles[newActiveId] ?? null) : null;
-          await setActiveProfileId(newActiveId);
+          const next = newActiveId ? (profiles[newActiveId] ?? null) : null;
+          await changeActiveProfile(async () => {
+            activeProfileId = newActiveId;
+            activeProfile = next;
+            await setActiveProfileId(newActiveId);
+          });
 
           // Reconnect if new active profile has session
           let connected = false;
@@ -1809,9 +1857,7 @@ chrome.runtime.onMessage.addListener(
           return (profiles[profileId] = { ...existing, name });
         });
         if (!renamed) return { success: false, error: 'Profile not found' };
-        if (msg.profileId === activeProfileId) {
-          activeProfile = renamed;
-        }
+        if (msg.profileId === activeProfileId) setActiveProfileObject(renamed);
         return { success: true };
       }
 
