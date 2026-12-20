@@ -252,3 +252,50 @@ test('a prompt whose group the background no longer has closes without answering
   ).toBe(1);
   expect((await sentDecision(page)).decision).toBeUndefined();
 });
+
+test('decisions only count once the prompt has been on screen for a moment', async ({
+  page,
+  extensionId,
+}) => {
+  await openPrompt(page, extensionId, { method: 'getPublicKey', requests: signRequests(1) });
+  const decisions = page.getByTestId('prompt-decisions');
+
+  // A click that lands right away (it was meant for the page underneath) does nothing.
+  await page.evaluate(() =>
+    (document.querySelector('[data-testid="prompt-decisions"] button') as HTMLElement).click()
+  );
+  await expect(decisions).toHaveAttribute('data-armed', 'false');
+  expect(await sentDecision(page)).toEqual({});
+
+  await expect(decisions).toHaveAttribute('data-armed', 'true');
+  await page.getByRole('button', { name: 'Allow Once', exact: true }).click();
+  await expect.poll(() => sentDecision(page)).toMatchObject({ decision: 'allow_once' });
+});
+
+test('a press that began before the prompt was armed does not decide it', async ({
+  page,
+  extensionId,
+}) => {
+  await openPrompt(page, extensionId, { method: 'getPublicKey', requests: signRequests(1) });
+  const allowAlways = page.getByRole('button', { name: 'Allow Always', exact: true });
+  const box = (await allowAlways.boundingBox())!;
+  // Mouse down while the prompt is still arming, mouse up after: the second half of a
+  // double-click the page asked for.
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await expect(page.getByTestId('prompt-decisions')).toHaveAttribute('data-armed', 'true');
+  await page.mouse.up();
+  await page.waitForTimeout(300);
+  expect(await sentDecision(page)).toEqual({});
+});
+
+test('the prompt opens with focus on Deny, so a stray Enter declines', async ({
+  page,
+  extensionId,
+}) => {
+  await openPrompt(page, extensionId, { method: 'getPublicKey', requests: signRequests(1) });
+  await expect(page.getByRole('button', { name: 'Deny', exact: true })).toBeFocused();
+  await expect(page.getByTestId('prompt-decisions')).toHaveAttribute('data-armed', 'true');
+  await page.keyboard.press('Enter');
+  await expect.poll(() => sentDecision(page)).toMatchObject({ decision: 'deny_once' });
+});
