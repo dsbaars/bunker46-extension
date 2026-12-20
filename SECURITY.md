@@ -2,16 +2,17 @@
 
 ## Supported versions
 
-Only the latest release gets security fixes: the version on the
-[Chrome Web Store](https://chromewebstore.google.com/detail/bunker46/hffbfaedhainmpaodhdgepnmmkmpahaa),
-on [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/bunker46/), and the newest
-[GitHub release](https://github.com/dsbaars/bunker46-extension/releases). Please check that the
-problem still exists in the latest release or on `main` before reporting it.
+Only the newest [GitHub release](https://github.com/dsbaars/bunker46-extension/releases) gets
+security fixes. Every change merged into `main` is released there first; the
+[Chrome Web Store](https://chromewebstore.google.com/detail/bunker46/hffbfaedhainmpaodhdgepnmmkmpahaa)
+and [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/bunker46/) listings follow after
+their review, so they can be a few versions behind. Please check that the problem still exists in
+the newest GitHub release or on `main` before reporting it.
 
 ## Reporting a vulnerability
 
-Please **do not** open a public issue, discussion or pull request for a security problem. Use one
-of these private channels instead:
+Please **do not** open a public issue or pull request for a security problem. Use one of these
+private channels instead:
 
 - **GitHub private vulnerability reporting** (preferred):
   [report a vulnerability](https://github.com/dsbaars/bunker46-extension/security/advisories/new)
@@ -53,7 +54,8 @@ In scope is this extension, in particular:
 Out of scope (please report these to the project concerned):
 
 - the remote signer itself: [Bunker46](https://github.com/dsbaars/bunker46) or any other NIP-46
-  signer;
+  signer (for Bunker46, use its own
+  [private vulnerability reporting](https://github.com/dsbaars/bunker46/security/advisories/new));
 - relays, `nostr-tools` and other dependencies, unless the problem lies in how this extension uses
   them;
 - browser bugs;
