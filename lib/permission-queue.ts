@@ -38,8 +38,20 @@ export type QueuedRequest = {
   requestId: string;
   /** Raw signEvent payload for the prompt to display. Undefined for methods without reviewable content. */
   rawEvent?: unknown;
+  /** NIP-04/NIP-44: the other party's pubkey, shown in the prompt. */
+  peer?: string;
   resolve: (allowed: boolean) => void;
 };
+
+/**
+ * Which "always" decisions a group may store and honour. In a private window nothing is
+ * remembered in either direction: the stored rules are shared with normal windows. On plain
+ * http (other than loopback) anyone on the network path can be the page, so an allow is
+ * never remembered there; a deny still is.
+ */
+export type GroupPolicy = { rememberAllow: boolean; rememberDeny: boolean };
+
+export const DEFAULT_POLICY: GroupPolicy = { rememberAllow: true, rememberDeny: true };
 
 export type PermissionGroup = {
   /** `${profileId}|${origin}|${methodKey(method, eventKind)}` — the stored permission scope. */
@@ -55,6 +67,9 @@ export type PermissionGroup = {
    * is only stored while the profile still has this identity.
    */
   signerPubkey?: string;
+  /** Made from a private (incognito) window. Such requests never share a group with others. */
+  incognito?: boolean;
+  policy: GroupPolicy;
   requests: QueuedRequest[];
   /** Prompt (window, or tab where there is no windows API) showing this group, or null while queued. */
   prompt: PromptHandle | null;
@@ -90,9 +105,11 @@ export function groupKeyFor(
   origin: string,
   method: string,
   eventKind?: number,
-  profileId?: string
+  profileId?: string,
+  incognito = false
 ): string {
-  return `${profileId ?? ''}|${origin}|${methodKey(method, eventKind)}`;
+  const key = `${profileId ?? ''}|${origin}|${methodKey(method, eventKind)}`;
+  return incognito ? `${key}|incognito` : key;
 }
 
 function defaultRequestId(): string {
@@ -122,10 +139,19 @@ export class PermissionQueue {
     method: string;
     eventKind?: number;
     rawEvent?: unknown;
+    peer?: string;
     profileId?: string;
     signerPubkey?: string;
+    incognito?: boolean;
+    policy?: GroupPolicy;
   }): Promise<boolean> {
-    const key = groupKeyFor(input.origin, input.method, input.eventKind, input.profileId);
+    const key = groupKeyFor(
+      input.origin,
+      input.method,
+      input.eventKind,
+      input.profileId,
+      input.incognito
+    );
     // Only pending groups are joinable — never `this.active`, which the user is
     // looking at right now.
     let group = this.groups.get(key);
@@ -137,6 +163,8 @@ export class PermissionQueue {
         eventKind: input.eventKind,
         profileId: input.profileId,
         signerPubkey: input.signerPubkey,
+        incognito: input.incognito,
+        policy: input.policy ?? DEFAULT_POLICY,
         requests: [],
         prompt: null,
       };
@@ -146,7 +174,7 @@ export class PermissionQueue {
     const requestId = this.createRequestId();
     const target = group;
     const promise = new Promise<boolean>((resolve) => {
-      target.requests.push({ requestId, rawEvent: input.rawEvent, resolve });
+      target.requests.push({ requestId, rawEvent: input.rawEvent, peer: input.peer, resolve });
     });
 
     this.schedulePump();
@@ -252,7 +280,10 @@ export class PermissionQueue {
         );
         // Cancelled while the check ran: its requests are already denied.
         if (!this.isQueued(group)) continue;
-        if (stored === 'allow' || stored === 'deny') {
+        if (
+          (stored === 'allow' && group.policy.rememberAllow) ||
+          (stored === 'deny' && group.policy.rememberDeny)
+        ) {
           this.finish(group, stored === 'allow');
           continue;
         }

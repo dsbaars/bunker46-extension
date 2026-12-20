@@ -46,6 +46,26 @@ export function originFromSender(sender: { url?: string; origin?: string }): str
   return origin;
 }
 
+/**
+ * Plain http on anything but the local machine: whoever is on the network path can be the
+ * page. Loopback (localhost, 127.0.0.0/8, [::1]) is a secure context, as browsers treat it.
+ */
+export function isInsecureOrigin(origin: string): boolean {
+  if (!origin.startsWith('http://')) return false;
+  let host: string;
+  try {
+    host = new URL(origin).hostname;
+  } catch {
+    return true;
+  }
+  const loopback =
+    host === 'localhost' ||
+    host.endsWith('.localhost') ||
+    host === '[::1]' ||
+    /^127(?:\.\d{1,3}){3}$/.test(host);
+  return !loopback;
+}
+
 /** True when `key` is exactly a canonical http(s) origin, as originFromUrl() returns it. */
 export function isOriginKey(key: unknown): key is string {
   if (typeof key !== 'string' || RESERVED_KEYS.has(key)) return false;

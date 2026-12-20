@@ -14,6 +14,7 @@ import {
   ChevronRight,
   ExternalLink,
   TriangleExclamationPoint,
+  UserRound,
 } from '@lucide/vue';
 import { t, getMethodLabel } from '@/lib/i18n';
 import { tokenizeJson } from '@/lib/json-highlight';
@@ -22,8 +23,9 @@ import { PROMPT_KEEPALIVE_MAX_MS, startKeepalive } from '@/lib/keepalive';
 import { PromptArming } from '@/lib/prompt-arming';
 import { kindDetails, kindInfo } from '@/lib/kinds';
 import { revealInvisible } from '@/lib/reveal-invisible';
+import { npubEncode } from 'nostr-tools/nip19';
 
-type GroupedRequest = { requestId: string; event: unknown };
+type GroupedRequest = { requestId: string; event: unknown; peer?: string | null };
 
 /** Requesting origin (`https://example.com`, `http://localhost:5173`): the scope of the rule. */
 const origin = ref('');
@@ -38,7 +40,24 @@ const originRest = computed(() => origin.value.slice(originScheme.value.length))
 const method = ref('');
 const eventKind = ref<number | null>(null);
 const decided = ref(false);
-const rawMessageExpanded = ref(false);
+/** signEvent: the event is shown unless the user folds it away. */
+const rawMessageExpanded = ref(true);
+
+/** "npub1abcd…wxyz": enough to tell identities apart. */
+function shortNpub(pubkey: string): string {
+  try {
+    const npub = npubEncode(pubkey);
+    return `${npub.slice(0, 10)}…${npub.slice(-6)}`;
+  } catch {
+    return pubkey.slice(0, 12);
+  }
+}
+
+/** The profile and identity this prompt decides for (set by the background, not the page). */
+const identity = ref<{ name: string | null; pubkey: string } | null>(null);
+/** Whether "always" may be chosen here: not in a private window, no allow on plain http. */
+const allowAlwaysOffered = ref(true);
+const denyAlwaysOffered = ref(true);
 
 /**
  * Decisions count only after the prompt has been visible and focused for a moment, and not
@@ -100,6 +119,27 @@ function openDoc(url: string): void {
   }
 }
 
+/** NIP-04/NIP-44: the other parties of this group, with how many requests each. */
+const peers = computed(() => {
+  const counts = new Map<string, number>();
+  for (const r of requests.value) {
+    if (typeof r.peer === 'string') counts.set(r.peer, (counts.get(r.peer) ?? 0) + 1);
+  }
+  return [...counts].map(([pubkey, count]) => ({ npub: shortNpub(pubkey), count }));
+});
+
+/** One line per request of a group, so nothing in it goes unseen. */
+function memberSummary(r: GroupedRequest): string {
+  const event = r.event as { content?: unknown; kind?: unknown } | null;
+  if (event && eventKind.value !== null) {
+    const detail = kindDetails(eventKind.value, event).rows[0];
+    if (detail) return revealInvisible(`${detail.name} ${detail.value}`);
+  }
+  const content = typeof event?.content === 'string' ? event.content : '';
+  const flat = revealInvisible(content.replace(/\s+/g, ' ').trim());
+  return flat.length > 60 ? `${flat.slice(0, 60)}…` : flat || '—';
+}
+
 const rawEventJson = computed(() => {
   if (currentEvent.value == null) return '';
   return revealInvisible(JSON.stringify(currentEvent.value, null, 2).trim());
@@ -119,6 +159,9 @@ async function loadGroup(retries = 1): Promise<void> {
       return loadGroup(retries - 1);
     }
     requests.value = list;
+    identity.value = res?.identity && typeof res.identity.pubkey === 'string' ? res.identity : null;
+    allowAlwaysOffered.value = res?.allowAlways !== false;
+    denyAlwaysOffered.value = res?.denyAlways !== false;
     if (pageIndex.value > list.length - 1) pageIndex.value = Math.max(0, list.length - 1);
     skipped.value = skipped.value.filter((id) => list.some((r) => r.requestId === id));
   } catch {
@@ -290,6 +333,17 @@ function respond(decision: string) {
       </div>
 
       <p class="text-xs text-muted-foreground text-center">{{ t('promptWantsAccess') }}</p>
+      <p
+        v-if="identity"
+        class="flex items-center gap-1.5 text-xs text-muted-foreground min-w-0"
+        data-testid="prompt-identity"
+      >
+        <UserRound class="size-3.5 shrink-0" aria-hidden="true" />
+        <span v-if="identity.name" class="font-medium text-foreground truncate" dir="auto">{{
+          revealInvisible(identity.name)
+        }}</span>
+        <span class="font-mono">{{ shortNpub(identity.pubkey) }}</span>
+      </p>
     </div>
 
     <!-- Method info -->
@@ -359,6 +413,18 @@ function respond(decision: string) {
       </div>
     </div>
 
+    <!-- NIP-04/NIP-44: whose messages are encrypted or decrypted -->
+    <ul
+      v-if="peers.length"
+      class="w-full flex flex-col gap-0.5 px-3 text-[11px] font-mono"
+      data-testid="prompt-peers"
+    >
+      <li v-for="peer in peers" :key="peer.npub" class="flex justify-between gap-2">
+        <span>{{ peer.npub }}</span>
+        <span v-if="peer.count > 1" class="text-muted-foreground">×{{ peer.count }}</span>
+      </li>
+    </ul>
+
     <!-- Per-request pager (signEvent groups only) -->
     <div v-if="canReviewIndividually" class="flex items-center gap-1 w-full shrink-0">
       <Button
@@ -391,6 +457,27 @@ function respond(decision: string) {
         {{ isCurrentSkipped ? t('promptIncludeRequest') : t('promptSkipRequest') }}
       </Button>
     </div>
+
+    <!-- Every request of a group, so a decision never covers one the user did not see -->
+    <ol
+      v-if="canReviewIndividually"
+      class="w-full max-h-28 overflow-auto flex flex-col gap-0.5 text-[11px]"
+      data-testid="prompt-members"
+    >
+      <li v-for="(r, i) in requests" :key="r.requestId">
+        <button
+          type="button"
+          class="w-full text-left px-2 py-0.5 rounded font-mono truncate hover:bg-accent"
+          :class="{
+            'bg-secondary': i === pageIndex,
+            'line-through text-muted-foreground': skipped.includes(r.requestId),
+          }"
+          @click="pageIndex = i"
+        >
+          {{ i + 1 }}. {{ memberSummary(r) }}
+        </button>
+      </li>
+    </ol>
 
     <!-- Raw message (signEvent only), collapsible -->
     <div v-if="isSignEvent && currentEvent != null" class="w-full flex flex-col gap-1.5 min-h-0">
@@ -431,6 +518,7 @@ function respond(decision: string) {
       @keydown.capture="notePress"
     >
       <Button
+        v-if="allowAlwaysOffered"
         variant="default"
         class="w-full"
         :aria-disabled="!armed"
@@ -456,6 +544,7 @@ function respond(decision: string) {
         {{ t('promptDenyOnce') }}
       </Button>
       <Button
+        v-if="denyAlwaysOffered"
         variant="destructive"
         class="w-full"
         :aria-disabled="!armed"
@@ -475,7 +564,7 @@ function respond(decision: string) {
         {{ t('promptSkippedNote') }}
       </p>
       <p
-        v-if="isSignEvent && eventKind !== null"
+        v-if="isSignEvent && eventKind !== null && allowAlwaysOffered"
         class="text-[10px] text-muted-foreground text-center w-full"
       >
         {{ t('promptAllowAlwaysForKindHint') }}

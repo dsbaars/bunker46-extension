@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   originFromUrl,
   originFromSender,
+  isInsecureOrigin,
   isOriginKey,
   legacyHostToOrigin,
   migrateHostKeyedMap,
@@ -132,5 +133,26 @@ describe('migrateHostList', () => {
       list: ['https://a.com'],
       changed: true,
     });
+  });
+});
+
+describe('isInsecureOrigin', () => {
+  it('flags plain http on other hosts', () => {
+    expect(isInsecureOrigin('http://example.com')).toBe(true);
+    expect(isInsecureOrigin('http://192.168.1.10:8080')).toBe(true);
+    expect(isInsecureOrigin('http://localhost.example.com')).toBe(true);
+  });
+
+  it('treats https and loopback as secure', () => {
+    for (const origin of [
+      'https://example.com',
+      'http://localhost:5173',
+      'http://app.localhost',
+      'http://127.0.0.1:3000',
+      'http://127.1.2.3',
+      'http://[::1]:8080',
+    ]) {
+      expect(isInsecureOrigin(origin)).toBe(false);
+    }
   });
 });

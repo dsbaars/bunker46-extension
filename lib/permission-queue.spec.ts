@@ -347,4 +347,45 @@ describe('permission queue', () => {
     expect(isPromptDecision('allow')).toBe(false);
     expect(isPromptDecision(undefined)).toBe(false);
   });
+
+  it('does not use a remembered allow when the group may not remember one', async () => {
+    const { queue, opened, stored } = makeQueue();
+    stored.set(groupKeyFor('http://example.com', 'getPublicKey'), 'allow');
+    const pending = queue.request({
+      origin: 'http://example.com',
+      method: 'getPublicKey',
+      policy: { rememberAllow: false, rememberDeny: true },
+    });
+    await settle();
+    // Asked again instead of answered from the stored rule.
+    expect(opened).toHaveLength(1);
+    expect(opened[0]!.policy.rememberAllow).toBe(false);
+    queue.resolve(opened[0]!.key, 'allow_once', allIds(opened[0]!));
+    await expect(pending).resolves.toBe(true);
+  });
+
+  it('keeps private-window requests in their own group', async () => {
+    const { queue, opened } = makeQueue();
+    void queue.request({ origin: 'https://example.com', method: 'getPublicKey' });
+    void queue.request({
+      origin: 'https://example.com',
+      method: 'getPublicKey',
+      incognito: true,
+      policy: { rememberAllow: false, rememberDeny: false },
+    });
+    await settle();
+    expect(opened).toHaveLength(1);
+    expect(opened[0]!.incognito).toBeUndefined();
+    queue.resolve(opened[0]!.key, 'allow_once', allIds(opened[0]!));
+    await settle();
+    expect(opened).toHaveLength(2);
+    expect(opened[1]!.key).toBe(`${groupKeyFor('https://example.com', 'getPublicKey')}|incognito`);
+  });
+
+  it('records the peer of NIP-04/NIP-44 requests for the prompt', async () => {
+    const { queue, opened } = makeQueue();
+    void queue.request({ origin: 'https://example.com', method: 'nip44_decrypt', peer: 'ab' });
+    await settle();
+    expect(opened[0]!.requests[0]!.peer).toBe('ab');
+  });
 });
