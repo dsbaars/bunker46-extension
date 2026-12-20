@@ -132,6 +132,24 @@ export async function setActiveProfileId(id: string | null): Promise<void> {
   }
 }
 
+/** Where a session's remote signer is: its pubkey and relays. */
+export type BunkerPointer = { pubkey: string; relays: string[] };
+
+const STORED_BUNKER_URI = /^bunker:\/\/([0-9a-f]{64})(?:\?(.*))?$/i;
+
+/**
+ * The remote signer of a stored session, read from its `bunker://` URI without any network
+ * access. Null for anything else: earlier versions stored a NIP-05 address (name@domain)
+ * as typed, and nostr-tools' parseBunkerInput() resolves that over HTTPS on every call, so
+ * the domain chose the remote signer again at each reconnect.
+ */
+export function parseStoredBunkerPointer(uri: string | undefined): BunkerPointer | null {
+  const match = typeof uri === 'string' ? STORED_BUNKER_URI.exec(uri.trim()) : null;
+  if (!match) return null;
+  const relays = new URLSearchParams(match[2] ?? '').getAll('relay');
+  return relays.length ? { pubkey: match[1]!.toLowerCase(), relays } : null;
+}
+
 /**
  * Drop the `secret` from a bunker URI before it is stored.
  *

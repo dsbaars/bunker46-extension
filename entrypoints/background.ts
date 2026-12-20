@@ -49,6 +49,7 @@ import {
   getClientSecretBytes,
   profilesToSummaries,
   stripBunkerUriSecret,
+  parseStoredBunkerPointer,
   stripStoredBunkerSecrets,
   updateProfiles,
 } from '@/lib/profiles';
@@ -715,10 +716,17 @@ async function connectFromSession(
   try {
     const secret = getClientSecretBytes(profile);
     let bp: { pubkey: string; relays: string[]; secret: string | null };
-    if (session.bunkerUri) {
-      const parsed = await parseBunkerInput(session.bunkerUri);
-      if (!parsed) return null;
-      bp = parsed;
+    // Earlier versions stored a NIP-05 address as typed. It is resolved one last time here,
+    // accepted only if the signer still reports the same identity, and then pinned.
+    let unpinnedInput: string | null = null;
+    const pinned = parseStoredBunkerPointer(session.bunkerUri);
+    if (pinned) {
+      bp = { ...pinned, secret: null };
+    } else if (session.bunkerUri) {
+      const resolved = await parseBunkerInput(session.bunkerUri);
+      if (!resolved?.pubkey || !resolved.relays?.length) return null;
+      bp = { pubkey: resolved.pubkey, relays: resolved.relays, secret: null };
+      unpinnedInput = session.bunkerUri;
     } else {
       bp = {
         pubkey: session.signerPubkey,
@@ -739,6 +747,14 @@ async function connectFromSession(
       BUNKER_CONNECT_TIMEOUT_MS,
       'Reconnection timed out.'
     );
+    if (unpinnedInput !== null) {
+      if ((await signer.getPublicKey()) !== session.signerPubkey) {
+        throw new Error(
+          'The remote signer behind this NIP-05 address reports a different identity now. Connect again to trust it.'
+        );
+      }
+      await pinResolvedBunkerPointer(profileId, unpinnedInput, bp);
+    }
     invalidateRelayAuthProbeCache();
     console.info(BUNKER_LOG_PREFIX, 'reconnectFromSession: ok');
     return { signer, pool, profileId, signerPubkey: session.signerPubkey };
@@ -748,6 +764,30 @@ async function connectFromSession(
     else pool?.destroy();
     return null;
   }
+}
+
+/**
+ * Replace a stored NIP-05 address with the bunker:// pointer it resolved to, if the session
+ * still holds that address (a disconnect or new connection meanwhile wins).
+ */
+async function pinResolvedBunkerPointer(
+  profileId: string,
+  storedInput: string,
+  bp: { pubkey: string; relays: string[] }
+): Promise<void> {
+  const written = await updateProfiles((profiles) => {
+    const existing = profiles[profileId];
+    if (!existing?.session || existing.session.bunkerUri !== storedInput) return null;
+    return (profiles[profileId] = {
+      ...existing,
+      session: {
+        ...existing.session,
+        relays: bp.relays,
+        bunkerUri: toBunkerURL({ pubkey: bp.pubkey, relays: bp.relays, secret: null }),
+      },
+    });
+  });
+  if (written && profileId === activeProfileId) activeProfile = written;
 }
 
 /** Result of a connect whose profile/generation was invalidated before it could be installed. */
@@ -837,11 +877,13 @@ async function connectWithBunkerUri(
     console.info(BUNKER_LOG_PREFIX, 'connectWithBunkerUri: connect RPC ok, fetching public key…');
 
     const signerPubkey = await signer.getPublicKey();
-    // The one-time connect secret has served its purpose; never persist it.
+    // Store the pointer that was connected to, never the input: a NIP-05 address would be
+    // resolved again at every reconnect and let its domain choose another remote signer.
+    // The one-time connect secret has served its purpose and is left out.
     const session: Session = {
       signerPubkey,
       relays: bp.relays,
-      bunkerUri: stripBunkerUriSecret(uri),
+      bunkerUri: toBunkerURL({ pubkey: bp.pubkey, relays: bp.relays, secret: null }),
     };
 
     // Written only while this connection still belongs to the state it was started for:
