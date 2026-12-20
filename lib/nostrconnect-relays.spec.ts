@@ -226,7 +226,12 @@ describe('nostrconnect URI with the default relays', () => {
   it('names every default relay and passes our own validation', () => {
     const relays = new URL(uri).searchParams.getAll('relay');
     expect(relays).toEqual(DEFAULT_NOSTRCONNECT_RELAYS);
-    expect(isValidNostrConnectUri(uri)).toBe(true);
+    // The shape passes the validator for page-supplied URIs...
+    const asOtherApp = new URL(uri);
+    asOtherApp.searchParams.set('name', 'Some App');
+    expect(isValidNostrConnectUri(asOtherApp.toString())).toBe(true);
+    // ...but a page handing over a URI in this extension's name is refused.
+    expect(isValidNostrConnectUri(uri)).toBe(false);
   });
 
   it('still encodes as a QR code the popup can render', async () => {

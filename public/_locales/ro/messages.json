@@ -299,8 +299,11 @@
   "settingsBunkerUrlHint": {
     "message": "URL-ul de bază al instanței dvs. Bunker46"
   },
+  "toastBunkerUrlInvalid": {
+    "message": "Introduceți un URL https:// (http:// doar pentru localhost)."
+  },
   "settingsBunkerUrlPlaceholder": {
-    "message": "http://localhost:5173"
+    "message": "https://bunker46.example.com"
   },
   "settingsMultiProfile": {
     "message": "Profiluri multiple"

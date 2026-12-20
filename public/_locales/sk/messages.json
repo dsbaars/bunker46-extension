@@ -299,8 +299,11 @@
   "settingsBunkerUrlHint": {
     "message": "Základná URL vašej Bunker46 inštancie"
   },
+  "toastBunkerUrlInvalid": {
+    "message": "Zadajte URL s https:// (http:// len pre localhost)."
+  },
   "settingsBunkerUrlPlaceholder": {
-    "message": "http://localhost:5173"
+    "message": "https://bunker46.example.com"
   },
   "settingsMultiProfile": {
     "message": "Viacero profilov"

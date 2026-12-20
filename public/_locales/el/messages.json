@@ -299,8 +299,11 @@
   "settingsBunkerUrlHint": {
     "message": "Βασικό URL της παρουσίας Bunker46 σας"
   },
+  "toastBunkerUrlInvalid": {
+    "message": "Εισαγάγετε μια διεύθυνση URL με https:// (http:// μόνο για localhost)."
+  },
   "settingsBunkerUrlPlaceholder": {
-    "message": "http://localhost:5173"
+    "message": "https://bunker46.example.com"
   },
   "settingsMultiProfile": {
     "message": "Πολλαπλά προφίλ"

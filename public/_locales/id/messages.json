@@ -299,8 +299,11 @@
   "settingsBunkerUrlHint": {
     "message": "URL dasar instansi Bunker46 Anda"
   },
+  "toastBunkerUrlInvalid": {
+    "message": "Masukkan URL https:// (http:// hanya untuk localhost)."
+  },
   "settingsBunkerUrlPlaceholder": {
-    "message": "http://localhost:5173"
+    "message": "https://bunker46.example.com"
   },
   "settingsMultiProfile": {
     "message": "Beberapa profil"

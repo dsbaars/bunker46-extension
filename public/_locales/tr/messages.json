@@ -299,8 +299,11 @@
   "settingsBunkerUrlHint": {
     "message": "Bunker46 örneğinizin temel URL'si"
   },
+  "toastBunkerUrlInvalid": {
+    "message": "https:// ile başlayan bir URL girin (http:// yalnızca localhost için)."
+  },
   "settingsBunkerUrlPlaceholder": {
-    "message": "http://localhost:5173"
+    "message": "https://bunker46.example.com"
   },
   "settingsMultiProfile": {
     "message": "Birden fazla profil"

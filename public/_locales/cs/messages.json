@@ -299,8 +299,11 @@
   "settingsBunkerUrlHint": {
     "message": "Základní URL vašeho serveru Bunker46"
   },
+  "toastBunkerUrlInvalid": {
+    "message": "Zadejte adresu URL s https:// (http:// jen pro localhost)."
+  },
   "settingsBunkerUrlPlaceholder": {
-    "message": "http://localhost:5173"
+    "message": "https://bunker46.example.com"
   },
   "settingsMultiProfile": {
     "message": "Více profilů"

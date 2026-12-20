@@ -299,8 +299,11 @@
   "settingsBunkerUrlHint": {
     "message": "మీ Bunker46 ఇన్‌స్టాన్స్ యొక్క బేస్ URL"
   },
+  "toastBunkerUrlInvalid": {
+    "message": "https:// URLను నమోదు చేయండి (http:// localhost కోసం మాత్రమే)."
+  },
   "settingsBunkerUrlPlaceholder": {
-    "message": "http://localhost:5173"
+    "message": "https://bunker46.example.com"
   },
   "settingsMultiProfile": {
     "message": "బహుళ ప్రొఫైళ్లు"

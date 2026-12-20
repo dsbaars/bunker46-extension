@@ -299,8 +299,11 @@
   "settingsBunkerUrlHint": {
     "message": "A Bunker46 példány alap URL-je"
   },
+  "toastBunkerUrlInvalid": {
+    "message": "Adjon meg egy https:// kezdetű URL-t (http:// csak localhosthoz)."
+  },
   "settingsBunkerUrlPlaceholder": {
-    "message": "http://localhost:5173"
+    "message": "https://bunker46.example.com"
   },
   "settingsMultiProfile": {
     "message": "Több profil"

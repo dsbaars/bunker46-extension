@@ -165,10 +165,13 @@
     "message": "Bunker46 URL"
   },
   "settingsBunkerUrlPlaceholder": {
-    "message": "http://localhost:5173"
+    "message": "https://bunker46.example.com"
   },
   "settingsBunkerUrlHint": {
     "message": "Base URL of your Bunker46 instance"
+  },
+  "toastBunkerUrlInvalid": {
+    "message": "Enter an https:// URL (http:// only for localhost)."
   },
   "settingsSpecifyNostrConnectRelays": {
     "message": "Specify nostrconnect relays"

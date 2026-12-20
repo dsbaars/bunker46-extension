@@ -299,8 +299,11 @@
   "settingsBunkerUrlHint": {
     "message": "آپ کے Bunker46 انسٹینس کا بیس URL"
   },
+  "toastBunkerUrlInvalid": {
+    "message": "https:// والا URL درج کریں (http:// صرف localhost کے لیے)۔"
+  },
   "settingsBunkerUrlPlaceholder": {
-    "message": "http://localhost:5173"
+    "message": "https://bunker46.example.com"
   },
   "settingsMultiProfile": {
     "message": "متعدد پروفائلز"

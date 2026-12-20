@@ -12,6 +12,7 @@ import { KIND0_FALLBACK_RELAYS, NIP46_APP_NAME, PURPLE_PAGES_RELAY } from '@/lib
 import { getNostrConnectRelays } from '@/lib/nostrconnect-relays';
 import { relayPoliciesFromEvent, type RelayPolicies } from '@/lib/nip65';
 import { allowedRelayUrls } from '@/lib/relay-url';
+import { normalizeBunker46BaseUrl } from '@/lib/bunker46-url';
 import {
   checkPermission,
   setPermission,
@@ -152,6 +153,11 @@ const permissionQueue = new PermissionQueue({
   closePrompt: (prompt) => promptSurface.cancel(prompt),
   onIdle: () => void promptSurface.returnFocus(),
 });
+
+/** Last nostrconnect: handoff per tab (see OPEN_NOSTRCONNECT_URI). */
+const HANDOFF_INTERVAL_MS = 5_000;
+const lastHandoffAt = new Map<number, number>();
+chrome.tabs.onRemoved.addListener((tabId: number) => lastHandoffAt.delete(tabId));
 
 /**
  * A request is for the page that made it. When its tab closes or loads a new page nobody waits
@@ -1604,7 +1610,7 @@ chrome.runtime.onMessage.addListener(
           shouldExposeNostrForOrigin(origin, profileId),
           getPermissions(profileId),
           getShowNostrBadge(),
-          chrome.storage.local.get('useBunker46'),
+          chrome.storage.local.get(['useBunker46', 'bunker46BaseUrl']),
         ]);
         // Chrome: the provider goes into this document before the answer does. Firefox
         // defines window.nostr from the content script instead.
@@ -1615,7 +1621,13 @@ chrome.runtime.onMessage.addListener(
           setBadgeForTab(tabId, count);
         }
         // The nostrconnect: handoff only where the page may see the extension at all.
-        return { inject, nostrconnect: exposed && settings.useBunker46 === true };
+        return {
+          inject,
+          nostrconnect:
+            exposed &&
+            settings.useBunker46 === true &&
+            normalizeBunker46BaseUrl(settings.bunker46BaseUrl) !== null,
+        };
       }
 
       if (msg.type === 'ADD_TO_NOSTR_WHITELIST' && typeof msg.origin === 'string') {
@@ -1649,10 +1661,20 @@ chrome.runtime.onMessage.addListener(
         if (!isValidNostrConnectUri(msg.uri)) return { error: 'Invalid nostrconnect URI' };
         const data = await chrome.storage.local.get(['useBunker46', 'bunker46BaseUrl']);
         if (data.useBunker46 !== true) return {};
-        const baseUrl = (data.bunker46BaseUrl as string) || 'http://localhost:5173';
-        const base = baseUrl.replace(/\/+$/, '');
-        const target = `${base}/connections?import=${encodeURIComponent(msg.uri)}`;
-        await chrome.tabs.create({ url: target });
+        // Only to an instance the user set (https, or http on this machine); no default.
+        const base = normalizeBunker46BaseUrl(data.bunker46BaseUrl);
+        if (!base) return {};
+        // One handoff per tab every few seconds: a page cannot turn clicks into a stream of
+        // tabs opening the user's bunker app.
+        const tabId = sender.tab?.id;
+        const now = Date.now();
+        if (tabId !== undefined) {
+          if (now - (lastHandoffAt.get(tabId) ?? 0) < HANDOFF_INTERVAL_MS) return {};
+          lastHandoffAt.set(tabId, now);
+        }
+        await chrome.tabs.create({
+          url: `${base}/connections?import=${encodeURIComponent(msg.uri)}`,
+        });
         return {};
       }
 

@@ -299,8 +299,11 @@
   "settingsBunkerUrlHint": {
     "message": "Bunker46 인스턴스의 기본 URL"
   },
+  "toastBunkerUrlInvalid": {
+    "message": "https:// URL을 입력하세요(http://는 localhost에만 사용)."
+  },
   "settingsBunkerUrlPlaceholder": {
-    "message": "http://localhost:5173"
+    "message": "https://bunker46.example.com"
   },
   "settingsMultiProfile": {
     "message": "여러 프로필"

@@ -299,8 +299,11 @@
   "settingsBunkerUrlHint": {
     "message": "Jūsu Bunker46 instances pamata URL"
   },
+  "toastBunkerUrlInvalid": {
+    "message": "Ievadiet https:// URL (http:// tikai localhost)."
+  },
   "settingsBunkerUrlPlaceholder": {
-    "message": "http://localhost:5173"
+    "message": "https://bunker46.example.com"
   },
   "settingsMultiProfile": {
     "message": "Vairāki profili"

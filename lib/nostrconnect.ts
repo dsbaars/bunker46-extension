@@ -27,7 +27,13 @@ export function isValidNostrConnectUri(uri: unknown): uri is string {
   // A path segment would mean the authority is not the whole pubkey.
   if (parsed.pathname && parsed.pathname !== '/') return false;
 
-  return parsed.searchParams
-    .getAll('relay')
-    .some((relay) => relay.startsWith('wss://') || relay.startsWith('ws://'));
+  // Every relay must be a relay, and there must be one.
+  const relays = parsed.searchParams.getAll('relay');
+  if (!relays.length || !relays.every((r) => r.startsWith('wss://') || r.startsWith('ws://'))) {
+    return false;
+  }
+  // The bunker app shows this name on its approval screen; a page must not pass its request
+  // off as coming from this extension.
+  const name = parsed.searchParams.get('name') ?? '';
+  return !/bunker\s*46/i.test(name);
 }

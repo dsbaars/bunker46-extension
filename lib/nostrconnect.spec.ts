@@ -56,4 +56,27 @@ describe('isValidNostrConnectUri', () => {
     expect(isValidNostrConnectUri(undefined)).toBe(false);
     expect(isValidNostrConnectUri(null)).toBe(false);
   });
+
+  it('refuses a URI with any non-relay relay parameter', () => {
+    const pk = 'a'.repeat(64);
+    expect(
+      isValidNostrConnectUri(
+        `nostrconnect://${pk}?relay=wss%3A%2F%2Fr.example&relay=https%3A%2F%2Fx`
+      )
+    ).toBe(false);
+  });
+
+  it('refuses a URI that claims to come from Bunker46', () => {
+    const pk = 'a'.repeat(64);
+    for (const name of ['Bunker46 Extension', 'bunker 46', 'BUNKER46']) {
+      expect(
+        isValidNostrConnectUri(
+          `nostrconnect://${pk}?relay=wss%3A%2F%2Fr.example&name=${encodeURIComponent(name)}`
+        )
+      ).toBe(false);
+    }
+    expect(
+      isValidNostrConnectUri(`nostrconnect://${pk}?relay=wss%3A%2F%2Fr.example&name=Some%20App`)
+    ).toBe(true);
+  });
 });
