@@ -200,6 +200,12 @@
   "promptEventKind": {
     "message": "Tipul evenimentului $1"
   },
+  "promptKindWarningCredential": {
+    "message": "Acest tip funcționează ca o autentificare. Dacă îl aprobați, acest site se poate autentifica în numele dvs. oriunde este acceptat acest tip, nu doar pe propriul releu sau server."
+  },
+  "promptKindWarningEverywhere": {
+    "message": "Acest tip modifică date folosite de toate aplicațiile dvs. Nostr, precum profilul, persoanele urmărite, releele, portofelul sau ștergerile. Efectul nu se limitează la acest site."
+  },
   "promptHideRawMessage": {
     "message": "Ascundere mesaj brut"
   },

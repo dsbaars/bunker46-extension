@@ -200,6 +200,12 @@
   "promptEventKind": {
     "message": "$1. típusú esemény"
   },
+  "promptKindWarningCredential": {
+    "message": "Ez a típus bejelentkezésként működik. Ha jóváhagyja, ez az oldal az Ön nevében bejelentkezhet mindenhol, ahol ezt a típust elfogadják, nem csak a saját relén vagy szerverén."
+  },
+  "promptKindWarningEverywhere": {
+    "message": "Ez a típus olyan adatokat módosít, amelyeket az összes Nostr-alkalmazása használ, például a profilját, a követettjeit, a reléket, a pénztárcát vagy a törléseket. A hatás nem korlátozódik erre az oldalra."
+  },
   "promptHideRawMessage": {
     "message": "Nyers üzenet elrejtése"
   },

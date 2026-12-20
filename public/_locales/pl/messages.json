@@ -200,6 +200,12 @@
   "promptEventKind": {
     "message": "Typ zdarzenia $1"
   },
+  "promptKindWarningCredential": {
+    "message": "Ten typ działa jak logowanie. Jeśli go zatwierdzisz, ta witryna będzie mogła logować się jako ty wszędzie, gdzie ten typ jest akceptowany, a nie tylko na własnym przekaźniku lub serwerze."
+  },
+  "promptKindWarningEverywhere": {
+    "message": "Ten typ zmienia dane używane przez wszystkie twoje aplikacje Nostr, np. profil, obserwowanych, przekaźniki, portfel lub usunięcia. Skutek nie ogranicza się do tej witryny."
+  },
   "promptHideRawMessage": {
     "message": "Ukryj surową wiadomość"
   },

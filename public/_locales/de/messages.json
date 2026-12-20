@@ -200,6 +200,12 @@
   "promptEventKind": {
     "message": "Event-Typ $1"
   },
+  "promptKindWarningCredential": {
+    "message": "Dieser Typ dient als Anmeldung. Wenn Sie ihn erlauben, kann sich diese Website überall dort in Ihrem Namen anmelden, wo dieser Typ akzeptiert wird, nicht nur bei ihrem eigenen Relay oder Server."
+  },
+  "promptKindWarningEverywhere": {
+    "message": "Dieser Typ ändert Daten, die alle Ihre Nostr-Apps nutzen, etwa Ihr Profil, Ihre Follows, Relays, Ihr Wallet oder Löschungen. Die Wirkung bleibt nicht auf diese Website beschränkt."
+  },
   "promptHideRawMessage": {
     "message": "Rohe Nachricht ausblenden"
   },

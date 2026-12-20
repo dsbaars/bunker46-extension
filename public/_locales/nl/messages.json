@@ -200,6 +200,12 @@
   "promptEventKind": {
     "message": "Eventtype $1"
   },
+  "promptKindWarningCredential": {
+    "message": "Dit type werkt als een login. Als u het goedkeurt, kan deze site zich namens u aanmelden overal waar dit type wordt geaccepteerd, niet alleen op de eigen relay of server."
+  },
+  "promptKindWarningEverywhere": {
+    "message": "Dit type wijzigt gegevens die al uw Nostr-apps gebruiken, zoals uw profiel, volglijst, relays, wallet of verwijderingen. Het effect blijft niet beperkt tot deze site."
+  },
   "promptHideRawMessage": {
     "message": "Ruwe bericht verbergen"
   },

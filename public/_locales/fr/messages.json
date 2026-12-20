@@ -200,6 +200,12 @@
   "promptEventKind": {
     "message": "Type d'événement $1"
   },
+  "promptKindWarningCredential": {
+    "message": "Ce type sert de connexion. Si vous l'approuvez, ce site pourra se connecter en votre nom partout où ce type est accepté, pas seulement sur son propre relais ou serveur."
+  },
+  "promptKindWarningEverywhere": {
+    "message": "Ce type modifie des données utilisées par toutes vos applications Nostr, comme votre profil, vos abonnements, vos relais, votre portefeuille ou des suppressions. L'effet ne se limite pas à ce site."
+  },
   "promptHideRawMessage": {
     "message": "Masquer le message brut"
   },

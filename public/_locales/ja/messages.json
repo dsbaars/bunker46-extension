@@ -200,6 +200,12 @@
   "promptEventKind": {
     "message": "イベント種類 $1"
   },
+  "promptKindWarningCredential": {
+    "message": "この種類はログインとして機能します。承認すると、このサイトはこの種類が受け付けられるあらゆる場所であなたとしてログインできます。自身のリレーやサーバーに限りません。"
+  },
+  "promptKindWarningEverywhere": {
+    "message": "この種類は、プロフィール、フォロー、リレー、ウォレット、削除など、すべての Nostr アプリが使うデータを変更します。影響はこのサイトだけにとどまりません。"
+  },
   "promptHideRawMessage": {
     "message": "生のメッセージを非表示"
   },

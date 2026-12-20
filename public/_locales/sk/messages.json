@@ -200,6 +200,12 @@
   "promptEventKind": {
     "message": "Typ udalosti $1"
   },
+  "promptKindWarningCredential": {
+    "message": "Tento typ funguje ako prihlásenie. Ak ho schválite, táto stránka sa môže prihlásiť vaším menom všade, kde sa tento typ prijíma, nielen na vlastnom relé alebo serveri."
+  },
+  "promptKindWarningEverywhere": {
+    "message": "Tento typ mení údaje, ktoré používajú všetky vaše aplikácie Nostr, napríklad profil, sledovaných, relé, peňaženku alebo mazanie. Účinok sa neobmedzuje na túto stránku."
+  },
   "promptHideRawMessage": {
     "message": "Skryť nespracovanú správu"
   },

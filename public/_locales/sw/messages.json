@@ -200,6 +200,12 @@
   "promptEventKind": {
     "message": "Aina ya tukio $1"
   },
+  "promptKindWarningCredential": {
+    "message": "Aina hii hufanya kazi kama kuingia. Ukiikubali, tovuti hii inaweza kuingia kwa niaba yako popote aina hii inapokubaliwa, si tu kwenye relay au seva yake yenyewe."
+  },
+  "promptKindWarningEverywhere": {
+    "message": "Aina hii hubadilisha data zinazotumiwa na programu zako zote za Nostr, kama wasifu wako, unaowafuata, relay, pochi au ufutaji. Athari yake haiishii kwenye tovuti hii tu."
+  },
   "promptHideRawMessage": {
     "message": "Ficha ujumbe ghafi"
   },

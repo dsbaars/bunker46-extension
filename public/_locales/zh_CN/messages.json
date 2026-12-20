@@ -200,6 +200,12 @@
   "promptEventKind": {
     "message": "事件类型 $1"
   },
+  "promptKindWarningCredential": {
+    "message": "此类型用作登录凭证。批准后，此网站可以在任何接受此类型的地方以您的身份登录，而不仅限于它自己的中继或服务器。"
+  },
+  "promptKindWarningEverywhere": {
+    "message": "此类型会更改您所有 Nostr 应用都使用的数据，例如个人资料、关注列表、中继、钱包或删除操作。其影响不限于此网站。"
+  },
   "promptHideRawMessage": {
     "message": "隐藏原始消息"
   },

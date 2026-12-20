@@ -305,6 +305,12 @@
   "promptEventKind": {
     "message": "Event kind $1"
   },
+  "promptKindWarningCredential": {
+    "message": "This kind works as a login. Approving it lets this site sign in as you wherever this kind is accepted, not only on its own relay or server."
+  },
+  "promptKindWarningEverywhere": {
+    "message": "This kind changes data that all your Nostr apps use, such as your profile, follows, relays, wallet or deletions. The effect is not limited to this site."
+  },
   "promptViewRawMessage": {
     "message": "View raw message"
   },
