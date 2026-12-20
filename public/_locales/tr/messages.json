@@ -200,6 +200,12 @@
   "promptEventKind": {
     "message": "Olay türü $1"
   },
+  "promptKindWarningCredential": {
+    "message": "Bu tür, oturum açma işlevi görür. Onaylarsanız bu site, bu türün kabul edildiği her yerde sizin adınıza oturum açabilir; yalnızca kendi rölesinde veya sunucusunda değil."
+  },
+  "promptKindWarningEverywhere": {
+    "message": "Bu tür, tüm Nostr uygulamalarınızın kullandığı verileri değiştirir; örneğin profiliniz, takip ettikleriniz, röleler, cüzdan veya silmeler. Etkisi bu siteyle sınırlı değildir."
+  },
   "promptHideRawMessage": {
     "message": "Ham mesajı gizle"
   },

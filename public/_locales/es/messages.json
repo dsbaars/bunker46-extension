@@ -200,6 +200,12 @@
   "promptEventKind": {
     "message": "Tipo de evento $1"
   },
+  "promptKindWarningCredential": {
+    "message": "Este tipo funciona como un inicio de sesión. Si lo apruebas, este sitio podrá iniciar sesión como tú en cualquier lugar que acepte este tipo, no solo en su propio relé o servidor."
+  },
+  "promptKindWarningEverywhere": {
+    "message": "Este tipo cambia datos que usan todas tus apps de Nostr, como tu perfil, a quién sigues, relés, monedero o eliminaciones. El efecto no se limita a este sitio."
+  },
   "promptHideRawMessage": {
     "message": "Ocultar mensaje raw"
   },

@@ -200,6 +200,12 @@
   "promptEventKind": {
     "message": "Vrsta događaja $1"
   },
+  "promptKindWarningCredential": {
+    "message": "Ova vrsta služi kao prijava. Ako je odobrite, ova se stranica može prijaviti u vaše ime svugdje gdje se ova vrsta prihvaća, a ne samo na vlastitom releju ili poslužitelju."
+  },
+  "promptKindWarningEverywhere": {
+    "message": "Ova vrsta mijenja podatke koje koriste sve vaše Nostr aplikacije, poput profila, praćenih, releja, novčanika ili brisanja. Učinak nije ograničen na ovu stranicu."
+  },
   "promptHideRawMessage": {
     "message": "Sakrij neobrađenu poruku"
   },

@@ -200,6 +200,12 @@
   "promptEventKind": {
     "message": "Notikuma tips $1"
   },
+  "promptKindWarningCredential": {
+    "message": "Šis tips darbojas kā pieteikšanās. Ja to apstiprināsiet, šī vietne varēs pieteikties jūsu vārdā visur, kur šis tips tiek pieņemts, ne tikai savā relejā vai serverī."
+  },
+  "promptKindWarningEverywhere": {
+    "message": "Šis tips maina datus, ko izmanto visas jūsu Nostr lietotnes, piemēram, profilu, sekotos, relejus, maku vai dzēšanu. Ietekme neaprobežojas ar šo vietni."
+  },
   "promptHideRawMessage": {
     "message": "Paslēpt neapstrādātu ziņojumu"
   },

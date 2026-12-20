@@ -200,6 +200,12 @@
   "promptEventKind": {
     "message": "Tipo di evento $1"
   },
+  "promptKindWarningCredential": {
+    "message": "Questo tipo funziona come un accesso. Se lo approvi, questo sito può accedere a tuo nome ovunque questo tipo sia accettato, non solo sul proprio relay o server."
+  },
+  "promptKindWarningEverywhere": {
+    "message": "Questo tipo modifica dati usati da tutte le tue app Nostr, come il profilo, i seguiti, i relay, il portafoglio o le eliminazioni. L'effetto non si limita a questo sito."
+  },
   "promptHideRawMessage": {
     "message": "Nascondi messaggio grezzo"
   },

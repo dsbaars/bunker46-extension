@@ -200,6 +200,12 @@
   "promptEventKind": {
     "message": "Jenis acara $1"
   },
+  "promptKindWarningCredential": {
+    "message": "Jenis ini berfungsi sebagai login. Jika Anda menyetujuinya, situs ini dapat masuk atas nama Anda di mana pun jenis ini diterima, tidak hanya di relay atau servernya sendiri."
+  },
+  "promptKindWarningEverywhere": {
+    "message": "Jenis ini mengubah data yang digunakan semua aplikasi Nostr Anda, seperti profil, daftar ikuti, relay, dompet, atau penghapusan. Dampaknya tidak terbatas pada situs ini."
+  },
   "promptHideRawMessage": {
     "message": "Sembunyikan pesan mentah"
   },

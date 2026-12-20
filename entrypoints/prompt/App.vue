@@ -12,12 +12,15 @@ import {
   ChevronUp,
   ChevronLeft,
   ChevronRight,
+  ExternalLink,
+  TriangleExclamationPoint,
 } from '@lucide/vue';
 import { t, getMethodLabel } from '@/lib/i18n';
 import { tokenizeJson } from '@/lib/json-highlight';
 import { isTabSurface } from '@/lib/prompt-surface';
 import { PROMPT_KEEPALIVE_MAX_MS, startKeepalive } from '@/lib/keepalive';
 import { PromptArming } from '@/lib/prompt-arming';
+import { kindDetails, kindInfo } from '@/lib/kinds';
 
 type GroupedRequest = { requestId: string; event: unknown };
 
@@ -73,6 +76,28 @@ const canReviewIndividually = computed(
 const isCurrentSkipped = computed(
   () => currentRequest.value != null && skipped.value.includes(currentRequest.value.requestId)
 );
+
+/** Name, registry entry, defining NIP and warning for the requested kind (lib/kinds.ts). */
+const kind = computed(() => (eventKind.value !== null ? kindInfo(eventKind.value) : null));
+
+/** From the request on screen: where a login is valid, or what a change for every app changes. */
+const details = computed(() =>
+  eventKind.value !== null
+    ? kindDetails(eventKind.value, currentEvent.value)
+    : { rows: [], more: 0 }
+);
+
+/**
+ * Open documentation without leaving the prompt. In a tab (Firefox for Android) the new tab
+ * opens in the background: switching tabs would cancel the prompt.
+ */
+function openDoc(url: string): void {
+  try {
+    chrome.tabs.create({ url, active: !inTab });
+  } catch {
+    window.open(url, '_blank', 'noopener,noreferrer');
+  }
+}
 
 const rawEventJson = computed(() => {
   if (currentEvent.value == null) return '';
@@ -267,13 +292,66 @@ function respond(decision: string) {
       <FileSignature class="size-4 text-muted-foreground shrink-0" />
       <div class="flex flex-col gap-0.5 min-w-0">
         <span class="text-sm font-medium">{{ getMethodLabel(method) }}</span>
-        <span v-if="eventKind !== null" class="text-xs text-muted-foreground">
-          {{ t('promptEventKind', String(eventKind)) }}
+        <span v-if="kind" class="text-xs text-muted-foreground" data-testid="prompt-kind">
+          {{ t('promptEventKind', String(kind.kind)) }} ·
+          <a
+            :href="kind.registryUrl"
+            class="underline underline-offset-2 hover:text-foreground"
+            data-testid="prompt-kind-registry"
+            @click.prevent="openDoc(kind.registryUrl)"
+            >{{ kind.name ?? 'Registry of kinds'
+            }}<ExternalLink class="inline size-3 ml-0.5 align-[-1px]" aria-hidden="true"
+          /></a>
+          <template v-if="kind.spec">
+            ·
+            <a
+              :href="kind.spec.url"
+              class="underline underline-offset-2 hover:text-foreground"
+              data-testid="prompt-kind-spec"
+              @click.prevent="openDoc(kind.spec.url)"
+              >{{ kind.spec.label
+              }}<ExternalLink class="inline size-3 ml-0.5 align-[-1px]" aria-hidden="true"
+            /></a>
+          </template>
         </span>
       </div>
       <Badge v-if="isGroup" class="ml-auto shrink-0">
         {{ t('promptRequestCount', String(requests.length)) }}
       </Badge>
+    </div>
+
+    <!-- What signing this kind means beyond the requesting site -->
+    <div
+      v-if="kind?.warning"
+      role="note"
+      class="flex gap-2 px-3 py-2.5 rounded-lg border border-amber-500/40 bg-amber-500/10 w-full min-h-0"
+      data-testid="prompt-kind-warning"
+      :data-warning="kind.warning"
+    >
+      <TriangleExclamationPoint class="size-4 text-amber-500 shrink-0 mt-0.5" aria-hidden="true" />
+      <div class="flex flex-col gap-1 min-w-0">
+        <p class="text-xs">
+          {{
+            kind.warning === 'credential'
+              ? t('promptKindWarningCredential')
+              : t('promptKindWarningEverywhere')
+          }}
+        </p>
+        <dl
+          v-if="details.rows.length"
+          class="grid grid-cols-[auto_1fr] gap-x-2 text-[11px] font-mono"
+          data-testid="prompt-kind-details"
+        >
+          <template v-for="(entry, i) in details.rows" :key="i">
+            <dt class="text-muted-foreground">{{ entry.name }}</dt>
+            <dd class="break-all m-0">{{ entry.value }}</dd>
+          </template>
+          <template v-if="details.more > 0">
+            <dt />
+            <dd class="m-0 text-muted-foreground">+{{ details.more }}</dd>
+          </template>
+        </dl>
+      </div>
     </div>
 
     <!-- Per-request pager (signEvent groups only) -->

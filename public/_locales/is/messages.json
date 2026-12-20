@@ -200,6 +200,12 @@
   "promptEventKind": {
     "message": "Atburðartegund $1"
   },
+  "promptKindWarningCredential": {
+    "message": "Þessi tegund virkar sem innskráning. Ef þú samþykkir hana getur þessi vefur skráð sig inn sem þú hvar sem þessi tegund er samþykkt, ekki aðeins á eigin endurvarpa eða netþjóni."
+  },
+  "promptKindWarningEverywhere": {
+    "message": "Þessi tegund breytir gögnum sem öll Nostr-forritin þín nota, svo sem prófíl, þeim sem þú fylgir, endurvörpum, veski eða eyðingum. Áhrifin takmarkast ekki við þennan vef."
+  },
   "promptHideRawMessage": {
     "message": "Fela hráskilaboð"
   },

@@ -200,6 +200,12 @@
   "promptEventKind": {
     "message": "Sündmuse tüüp $1"
   },
+  "promptKindWarningCredential": {
+    "message": "See tüüp toimib sisselogimisena. Kui selle heaks kiidad, saab see sait sinu nimel sisse logida kõikjal, kus seda tüüpi aktsepteeritakse, mitte ainult oma releel või serveris."
+  },
+  "promptKindWarningEverywhere": {
+    "message": "See tüüp muudab andmeid, mida kasutavad kõik sinu Nostri rakendused, näiteks profiili, jälgitavaid, releesid, rahakotti või kustutamisi. Mõju ei piirdu selle saidiga."
+  },
   "promptHideRawMessage": {
     "message": "Peida töötlemata sõnum"
   },

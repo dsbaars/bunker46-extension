@@ -200,6 +200,12 @@
   "promptEventKind": {
     "message": "Tapahtumatyyppi $1"
   },
+  "promptKindWarningCredential": {
+    "message": "Tämä tyyppi toimii kirjautumisena. Jos hyväksyt sen, tämä sivusto voi kirjautua nimissäsi kaikkialla, missä tämä tyyppi hyväksytään, ei vain omalle releelleen tai palvelimelleen."
+  },
+  "promptKindWarningEverywhere": {
+    "message": "Tämä tyyppi muuttaa tietoja, joita kaikki Nostr-sovelluksesi käyttävät, kuten profiilia, seurattuja, releitä, lompakkoa tai poistoja. Vaikutus ei rajoitu tähän sivustoon."
+  },
   "promptHideRawMessage": {
     "message": "Piilota raakadata"
   },

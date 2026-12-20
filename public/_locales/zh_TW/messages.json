@@ -200,6 +200,12 @@
   "promptEventKind": {
     "message": "事件類型 $1"
   },
+  "promptKindWarningCredential": {
+    "message": "此類型可作為登入憑證。核准後，此網站可在任何接受此類型的地方以您的身分登入，而不只限於它自己的中繼站或伺服器。"
+  },
+  "promptKindWarningEverywhere": {
+    "message": "此類型會變更您所有 Nostr 應用程式都會使用的資料，例如個人檔案、追蹤清單、中繼站、錢包或刪除操作。其影響不限於此網站。"
+  },
   "promptHideRawMessage": {
     "message": "隱藏原始訊息"
   },

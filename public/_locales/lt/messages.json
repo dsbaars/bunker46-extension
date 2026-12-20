@@ -200,6 +200,12 @@
   "promptEventKind": {
     "message": "Įvykio tipas $1"
   },
+  "promptKindWarningCredential": {
+    "message": "Šis tipas veikia kaip prisijungimas. Jį patvirtinus, ši svetainė gali prisijungti jūsų vardu visur, kur šis tipas priimamas, ne tik savo retransliatoriuje ar serveryje."
+  },
+  "promptKindWarningEverywhere": {
+    "message": "Šis tipas keičia duomenis, kuriuos naudoja visos jūsų Nostr programos, pavyzdžiui, profilį, sekamus, retransliatorius, piniginę ar ištrynimus. Poveikis neapsiriboja šia svetaine."
+  },
   "promptHideRawMessage": {
     "message": "Slėpti neapdorotą žinutę"
   },

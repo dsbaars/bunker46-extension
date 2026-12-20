@@ -200,6 +200,12 @@
   "promptEventKind": {
     "message": "Hendelsestype $1"
   },
+  "promptKindWarningCredential": {
+    "message": "Denne typen fungerer som en innlogging. Hvis du godkjenner den, kan dette nettstedet logge inn som deg overalt der denne typen godtas, ikke bare på sitt eget relé eller sin egen server."
+  },
+  "promptKindWarningEverywhere": {
+    "message": "Denne typen endrer data som alle Nostr-appene dine bruker, for eksempel profilen, de du følger, reléer, lommebok eller slettinger. Virkningen er ikke begrenset til dette nettstedet."
+  },
   "promptHideRawMessage": {
     "message": "Skjul rå melding"
   },

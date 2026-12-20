@@ -299,3 +299,72 @@ test('the prompt opens with focus on Deny, so a stray Enter declines', async ({
   await page.keyboard.press('Enter');
   await expect.poll(() => sentDecision(page)).toMatchObject({ decision: 'deny_once' });
 });
+
+test('the prompt names the kind and links to what it does', async ({ page, extensionId }) => {
+  await openPrompt(page, extensionId, {
+    method: 'signEvent',
+    eventKind: 7,
+    requests: [
+      { requestId: 'r', event: { kind: 7, content: '+', tags: [], created_at: 1700000000 } },
+    ],
+  });
+  const kind = page.getByTestId('prompt-kind');
+  await expect(kind).toContainText('Event kind 7');
+  await expect(page.getByTestId('prompt-kind-registry')).toHaveAttribute(
+    'href',
+    'https://nostr-protocol.github.io/registry-of-kinds/#kind-7'
+  );
+  await expect(page.getByTestId('prompt-kind-registry')).toHaveText('Reaction');
+  await expect(page.getByTestId('prompt-kind-spec')).toHaveAttribute(
+    'href',
+    'https://nips.nostr.com/25'
+  );
+  await expect(page.getByTestId('prompt-kind-warning')).toHaveCount(0);
+});
+
+test('a login kind is flagged with where the login is valid', async ({ page, extensionId }) => {
+  await openPrompt(page, extensionId, {
+    method: 'signEvent',
+    eventKind: 22242,
+    requests: [
+      {
+        requestId: 'r',
+        event: {
+          kind: 22242,
+          content: '',
+          tags: [
+            ['relay', 'wss://other-relay.example'],
+            ['challenge', 'abc'],
+          ],
+          created_at: 1700000000,
+        },
+      },
+    ],
+  });
+  const warning = page.getByTestId('prompt-kind-warning');
+  await expect(warning).toHaveAttribute('data-warning', 'credential');
+  await expect(warning).toContainText('works as a login');
+  await expect(page.getByTestId('prompt-kind-details')).toContainText(
+    'relaywss://other-relay.example'
+  );
+  await expect(page.getByTestId('prompt-kind-spec')).toHaveText('NIP-42');
+});
+
+test('a kind that acts on every app is flagged', async ({ page, extensionId }) => {
+  await openPrompt(page, extensionId, {
+    method: 'signEvent',
+    eventKind: 5,
+    requests: [
+      {
+        requestId: 'r',
+        event: { kind: 5, content: '', tags: [['e', 'ab'.repeat(32)]], created_at: 1700000000 },
+      },
+    ],
+  });
+  await expect(page.getByTestId('prompt-kind-warning')).toHaveAttribute(
+    'data-warning',
+    'everywhere'
+  );
+  // What would be deleted is on the prompt itself.
+  await expect(page.getByTestId('prompt-kind-details')).toContainText('e' + 'ab'.repeat(32));
+});
