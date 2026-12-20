@@ -41,6 +41,7 @@ import type { NIP07SignEventInput } from '@/lib/nip07/types';
 import { checkCryptoParams } from '@/lib/nip07/crypto-params';
 import { INVALID_EVENT_ERROR, isValidKind, toEventTemplate } from '@/lib/nip07/event-template';
 import { checkSignedEvent, SIGNED_EVENT_MISMATCH_ERROR } from '@/lib/nip07/signed-event';
+import { PAGE_ERRORS, pageErrorForSignerFailure } from '@/lib/nip07/page-errors';
 import { isValidNostrConnectUri } from '@/lib/nostrconnect';
 import {
   migrateToProfiles,
@@ -1667,34 +1668,10 @@ chrome.runtime.onMessage.addListener(
         // Privacy mode and the whitelist can change after the page loaded; the page keeps
         // its provider, so check again on every call.
         if (!(await shouldExposeNostrForOrigin(origin, activeProfileId ?? undefined))) {
-          return { error: 'Permission denied' };
+          return { error: PAGE_ERRORS.denied };
         }
-        // Runs before the permission check, so it is shared with any reconnect already in
-        // flight and held back for a while after a failure: a page, approved or not, must
-        // not be able to turn its requests into connect attempts.
-        if (
-          activeProfile?.session &&
-          !signerSlot.boundTo(activeProfileId, activeProfile.session.signerPubkey)
-        ) {
-          await reconnectFromSession({ respectCooldown: true });
-        }
-        if (
-          !activeProfile?.session ||
-          !signerSlot.boundTo(activeProfileId, activeProfile.session.signerPubkey)
-        ) {
-          return { error: 'Not connected to signer. Connect in the extension popup.' };
-        }
-
-        // Snapshot the identity this request is decided for. activeProfile,
-        // activeProfileId and the installed signer are module state that SWITCH_PROFILE,
-        // DISCONNECT, FULL_LOGOUT or a new connection can replace while the permission
-        // prompt is open; each of those moves the signer generation on.
-        const reqProfile = activeProfile;
-        const reqSession = activeProfile.session;
-        const reqProfileId = activeProfileId;
-        const reqGeneration = signerSlot.generation;
-
-        // Validate before the permission decision, not after. From here on only the
+        // Validate before anything else, so malformed input gets the same answer whatever
+        // the connection state, and before the permission decision. From here on only the
         // normalized template is used: for the permission scope, in the prompt and for the
         // signer. The page's own object, with whatever extra keys it carries, goes nowhere.
         let signEventInput: NIP07SignEventInput | null = null;
@@ -1712,6 +1689,42 @@ chrome.runtime.onMessage.addListener(
           if (!checked.ok) return { error: checked.error };
           cryptoArgs = [checked.peer, checked.text];
         }
+
+        // Whether this site already holds an approval for this request. Only then may it
+        // learn that the signer is not connected; anyone else gets the same answer as for a
+        // stored deny, so the connection state is not visible to sites without access.
+        const approved =
+          (await checkPermission(
+            origin,
+            nip07Method,
+            signEventInput?.kind,
+            activeProfileId ?? undefined
+          )) === 'allow';
+
+        // Runs before the permission check, so it is shared with any reconnect already in
+        // flight and held back for a while after a failure: a page, approved or not, must
+        // not be able to turn its requests into connect attempts.
+        if (
+          activeProfile?.session &&
+          !signerSlot.boundTo(activeProfileId, activeProfile.session.signerPubkey)
+        ) {
+          await reconnectFromSession({ respectCooldown: true });
+        }
+        if (
+          !activeProfile?.session ||
+          !signerSlot.boundTo(activeProfileId, activeProfile.session.signerPubkey)
+        ) {
+          return { error: approved ? PAGE_ERRORS.notConnected : PAGE_ERRORS.denied };
+        }
+
+        // Snapshot the identity this request is decided for. activeProfile,
+        // activeProfileId and the installed signer are module state that SWITCH_PROFILE,
+        // DISCONNECT, FULL_LOGOUT or a new connection can replace while the permission
+        // prompt is open; each of those moves the signer generation on.
+        const reqProfile = activeProfile;
+        const reqSession = activeProfile.session;
+        const reqProfileId = activeProfileId;
+        const reqGeneration = signerSlot.generation;
 
         const permResult = await enforcePermission(
           origin,
@@ -1732,58 +1745,62 @@ chrome.runtime.onMessage.addListener(
         }
         // Only a signer created for this profile and this identity may answer.
         const reqSigner = signerSlot.boundTo(reqProfileId, reqSession.signerPubkey)?.signer;
-        if (!reqSigner) {
-          return { error: 'Not connected to signer. Connect in the extension popup.' };
-        }
+        if (!reqSigner) return { error: PAGE_ERRORS.notConnected };
 
-        if (msg.type === 'NIP07_GET_PUBLIC_KEY') {
-          const pubkey = await reqSigner.getPublicKey();
-          if (pubkey !== reqSession.signerPubkey) {
-            return {
-              error: 'The signer reports a different identity. Reconnect in the extension popup.',
-            };
+        try {
+          if (msg.type === 'NIP07_GET_PUBLIC_KEY') {
+            const pubkey = await reqSigner.getPublicKey();
+            if (pubkey !== reqSession.signerPubkey) {
+              return {
+                error: 'The signer reports a different identity. Reconnect in the extension popup.',
+              };
+            }
+            return { result: pubkey };
           }
-          return { result: pubkey };
-        }
 
-        if (msg.type === 'NIP07_SIGN_EVENT' && signEventInput) {
-          // Only a valid signature by this identity over exactly the approved template.
-          const signed = checkSignedEvent(
-            await reqSigner.signEvent(signEventInput),
-            signEventInput,
-            reqSession.signerPubkey
-          );
-          if (!signed) return { error: SIGNED_EVENT_MISMATCH_ERROR };
-          return { result: signed };
-        }
+          if (msg.type === 'NIP07_SIGN_EVENT' && signEventInput) {
+            // Only a valid signature by this identity over exactly the approved template.
+            const signed = checkSignedEvent(
+              await reqSigner.signEvent(signEventInput),
+              signEventInput,
+              reqSession.signerPubkey
+            );
+            if (!signed) return { error: SIGNED_EVENT_MISMATCH_ERROR };
+            return { result: signed };
+          }
 
-        if (msg.type === 'NIP07_GET_RELAYS') {
-          const pubkey = await reqSigner.getPublicKey();
-          const nip65 =
-            reqSession.relays.length > 0
-              ? await fetchNip65RelayList(
-                  pubkey,
-                  reqSession.relays,
-                  getClientSecretBytes(reqProfile)
-                )
-              : null;
-          const list: RelayEntry[] =
-            nip65 && nip65.length > 0
-              ? nip65
-              : reqSession.relays.map((r) => [r, { read: true, write: true }] as RelayEntry);
-          return { result: list };
-        }
+          if (msg.type === 'NIP07_GET_RELAYS') {
+            const pubkey = await reqSigner.getPublicKey();
+            const nip65 =
+              reqSession.relays.length > 0
+                ? await fetchNip65RelayList(
+                    pubkey,
+                    reqSession.relays,
+                    getClientSecretBytes(reqProfile)
+                  )
+                : null;
+            const list: RelayEntry[] =
+              nip65 && nip65.length > 0
+                ? nip65
+                : reqSession.relays.map((r) => [r, { read: true, write: true }] as RelayEntry);
+            return { result: list };
+          }
 
-        if (cryptoArgs) {
-          const [peer, text] = cryptoArgs;
-          if (msg.type === 'NIP04_ENCRYPT')
-            return { result: await reqSigner.nip04Encrypt(peer, text) };
-          if (msg.type === 'NIP04_DECRYPT')
-            return { result: await reqSigner.nip04Decrypt(peer, text) };
-          if (msg.type === 'NIP44_ENCRYPT')
-            return { result: await reqSigner.nip44Encrypt(peer, text) };
-          if (msg.type === 'NIP44_DECRYPT')
-            return { result: await reqSigner.nip44Decrypt(peer, text) };
+          if (cryptoArgs) {
+            const [peer, text] = cryptoArgs;
+            if (msg.type === 'NIP04_ENCRYPT')
+              return { result: await reqSigner.nip04Encrypt(peer, text) };
+            if (msg.type === 'NIP04_DECRYPT')
+              return { result: await reqSigner.nip04Decrypt(peer, text) };
+            if (msg.type === 'NIP44_ENCRYPT')
+              return { result: await reqSigner.nip44Encrypt(peer, text) };
+            if (msg.type === 'NIP44_DECRYPT')
+              return { result: await reqSigner.nip44Decrypt(peer, text) };
+          }
+        } catch (e) {
+          // The signer's or a relay's own words stay here (lib/nip07/page-errors.ts).
+          console.warn(BUNKER_LOG_PREFIX, `${msg.type} failed`, e);
+          return { error: pageErrorForSignerFailure(e) };
         }
       }
 
