@@ -7,24 +7,67 @@
 (function () {
   var EVENT_REQ = 'nip07-request';
   var RESPONSE_TYPE = 'nip07-response';
+  /** Sent by the extension while it is still working on a request (e.g. the user has not decided yet). */
+  var PENDING_TYPE = 'nip07-pending';
+  /** Without any sign of life for this long while the page is visible, the request fails. */
   var TIMEOUT_MS = 60000;
+
+  // Only time the page is visible counts towards the timeout. While the page is hidden behind
+  // the permission prompt (a tab on Firefox for Android), its timers may be suspended: no
+  // sign of life arrives, and an overdue timer would fire the moment the page comes back,
+  // just before the answer.
+  var visibleMs = 0;
+  var visibleSince = document.visibilityState === 'hidden' ? null : Date.now();
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'hidden') {
+      if (visibleSince !== null) visibleMs += Date.now() - visibleSince;
+      visibleSince = null;
+    } else if (visibleSince === null) {
+      visibleSince = Date.now();
+    }
+  });
+  function visibleNow() {
+    return visibleMs + (visibleSince === null ? 0 : Date.now() - visibleSince);
+  }
 
   function send(method, params) {
     return new Promise(function (resolve, reject) {
       var id = Math.random().toString(36).slice(2) + Date.now();
-      var timer = setTimeout(function () {
+      var timer;
+      var armedAt;
+      function schedule(ms) {
+        clearTimeout(timer);
+        timer = setTimeout(check, ms);
+      }
+      function check() {
+        var left = TIMEOUT_MS - (visibleNow() - armedAt);
+        if (document.visibilityState === 'hidden' || left > 0) {
+          schedule(left > 0 ? left : TIMEOUT_MS);
+          return;
+        }
         window.removeEventListener('message', onMessage);
         reject(new Error('NIP-07 request timeout'));
-      }, TIMEOUT_MS);
+      }
+      function arm() {
+        armedAt = visibleNow();
+        schedule(TIMEOUT_MS);
+      }
       function onMessage(e) {
-        if (e.source !== window || e.data?.type !== RESPONSE_TYPE) return;
+        if (e.source !== window) return;
+        var type = e.data?.type;
+        if (type !== RESPONSE_TYPE && type !== PENDING_TYPE) return;
         var p = e.data.payload;
         if (!p || p.id !== id) return;
+        if (type === PENDING_TYPE) {
+          arm();
+          return;
+        }
         clearTimeout(timer);
         window.removeEventListener('message', onMessage);
         if (p.error) reject(new Error(p.error));
         else resolve(p.result);
       }
+      arm();
       window.addEventListener('message', onMessage);
       document.dispatchEvent(
         new CustomEvent(EVENT_REQ, {

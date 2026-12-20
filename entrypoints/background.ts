@@ -21,6 +21,12 @@ import {
 } from '@/lib/permissions';
 import type { DomainPolicies } from '@/lib/permissions';
 import { PermissionQueue, isPromptDecision } from '@/lib/permission-queue';
+import {
+  PromptSurface,
+  isTabSurface,
+  type PromptHandle,
+  type PromptSurfaceApi,
+} from '@/lib/prompt-surface';
 import type { PermissionGroup } from '@/lib/permission-queue';
 import {
   shouldExposeNostrForOrigin,
@@ -141,7 +147,10 @@ const permissionQueue = new PermissionQueue({
   checkPermission: (host, method, eventKind, profileId) =>
     checkPermission(host, method, eventKind, profileId),
   openPrompt: openPermissionPrompt,
-  closePrompt: closePermissionPrompt,
+  // Cancelled groups (disconnect, logout, another identity) take their prompt down too:
+  // a window as well as a tab (Firefox for Android).
+  closePrompt: (prompt) => promptSurface.cancel(prompt),
+  onIdle: () => void promptSurface.returnFocus(),
 });
 
 // ---------------------------------------------------------------------------
@@ -1000,8 +1009,20 @@ function startNostrConnectConnection(opts?: { asNewProfile?: boolean }): Promise
 // Permission enforcement
 // ---------------------------------------------------------------------------
 
-/** Opens the prompt window for a group of requests. Resolves with the window id. */
-async function openPermissionPrompt(group: PermissionGroup): Promise<number> {
+/**
+ * Shows permission prompts: a popup window on desktop, a tab where the browser has no
+ * windows API (Firefox for Android). Created at startup, so its close listeners are
+ * registered synchronously; closing a prompt either way denies its group.
+ */
+const promptSurface = new PromptSurface(
+  { windows: chrome.windows, tabs: chrome.tabs } as unknown as PromptSurfaceApi,
+  (handle) => {
+    permissionQueue.handlePromptClosed(handle);
+  }
+);
+
+/** Opens the prompt for a group of requests. Resolves with its window or tab handle. */
+async function openPermissionPrompt(group: PermissionGroup): Promise<PromptHandle> {
   const qs = new URLSearchParams({
     groupKey: group.key,
     origin: group.origin,
@@ -1011,35 +1032,7 @@ async function openPermissionPrompt(group: PermissionGroup): Promise<number> {
 
   const promptUrl = chrome.runtime.getURL(`prompt.html?${qs.toString()}`);
 
-  const lastFocused = await chrome.windows.getLastFocused();
-  const width = 400;
-  const height = 440;
-  const left =
-    lastFocused.left !== undefined && lastFocused.width !== undefined
-      ? Math.round(lastFocused.left + (lastFocused.width - width) / 2)
-      : undefined;
-  const top =
-    lastFocused.top !== undefined && lastFocused.height !== undefined
-      ? Math.round(lastFocused.top + (lastFocused.height - height) / 2)
-      : undefined;
-
-  const win = await chrome.windows.create({
-    url: promptUrl,
-    type: 'popup',
-    width,
-    height,
-    left,
-    top,
-    focused: true,
-  });
-
-  if (win.id == null) throw new Error('Could not open permission prompt');
-  return win.id;
-}
-
-/** Takes down a prompt window the queue cancelled (see PermissionQueue.cancelProfile). */
-async function closePermissionPrompt(windowId: number): Promise<void> {
-  await chrome.windows.remove(windowId);
+  return promptSurface.open(promptUrl);
 }
 
 async function enforcePermission(
@@ -1109,6 +1102,7 @@ const PRIVILEGED_MESSAGE_TYPES = new Set([
   'DISCONNECT',
   'FULL_LOGOUT',
   'GET_PERMISSION_GROUP',
+  'PROMPT_KEEPALIVE',
   'GET_PERMISSIONS',
   'REMOVE_PERMISSION',
   'REMOVE_DOMAIN_PERMISSIONS',
@@ -1163,11 +1157,32 @@ chrome.runtime.onMessage.addListener(
     (async () => {
       // Restrict privileged messages to extension pages only (defense-in-depth).
       if (PRIVILEGED_MESSAGE_TYPES.has(msg.type)) {
-        if (msg.type === 'GET_PERMISSION_GROUP' || msg.type === 'PERMISSION_RESPONSE') {
+        if (
+          msg.type === 'GET_PERMISSION_GROUP' ||
+          msg.type === 'PERMISSION_RESPONSE' ||
+          msg.type === 'PROMPT_KEEPALIVE'
+        ) {
           if (!isPromptPage(sender)) return { error: 'Unauthorized' };
         } else if (!isExtensionPage(sender)) {
           return { error: 'Unauthorized' };
         }
+      }
+
+      // Keepalives (lib/keepalive.ts): receiving any message resets the ~30 s idle timer that
+      // stops the background while a prompt or a NIP-07 request waits. Nothing else to do.
+      if (msg.type === 'NIP07_KEEPALIVE') return {};
+      if (msg.type === 'PROMPT_KEEPALIVE') {
+        // Also tells the prompt whether its group is still pending. A prompt can outlive the
+        // background that opened it (Firefox for Android pauses the whole app in the
+        // background, and the event page is stopped once it resumes): it then shows a request
+        // nobody waits for any more. Such a prompt is taken down, never answered.
+        const groupKey = promptGroupKeyFromSender(sender);
+        const active = groupKey !== null && permissionQueue.getGroup(groupKey) !== undefined;
+        const tabId = sender.tab?.id;
+        if (!active && tabId !== undefined && isTabSurface(new URL(sender.url!).search)) {
+          void promptSurface.cancel({ kind: 'tab', id: tabId });
+        }
+        return { active };
       }
 
       // --- Prompt window responses ---
@@ -1213,12 +1228,15 @@ chrome.runtime.onMessage.addListener(
           );
           if (!stored) {
             permissionQueue.resolve(groupKey, 'deny_once', []);
+            if (group.prompt) void promptSurface.close(group.prompt);
             return {};
           }
           void updateBadgeForTabsWithOrigin(group.origin);
         }
 
         permissionQueue.resolve(groupKey, msg.decision, approved);
+        // A prompt window closes itself; a prompt tab (no windows API) is closed here.
+        if (group.prompt) void promptSurface.close(group.prompt);
         return {};
       }
 
@@ -1647,10 +1665,6 @@ chrome.runtime.onMessage.addListener(
     return true;
   }
 );
-
-chrome.windows.onRemoved.addListener((windowId: number) => {
-  permissionQueue.handleWindowClosed(windowId);
-});
 
 // WXT requires a synchronous main(); the listeners above are registered at module load,
 // so only this startup work is async (#7).

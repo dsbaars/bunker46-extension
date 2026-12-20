@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { PermissionQueue, groupKeyFor, type PermissionGroup } from '@/lib/permission-queue';
 import type { PermissionDecision } from '@/lib/permissions';
+import type { PromptHandle } from '@/lib/prompt-surface';
 
 /**
  * PermissionQueue.cancelProfile(): a profile that disconnects, logs out or is connected to
@@ -15,12 +16,13 @@ function deferred<T>() {
 
 function makeQueue(
   opts: {
-    openPrompt?: (group: PermissionGroup) => Promise<number>;
+    openPrompt?: (group: PermissionGroup) => Promise<PromptHandle>;
     checkPermission?: () => Promise<PermissionDecision | null>;
   } = {}
 ) {
   const opened: PermissionGroup[] = [];
   const closed: number[] = [];
+  const closedHandles: PromptHandle[] = [];
   let nextWindowId = 1;
   let nextRequestId = 1;
   const queue = new PermissionQueue({
@@ -29,15 +31,16 @@ function makeQueue(
       opts.openPrompt ??
       (async (group) => {
         opened.push(group);
-        return nextWindowId++;
+        return { kind: 'window' as const, id: nextWindowId++ };
       }),
-    closePrompt: (windowId) => {
-      closed.push(windowId);
+    closePrompt: (prompt) => {
+      closed.push(prompt.id);
+      closedHandles.push(prompt);
     },
     createRequestId: () => `req-${nextRequestId++}`,
     collectMs: 200,
   });
-  return { queue, opened, closed };
+  return { queue, opened, closed, closedHandles };
 }
 
 const settle = (ms = 200) => vi.advanceTimersByTimeAsync(ms);
@@ -117,10 +120,11 @@ describe('PermissionQueue.cancelProfile', () => {
   });
 
   it('closes a prompt that was still opening and never shows the cancelled group', async () => {
-    const opening = deferred<number>();
+    const opening = deferred<PromptHandle>();
     let calls = 0;
     const { queue, closed } = makeQueue({
-      openPrompt: async () => (++calls === 1 ? opening.promise : 9),
+      openPrompt: async () =>
+        ++calls === 1 ? opening.promise : { kind: 'window' as const, id: 9 },
     });
     const first = queue.request({
       origin: 'https://a.com',
@@ -131,7 +135,7 @@ describe('PermissionQueue.cancelProfile', () => {
 
     queue.cancelProfile('P');
     await expect(first).resolves.toBe(false);
-    opening.resolve(7);
+    opening.resolve({ kind: 'window', id: 7 });
     await settle(0);
 
     expect(closed).toEqual([7]);
@@ -176,5 +180,21 @@ describe('PermissionQueue.cancelProfile', () => {
     expect(closed).toEqual([]);
     queue.resolve(opened[0]!.key, 'allow_once', ['req-1']);
     await expect(result).resolves.toBe(true);
+  });
+
+  it('takes down a cancelled prompt tab as well (Firefox for Android)', async () => {
+    const { queue, closedHandles } = makeQueue({
+      openPrompt: async () => ({ kind: 'tab', id: 5 }),
+    });
+    const pending = queue.request({
+      origin: 'https://a.com',
+      method: 'getPublicKey',
+      profileId: 'P',
+    });
+    await settle();
+
+    queue.cancelProfile('P');
+    await expect(pending).resolves.toBe(false);
+    expect(closedHandles).toEqual([{ kind: 'tab', id: 5 }]);
   });
 });

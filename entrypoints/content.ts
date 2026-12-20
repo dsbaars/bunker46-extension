@@ -6,8 +6,12 @@
  * @see https://nips.nostr.com/7
  */
 
+import { PendingKeepalive } from '@/lib/keepalive';
+
 const EVENT_REQUEST = 'nip07-request';
 const _EVENT_RESPONSE = 'nip07-response';
+/** Tells the page a request is still being worked on; nostr-provider.js re-arms its timeout. */
+const EVENT_PENDING = 'nip07-pending';
 
 const METHOD_TO_TYPE: Record<string, string> = {
   getPublicKey: 'NIP07_GET_PUBLIC_KEY',
@@ -58,6 +62,25 @@ export default defineContentScript({
     );
 
     if (injectNostr) {
+      // A request may wait on the permission prompt or a slow remote signer for longer than
+      // the ~30 s after which the browser stops an idle background, which would lose it.
+      // While any request is pending, ping the background and tell the page it is alive.
+      const keepalive = new PendingKeepalive({
+        ping: () => {
+          if (!ctx.isValid) return;
+          try {
+            void Promise.resolve(chrome.runtime.sendMessage({ type: 'NIP07_KEEPALIVE' })).catch(
+              () => {}
+            );
+          } catch {
+            /* extension context gone */
+          }
+        },
+        onTick: (ids) => {
+          for (const id of ids) window.postMessage({ type: EVENT_PENDING, payload: { id } }, '*');
+        },
+      });
+
       document.addEventListener(EVENT_REQUEST, async (e: Event) => {
         const ev = e as CustomEvent<{ id: string; method: string; params?: unknown[] }>;
         const { id, method, params } = ev.detail ?? {};
@@ -70,6 +93,7 @@ export default defineContentScript({
           sendResponse({ id, error: 'Unknown NIP-07 method' });
           return;
         }
+        keepalive.begin(id);
         try {
           const res = await chrome.runtime.sendMessage({
             type,
@@ -87,6 +111,8 @@ export default defineContentScript({
             id,
             error: err instanceof Error ? err.message : 'Unknown error',
           });
+        } finally {
+          keepalive.end(id);
         }
       });
 

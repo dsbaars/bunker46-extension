@@ -17,12 +17,18 @@ async function openPrompt(
     const w = window as unknown as {
       __sent: unknown[];
       __listeners: ((msg: unknown) => void)[];
+      __closeCalls: number;
+      __keepaliveReply: unknown;
       close: () => void;
     };
     w.__sent = [];
     w.__listeners = [];
+    w.__closeCalls = 0;
+    w.__keepaliveReply = {};
     // Keep the window alive after a decision so the test can inspect what was sent.
-    w.close = () => {};
+    w.close = () => {
+      w.__closeCalls++;
+    };
     const runtime = chrome.runtime as unknown as {
       sendMessage: (msg: unknown) => Promise<unknown>;
       onMessage: { addListener: (fn: (msg: unknown) => void) => void; removeListener: () => void };
@@ -30,6 +36,7 @@ async function openPrompt(
     runtime.sendMessage = async (msg: unknown) => {
       w.__sent.push(msg);
       if ((msg as { type: string }).type === 'GET_PERMISSION_GROUP') return { requests };
+      if ((msg as { type: string }).type === 'PROMPT_KEEPALIVE') return w.__keepaliveReply;
       return {};
     };
     runtime.onMessage.addListener = (fn) => w.__listeners.push(fn);
@@ -202,4 +209,46 @@ test('shows the full origin and marks plain http', async ({ page, extensionId })
   // Scheme and port are part of the scope a rule applies to, so both are on screen.
   await expect(page.getByTestId('prompt-origin')).toHaveText('http://127.0.0.1:8080');
   await expect(page.getByTestId('prompt-origin-insecure')).toBeVisible();
+});
+
+test('the prompt window keeps the background alive until the user decides', async ({
+  page,
+  extensionId,
+}) => {
+  // The background is stopped after ~30 s without events, taking the pending request with it.
+  await page.clock.install();
+  await openPrompt(page, extensionId, { method: 'getPublicKey', requests: signRequests(1) });
+  const keepalives = () =>
+    page.evaluate(
+      () =>
+        (window as unknown as { __sent: { type: string }[] }).__sent.filter(
+          (m) => m.type === 'PROMPT_KEEPALIVE'
+        ).length
+    );
+
+  await page.clock.runFor(25_000);
+  expect(await keepalives()).toBe(2);
+
+  await page.getByRole('button', { name: 'Allow Once' }).click();
+  expect((await sentDecision(page)).decision).toBe('allow_once');
+  await page.clock.runFor(60_000);
+  expect(await keepalives()).toBe(2);
+});
+
+test('a prompt whose group the background no longer has closes without answering', async ({
+  page,
+  extensionId,
+}) => {
+  // E.g. the background restarted while the app was paused in the background.
+  await page.clock.install();
+  await openPrompt(page, extensionId, { method: 'getPublicKey', requests: signRequests(1) });
+  await page.evaluate(() => {
+    (window as unknown as { __keepaliveReply: unknown }).__keepaliveReply = { active: false };
+  });
+
+  await page.clock.runFor(10_000);
+  expect(
+    await page.evaluate(() => (window as unknown as { __closeCalls: number }).__closeCalls)
+  ).toBe(1);
+  expect((await sentDecision(page)).decision).toBeUndefined();
 });

@@ -1,5 +1,6 @@
 import { methodKey } from '@/lib/permissions';
 import type { PermissionDecision } from '@/lib/permissions';
+import { samePromptHandle, type PromptHandle } from '@/lib/prompt-surface';
 
 /**
  * Groups concurrent permission requests and shows them one prompt at a time.
@@ -55,8 +56,8 @@ export type PermissionGroup = {
    */
   signerPubkey?: string;
   requests: QueuedRequest[];
-  /** Prompt window currently showing this group, or null while it is queued. */
-  windowId: number | null;
+  /** Prompt (window, or tab where there is no windows API) showing this group, or null while queued. */
+  prompt: PromptHandle | null;
 };
 
 export type PermissionQueueDeps = {
@@ -67,10 +68,16 @@ export type PermissionQueueDeps = {
     eventKind?: number,
     profileId?: string
   ) => Promise<PermissionDecision | null>;
-  /** Open the prompt window for a group and resolve with its window id. */
-  openPrompt: (group: PermissionGroup) => Promise<number>;
-  /** Close a prompt window the queue no longer wants on screen (see cancelProfile). */
-  closePrompt?: (windowId: number) => void | Promise<void>;
+  /** Open the prompt for a group and resolve with its handle. */
+  openPrompt: (group: PermissionGroup) => Promise<PromptHandle>;
+  /** Take down a prompt (window or tab) the queue no longer wants on screen (see cancelProfile). */
+  closePrompt?: (prompt: PromptHandle) => void | Promise<void>;
+  /**
+   * Called when the queue has drained: nothing on screen and nothing left to ask. A prompt
+   * shown as a tab returns focus to the page here, not after every single decision, so a
+   * burst of prompts does not flip back and forth between page and prompt.
+   */
+  onIdle?: () => void;
   createRequestId?: () => string;
   /** Window in which requests are collected before the prompt opens (ms). */
   collectMs?: number;
@@ -131,7 +138,7 @@ export class PermissionQueue {
         profileId: input.profileId,
         signerPubkey: input.signerPubkey,
         requests: [],
-        windowId: null,
+        prompt: null,
       };
       this.groups.set(key, group);
     }
@@ -170,10 +177,10 @@ export class PermissionQueue {
     return group;
   }
 
-  /** Closing the prompt window denies the whole group, as closing a single prompt always did. */
-  handleWindowClosed(windowId: number): PermissionGroup | null {
+  /** Closing the prompt (window or tab) denies the whole group, as closing a single prompt always did. */
+  handlePromptClosed(handle: PromptHandle): PermissionGroup | null {
     const group = this.active;
-    if (!group || group.windowId !== windowId) return null;
+    if (!group || !samePromptHandle(group.prompt, handle)) return null;
     this.finish(group, false);
     void this.pump();
     return group;
@@ -181,7 +188,7 @@ export class PermissionQueue {
 
   /**
    * Deny every group of `profileId`, the one on screen and the queued ones, and close the
-   * prompt window. Used when the profile disconnects, logs out or is connected to another
+   * prompt (window or tab). Used when the profile disconnects, logs out or is connected to another
    * identity: a decision shown for the previous state must not be taken any more. Returns
    * the cancelled groups.
    */
@@ -191,16 +198,16 @@ export class PermissionQueue {
     for (const group of cancelled) this.finish(group, false);
     if (active) {
       this.finish(active, false);
-      if (active.windowId !== null) void this.closePromptQuietly(active.windowId);
+      if (active.prompt !== null) void this.closePromptQuietly(active.prompt);
       cancelled.push(active);
       void this.pump();
     }
     return cancelled;
   }
 
-  private async closePromptQuietly(windowId: number): Promise<void> {
+  private async closePromptQuietly(prompt: PromptHandle): Promise<void> {
     try {
-      await this.deps.closePrompt?.(windowId);
+      await this.deps.closePrompt?.(prompt);
     } catch {
       /* already closed */
     }
@@ -250,28 +257,29 @@ export class PermissionQueue {
           continue;
         }
 
-        let windowId: number;
+        let prompt: PromptHandle;
         try {
-          windowId = await this.deps.openPrompt(group);
+          prompt = await this.deps.openPrompt(group);
         } catch {
           this.finish(group, false);
           continue;
         }
-        // Cancelled while its prompt was opening: take the window down again.
+        // Cancelled while its prompt was opening: take it down again.
         if (!this.isQueued(group)) {
-          void this.closePromptQuietly(windowId);
+          void this.closePromptQuietly(prompt);
           continue;
         }
 
         // Freeze: the group leaves the pending map, so later requests for the same
         // scope collect into a fresh group instead of this one.
         this.groups.delete(group.key);
-        group.windowId = windowId;
+        group.prompt = prompt;
         this.active = group;
         break;
       }
     } finally {
       this.pumping = false;
     }
+    if (this.active === null && this.groups.size === 0) this.deps.onIdle?.();
   }
 }
