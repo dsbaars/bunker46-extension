@@ -52,7 +52,7 @@ export async function saveProfiles(profiles: ProfilesMap): Promise<void> {
   await chrome.storage.local.set({ [STORAGE_KEY_PROFILES]: profiles });
 }
 
-/** Where saveProfileIfCurrent() reads and writes; injectable for tests. */
+/** Where the profiles lock reads and writes; injectable for tests. */
 export type ProfileStore = {
   load: () => Promise<ProfilesMap>;
   save: (profiles: ProfilesMap) => Promise<void>;
@@ -60,71 +60,57 @@ export type ProfileStore = {
 
 const chromeProfileStore: ProfileStore = { load: getProfiles, save: saveProfiles };
 
-/** A profile written by saveProfileIfCurrent(), with a way to take the write back. */
-export type SavedProfile = { profile: Profile; undo: () => Promise<void> };
-
-function sameSession(a: Session | undefined, b: Session | undefined): boolean {
-  if (!a || !b) return a === b;
-  return (
-    a.signerPubkey === b.signerPubkey &&
-    a.bunkerUri === b.bunkerUri &&
-    a.relays.length === b.relays.length &&
-    a.relays.every((relay, i) => relay === b.relays[i])
-  );
-}
+/**
+ * Edits the freshly read profiles map in place and returns what the caller wants back
+ * (e.g. the profile it wrote), or null/undefined to write nothing. Must be synchronous,
+ * so the check that decides the write and the write itself cannot be interleaved.
+ */
+export type ProfilesMutator<T> = (profiles: ProfilesMap) => T | null | undefined;
 
 /**
- * Write a profile only while `isCurrent()` holds, and take the write back if it no longer
- * holds once the write has landed.
+ * One lock around every read-modify-write of the profiles map.
  *
- * A connection finishes up to 30 s after it starts; by then the user may have switched
- * profiles, disconnected or logged out, and its session must not be left behind. `build`
- * gets the stored profile (undefined if there is none) and returns the profile to store,
- * or null to write nothing.
+ * Every writer stores the whole map, so two writers that read before either wrote would
+ * lose one change, e.g. a connection finishing would write back a session that a logout
+ * had just cleared. Behind the lock each mutator sees the result of the previous one,
+ * and a check made inside a mutator (is this connection still wanted?) holds until its
+ * write has landed: a disconnect queued meanwhile runs entirely before or after it.
  *
- * The undo restores the profile's previous session, or removes a profile this write
- * created, but only while the stored session is still the one written here (compared by
- * value): a session cleared by a disconnect, or written by a newer connection, wins.
- *
- * Resolves with the written profile and its undo, for a caller that only finds out later
- * that it was superseded; or null when nothing was written or the write was taken back.
+ * - update(mutate): read, mutate, write if the mutator returned a value; resolves with
+ *   that value, or null when nothing was written.
+ * - withLock(fn): run an async section that reads and writes storage itself (the
+ *   migrations). Never call update() from inside it: the lock is not re-entrant.
  */
-export async function saveProfileIfCurrent(
-  profileId: string,
-  build: (existing: Profile | undefined) => Profile | null,
-  isCurrent: () => boolean,
-  store: ProfileStore = chromeProfileStore
-): Promise<SavedProfile | null> {
-  const profiles = await store.load();
-  const previous = profiles[profileId];
-  const next = build(previous);
-  // No await between this check and issuing the write.
-  if (!next || !isCurrent()) return null;
-  profiles[profileId] = next;
-  await store.save(profiles);
+export function createProfilesLock(store: ProfileStore = chromeProfileStore) {
+  let tail: Promise<unknown> = Promise.resolve();
 
-  const undo = async () => {
-    const latest = await store.load();
-    const stored = latest[profileId];
-    if (!stored || !sameSession(stored.session, next.session)) return;
-    if (!previous) {
-      delete latest[profileId];
-    } else if (previous.session) {
-      latest[profileId] = { ...stored, session: previous.session };
-    } else {
-      const { session: _session, ...rest } = stored;
-      latest[profileId] = rest as Profile;
-    }
-    await store.save(latest);
-  };
-
-  // Superseded while the write was in flight: take it back.
-  if (!isCurrent()) {
-    await undo();
-    return null;
+  function withLock<T>(fn: () => Promise<T>): Promise<T> {
+    const run = tail.then(fn);
+    // A failed section must not block the ones after it.
+    tail = run.catch(() => undefined);
+    return run;
   }
-  return { profile: next, undo };
+
+  function update<T>(mutate: ProfilesMutator<T>): Promise<T | null> {
+    return withLock(async () => {
+      const profiles = await store.load();
+      const result = mutate(profiles);
+      if (result === null || result === undefined) return null;
+      await store.save(profiles);
+      return result;
+    });
+  }
+
+  return { update, withLock };
 }
+
+const profilesLock = createProfilesLock();
+
+/** Read-modify-write the stored profiles map behind the background's profiles lock. */
+export const updateProfiles = profilesLock.update;
+
+/** Run an async section under the profiles lock; see createProfilesLock. */
+export const withProfilesLock = profilesLock.withLock;
 
 export async function getActiveProfileId(): Promise<string | null> {
   const raw = await chrome.storage.local.get(STORAGE_KEY_ACTIVE_PROFILE_ID);
@@ -165,19 +151,18 @@ export function stripBunkerUriSecret(uri: string): string {
  * existed. Idempotent, and only writes when something actually changed.
  */
 export async function stripStoredBunkerSecrets(): Promise<void> {
-  const profiles = await getProfiles();
-  let changed = false;
-
-  for (const [id, profile] of Object.entries(profiles)) {
-    const uri = profile.session?.bunkerUri;
-    if (!uri) continue;
-    const stripped = stripBunkerUriSecret(uri);
-    if (stripped === uri) continue;
-    profiles[id] = { ...profile, session: { ...profile.session!, bunkerUri: stripped } };
-    changed = true;
-  }
-
-  if (changed) await saveProfiles(profiles);
+  await updateProfiles((profiles) => {
+    let changed = false;
+    for (const [id, profile] of Object.entries(profiles)) {
+      const uri = profile.session?.bunkerUri;
+      if (!uri) continue;
+      const stripped = stripBunkerUriSecret(uri);
+      if (stripped === uri) continue;
+      profiles[id] = { ...profile, session: { ...profile.session!, bunkerUri: stripped } };
+      changed = true;
+    }
+    return changed || null;
+  });
 }
 
 /** Generate a brand-new client keypair for a profile. */
@@ -206,7 +191,12 @@ export function profilesToSummaries(profiles: ProfilesMap): ProfileSummary[] {
  * One-time migration from old single-session storage to profile-based storage.
  * Idempotent — safe to call on every background startup.
  */
-export async function migrateToProfiles(): Promise<void> {
+export function migrateToProfiles(): Promise<void> {
+  // Under the profiles lock: it decides from the stored profiles key and then writes it.
+  return withProfilesLock(migrateToProfilesUnlocked);
+}
+
+async function migrateToProfilesUnlocked(): Promise<void> {
   const raw = await chrome.storage.local.get([
     LEGACY_KEY_SESSION,
     LEGACY_KEY_CLIENT_SECRET,
