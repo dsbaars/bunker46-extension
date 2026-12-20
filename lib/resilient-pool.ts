@@ -84,6 +84,16 @@ function safeNormalizeURL(url: string): string {
 }
 
 /**
+ * A signal of its own for one relay's connect or subscription. nostr-tools assigns
+ * `signal.onabort` there, so a signal shared by several relays keeps only the last handler:
+ * aborting it reached one relay and left the others connecting or subscribed, and a wait that
+ * should have ended (a nostrconnect pairing past its timeout) went on listening.
+ */
+function ownSignal(signal: AbortSignal | undefined): AbortSignal | undefined {
+  return signal ? AbortSignal.any([signal]) : undefined;
+}
+
+/**
  * A resilient pool that tolerates relay failures.
  *
  * Unlike SimplePool which fails if any relay is unreachable,
@@ -283,7 +293,7 @@ export class ResilientPool extends AbstractSimplePool {
               this.maxWaitForConnection < (params.maxWait || 0)
                 ? Math.max(params.maxWait! * 0.8, params.maxWait! - 1000)
                 : this.maxWaitForConnection,
-            abort: params.abort,
+            abort: ownSignal(params.abort),
           });
         } catch (err) {
           pending[i]!.settle();
@@ -357,7 +367,7 @@ export class ResilientPool extends AbstractSimplePool {
                     onevent: localOneventHandler,
                     alreadyHaveEvent: localAlreadyHaveEventHandler,
                     eoseTimeout: params.maxWait,
-                    abort: params.abort,
+                    abort: ownSignal(params.abort),
                   });
                   // Closed together with the rest when the caller closes.
                   subs.push(resubscription);
@@ -374,7 +384,7 @@ export class ResilientPool extends AbstractSimplePool {
           onevent: localOneventHandler,
           alreadyHaveEvent: localAlreadyHaveEventHandler,
           eoseTimeout: internalEoseTimeout,
-          abort: params.abort,
+          abort: ownSignal(params.abort),
         });
 
         subs.push(subscription);
@@ -470,7 +480,7 @@ export class ResilientPool extends AbstractSimplePool {
             this.maxWaitForConnection < (params?.maxWait || 0)
               ? Math.max(params!.maxWait! * 0.8, params!.maxWait! - 1000)
               : this.maxWaitForConnection,
-          abort: params?.abort,
+          abort: ownSignal(params?.abort),
         });
       } catch (err) {
         this.onRelayConnectionFailure?.(url);
