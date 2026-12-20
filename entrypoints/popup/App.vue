@@ -132,10 +132,9 @@ const pubkeyFormats = computed(() => {
   if (!hex) return { npub: '', hex: '', nprofile: '' };
   try {
     const npub = nip19.npubEncode(hex);
-    const nprofile = nip19.nprofileEncode({
-      pubkey: hex,
-      relays: signerRelays.value ?? [],
-    });
+    // Without relay hints: the session relays are where the bunker is reached, not where
+    // the user publishes, and sharing them tells others where the signer listens.
+    const nprofile = nip19.nprofileEncode({ pubkey: hex, relays: [] });
     return { npub, hex, nprofile };
   } catch {
     return { npub: hex, hex, nprofile: hex };
@@ -862,6 +861,13 @@ async function startNostrConnect() {
 }
 
 function closeNostrConnectModal() {
+  // Cancel means cancel: nobody may still pair with the URI that was shown. (Closing the
+  // popup does not cancel: the user may have copied the URI into an app.)
+  if (nostrConnectWaiting.value) {
+    void Promise.resolve(chrome.runtime.sendMessage({ type: 'CANCEL_NOSTRCONNECT' })).catch(
+      () => {}
+    );
+  }
   showNostrConnectModal.value = false;
   nostrConnectWaiting.value = false;
   if (nostrConnectPollTimer) {
