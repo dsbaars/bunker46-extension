@@ -62,6 +62,17 @@ Locale files live in `public/_locales/<code>/messages.json`. The extension uses 
 
 [![Permission prompt](docs/screenshots/prompt-permission.png)](docs/screenshots/prompt-permission.png)
 
+## Installation
+
+Install from the [Chrome Web Store](https://chromewebstore.google.com/detail/bunker46/hffbfaedhainmpaodhdgepnmmkmpahaa) or [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/bunker46/).
+
+**Chromium-based browsers without the Chrome Web Store** (e.g. Ungoogled Chromium):
+
+1. Download `bunker46-extension-<version>-chrome.zip` from the latest [GitHub release](https://github.com/dsbaars/bunker46-extension/releases/latest) and unzip it.
+2. Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and select the unzipped folder.
+
+An unpacked extension does not update itself: repeat these steps for a new release.
+
 ## Development
 
 Requires Node.js 26 (pinned in `.nvmrc`; run `nvm use`) and pnpm 11.
