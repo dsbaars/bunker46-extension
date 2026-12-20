@@ -464,11 +464,25 @@ async function notifyIfPermissionsCleared() {
   }
 }
 
+/**
+ * Send a change for the profile this page shows, not whichever profile the background has
+ * active by the time it arrives. Rejects when the background refused it, so no success toast
+ * is shown for a change that did not happen.
+ */
+async function sendForShownProfile(msg: { type: string; [key: string]: unknown }): Promise<void> {
+  const res = (await chrome.runtime.sendMessage({
+    ...msg,
+    profileId: activeProfileIdRef.value ?? undefined,
+  })) as { error?: string } | undefined;
+  if (res?.error) throw new Error(res.error);
+}
+
 async function loadPermissions() {
   try {
+    const profileId = activeProfileIdRef.value ?? undefined;
     const [permRes, whitelistRes] = await Promise.all([
-      chrome.runtime.sendMessage({ type: 'GET_PERMISSIONS' }),
-      chrome.runtime.sendMessage({ type: 'GET_NOSTR_WHITELIST' }),
+      chrome.runtime.sendMessage({ type: 'GET_PERMISSIONS', profileId }),
+      chrome.runtime.sendMessage({ type: 'GET_NOSTR_WHITELIST', profileId }),
     ]);
     if ((permRes as { permissions?: DomainPolicies })?.permissions)
       permissions.value = (permRes as { permissions: DomainPolicies }).permissions;
@@ -559,7 +573,7 @@ async function connectWithBunkerUri() {
 
 async function doFullLogout() {
   try {
-    await chrome.runtime.sendMessage({ type: 'FULL_LOGOUT' });
+    await sendForShownProfile({ type: 'FULL_LOGOUT' });
     connected.value = false;
     signerPubkey.value = '';
     signerRelays.value = [];
@@ -870,7 +884,7 @@ function openBunker46() {
 
 async function revokePermission(origin: string, method: string) {
   try {
-    await chrome.runtime.sendMessage({ type: 'REMOVE_PERMISSION', origin, method });
+    await sendForShownProfile({ type: 'REMOVE_PERMISSION', origin, method });
     const originPolicies = permissions.value[origin];
     if (originPolicies) {
       delete originPolicies[method];
@@ -886,7 +900,7 @@ async function revokePermission(origin: string, method: string) {
 
 async function revokeDomain(origin: string) {
   try {
-    await chrome.runtime.sendMessage({ type: 'REMOVE_DOMAIN_PERMISSIONS', origin });
+    await sendForShownProfile({ type: 'REMOVE_DOMAIN_PERMISSIONS', origin });
     delete permissions.value[origin];
     toast.success(t('toastDomainRemoved'));
   } catch {
@@ -902,7 +916,7 @@ async function addCurrentTabToWhitelist() {
     return;
   }
   try {
-    await chrome.runtime.sendMessage({ type: 'ADD_TO_NOSTR_WHITELIST', origin });
+    await sendForShownProfile({ type: 'ADD_TO_NOSTR_WHITELIST', origin });
     const list = [...nostrWhitelist.value, origin].filter((o, i, a) => a.indexOf(o) === i).sort();
     nostrWhitelist.value = list;
     toast.success(t('toastAddedToWhitelist', origin));
@@ -913,7 +927,7 @@ async function addCurrentTabToWhitelist() {
 
 async function removeFromWhitelist(origin: string) {
   try {
-    await chrome.runtime.sendMessage({ type: 'REMOVE_FROM_NOSTR_WHITELIST', origin });
+    await sendForShownProfile({ type: 'REMOVE_FROM_NOSTR_WHITELIST', origin });
     nostrWhitelist.value = nostrWhitelist.value.filter((o) => o !== origin);
     toast.success(t('toastRemovedFromWhitelist'));
   } catch {
