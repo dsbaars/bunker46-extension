@@ -260,6 +260,9 @@
   "promptWantsAccess": {
     "message": "quer acessar sua identidade Nostr"
   },
+  "privateWindowRequest": {
+    "message": "Solicitado a partir de uma janela privada"
+  },
   "qrCodeAlt": {
     "message": "Código QR"
   },

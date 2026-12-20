@@ -260,6 +260,9 @@
   "promptWantsAccess": {
     "message": "chce prístup k vašej Nostr identite"
   },
+  "privateWindowRequest": {
+    "message": "Vyžiadané zo súkromného okna"
+  },
   "qrCodeAlt": {
     "message": "QR kód"
   },

@@ -260,6 +260,9 @@
   "promptWantsAccess": {
     "message": "আপনার Nostr পরিচয়ে অ্যাক্সেস চাইছে"
   },
+  "privateWindowRequest": {
+    "message": "একটি ব্যক্তিগত উইন্ডো থেকে অনুরোধ করা হয়েছে"
+  },
   "qrCodeAlt": {
     "message": "QR কোড"
   },

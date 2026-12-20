@@ -260,6 +260,9 @@
   "promptWantsAccess": {
     "message": "آپ کی Nostr شناخت تک رسائی چاہتا ہے"
   },
+  "privateWindowRequest": {
+    "message": "نجی ونڈو سے درخواست کی گئی"
+  },
   "qrCodeAlt": {
     "message": "QR کوڈ"
   },

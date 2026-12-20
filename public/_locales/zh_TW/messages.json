@@ -260,6 +260,9 @@
   "promptWantsAccess": {
     "message": "想要存取您的 Nostr 身份"
   },
+  "privateWindowRequest": {
+    "message": "來自私密視窗的請求"
+  },
   "qrCodeAlt": {
     "message": "QR 碼"
   },

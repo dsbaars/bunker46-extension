@@ -260,6 +260,9 @@
   "promptWantsAccess": {
     "message": "想要访问您的 Nostr 身份"
   },
+  "privateWindowRequest": {
+    "message": "来自隐私窗口的请求"
+  },
   "qrCodeAlt": {
     "message": "二维码"
   },

@@ -11,6 +11,7 @@ type GroupExtras = {
   identity?: { name: string | null; pubkey: string };
   allowAlways?: boolean;
   denyAlways?: boolean;
+  incognito?: boolean;
 };
 
 async function openPrompt(
@@ -397,6 +398,26 @@ test('the prompt shows which identity it decides for', async ({ page, extensionI
   const identity = page.getByTestId('prompt-identity');
   await expect(identity).toContainText('Alice');
   await expect(identity).toContainText('npub1');
+});
+
+test('a request from a private window says so', async ({ page, extensionId }) => {
+  await openPrompt(page, extensionId, {
+    method: 'getPublicKey',
+    requests: [{ requestId: 'r', event: null }],
+    extras: { incognito: true, allowAlways: false, denyAlways: false },
+  });
+  await expect(page.getByTestId('prompt-private-window')).toHaveText(
+    'Requested from a private window'
+  );
+});
+
+test('a request from a normal window has no private-window line', async ({ page, extensionId }) => {
+  await openPrompt(page, extensionId, {
+    method: 'getPublicKey',
+    requests: [{ requestId: 'r', event: null }],
+  });
+  await expect(page.getByTestId('prompt-origin')).toBeVisible();
+  await expect(page.getByTestId('prompt-private-window')).toHaveCount(0);
 });
 
 test('no "Always" where it cannot be remembered', async ({ page, extensionId }) => {

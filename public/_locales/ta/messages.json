@@ -260,6 +260,9 @@
   "promptWantsAccess": {
     "message": "உங்கள் Nostr அடையாளத்தை அணுக விரும்புகிறது"
   },
+  "privateWindowRequest": {
+    "message": "தனிப்பட்ட சாளரத்திலிருந்து கோரப்பட்டது"
+  },
   "qrCodeAlt": {
     "message": "QR குறியீடு"
   },

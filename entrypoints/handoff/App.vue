@@ -6,7 +6,7 @@
  */
 import { computed, nextTick, onMounted, ref } from 'vue';
 import Button from '@/components/ui/Button.vue';
-import { Lock, LockOpen, PlugZap, TriangleExclamationPoint } from '@lucide/vue';
+import { EyeOff, Lock, LockOpen, PlugZap, TriangleExclamationPoint } from '@lucide/vue';
 import { getMethodLabel, t } from '@/lib/i18n';
 import { claimedUrlMatchesOrigin, describePerm } from '@/lib/handoff';
 import { kindInfo } from '@/lib/kinds';
@@ -15,7 +15,13 @@ import { PromptArming } from '@/lib/prompt-arming';
 import { isTabSurface } from '@/lib/prompt-surface';
 import { revealInvisible } from '@/lib/reveal-invisible';
 
-type Handoff = { origin: string; request: NostrConnectRequest | null; target: string | null };
+type Handoff = {
+  origin: string;
+  /** Clicked in a private window; this page opens in a normal one. */
+  incognito?: boolean;
+  request: NostrConnectRequest | null;
+  target: string | null;
+};
 
 const handoff = ref<Handoff | null>(null);
 const loaded = ref(false);
@@ -144,6 +150,14 @@ onMounted(async () => {
             >{{ originRest }}</span
           >
         </div>
+        <p
+          v-if="handoff?.incognito"
+          class="flex items-center gap-1.5 text-xs font-medium text-amber-500"
+          data-testid="handoff-private-window"
+        >
+          <EyeOff class="size-3.5 shrink-0" aria-hidden="true" />
+          {{ t('privateWindowRequest') }}
+        </p>
         <p class="text-xs text-muted-foreground text-center">{{ t('handoffWantsToConnect') }}</p>
       </div>
 

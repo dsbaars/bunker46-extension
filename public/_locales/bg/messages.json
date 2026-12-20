@@ -260,6 +260,9 @@
   "promptWantsAccess": {
     "message": "иска достъп до вашата Nostr самоличност"
   },
+  "privateWindowRequest": {
+    "message": "Заявено от частен прозорец"
+  },
   "qrCodeAlt": {
     "message": "QR код"
   },

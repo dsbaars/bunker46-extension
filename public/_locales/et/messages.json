@@ -260,6 +260,9 @@
   "promptWantsAccess": {
     "message": "soovib juurdepääsu su Nostri identiteedile"
   },
+  "privateWindowRequest": {
+    "message": "Taotletud privaatsest aknast"
+  },
   "qrCodeAlt": {
     "message": "QR-kood"
   },

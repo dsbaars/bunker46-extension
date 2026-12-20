@@ -13,6 +13,7 @@ import {
   ChevronLeft,
   ChevronRight,
   ExternalLink,
+  EyeOff,
   TriangleExclamationPoint,
   UserRound,
 } from '@lucide/vue';
@@ -59,6 +60,8 @@ const identity = ref<{ name: string | null; pubkey: string } | null>(null);
 /** Whether "always" may be chosen here: not in a private window, no allow on plain http. */
 const allowAlwaysOffered = ref(true);
 const denyAlwaysOffered = ref(true);
+/** Made from a private window. The prompt itself opens in a normal one, so it says so. */
+const fromPrivateWindow = ref(false);
 
 /**
  * Decisions count only after the prompt has been visible and focused for a moment, and not
@@ -185,6 +188,7 @@ async function loadGroup(retries = 1): Promise<void> {
     identity.value = res?.identity && typeof res.identity.pubkey === 'string' ? res.identity : null;
     allowAlwaysOffered.value = res?.allowAlways !== false;
     denyAlwaysOffered.value = res?.denyAlways !== false;
+    fromPrivateWindow.value = res?.incognito === true;
     if (pageIndex.value > list.length - 1) pageIndex.value = Math.max(0, list.length - 1);
     skipped.value = skipped.value.filter((id) => list.some((r) => r.requestId === id));
   } catch {
@@ -355,6 +359,14 @@ function respond(decision: string) {
         >
       </div>
 
+      <p
+        v-if="fromPrivateWindow"
+        class="flex items-center gap-1.5 text-xs font-medium text-amber-500"
+        data-testid="prompt-private-window"
+      >
+        <EyeOff class="size-3.5 shrink-0" aria-hidden="true" />
+        {{ t('privateWindowRequest') }}
+      </p>
       <p class="text-xs text-muted-foreground text-center">{{ t('promptWantsAccess') }}</p>
       <p
         v-if="identity"

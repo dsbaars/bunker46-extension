@@ -260,6 +260,9 @@
   "promptWantsAccess": {
     "message": "nori prieigos prie jūsų Nostr tapatybės"
   },
+  "privateWindowRequest": {
+    "message": "Paprašyta iš privataus lango"
+  },
   "qrCodeAlt": {
     "message": "QR kodas"
   },

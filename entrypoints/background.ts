@@ -26,7 +26,7 @@ import {
   cryptoScope,
 } from '@/lib/permissions';
 import type { DomainPolicies } from '@/lib/permissions';
-import { PermissionQueue, isPromptDecision } from '@/lib/permission-queue';
+import { PermissionQueue, groupPolicyFor, isPromptDecision } from '@/lib/permission-queue';
 import {
   PromptSurface,
   isTabSurface,
@@ -44,7 +44,7 @@ import {
   clearNostrWhitelist,
   deleteProfileWhitelist,
 } from '@/lib/privacy-mode';
-import { isInsecureOrigin, originFromSender, originFromUrl } from '@/lib/origin';
+import { originFromSender, originFromUrl } from '@/lib/origin';
 import type { NIP07SignEventInput } from '@/lib/nip07/types';
 import { checkCryptoParams } from '@/lib/nip07/crypto-params';
 import {
@@ -404,17 +404,19 @@ async function clearBadgeForTabsWithOrigin(origin: string): Promise<void> {
 }
 
 async function setBadgeForTabsWithOrigin(origin: string, count: number): Promise<void> {
-  let tabs: { id?: number; url?: string }[];
+  type BadgeTab = { id?: number; url?: string; incognito?: boolean };
+  let tabs: BadgeTab[];
   try {
     tabs = await new Promise((resolve) => {
-      chrome.tabs.query({}, (result: { id?: number; url?: string }[]) => resolve(result ?? []));
+      chrome.tabs.query({}, (result: BadgeTab[]) => resolve(result ?? []));
     });
   } catch {
     return;
   }
   for (const tab of tabs) {
     if (tab.id == null || !tab.url) continue;
-    if (originFromUrl(tab.url) === origin) setBadgeForTab(tab.id, count);
+    // Stored approvals do not apply in private windows (see SHOULD_INJECT_NOSTR).
+    if (originFromUrl(tab.url) === origin) setBadgeForTab(tab.id, tab.incognito ? 0 : count);
   }
 }
 
@@ -1327,10 +1329,7 @@ async function enforcePermission(
   // (other than loopback) a remembered allow would serve whoever is on the network path.
   // A future-dated event is always shown: once signed it outranks every later version of a
   // replaceable kind until that date, which no standing approval was given for.
-  const policy = {
-    rememberAllow: !incognito && !isInsecureOrigin(origin) && !futureDated,
-    rememberDeny: !incognito,
-  };
+  const policy = groupPolicyFor(origin, { incognito, futureDated });
   const decision = await checkPermission(origin, method, kind, profileId ?? undefined);
   if (decision === 'allow' && policy.rememberAllow) return { allowed: true };
   if (decision === 'deny' && policy.rememberDeny) {
@@ -1766,7 +1765,11 @@ chrome.runtime.onMessage.addListener(
         // Chrome: the provider goes into this document before the answer does. Firefox
         // defines window.nostr from the content script instead.
         const inject = exposed && (import.meta.env.FIREFOX || (await injectPageProvider(sender)));
-        const count = showBadge && inject ? countAllowedPermissions(policies, origin) : 0;
+        // Approvals from normal windows do not apply in a private one, so none are counted there.
+        const count =
+          showBadge && inject && sender.tab?.incognito !== true
+            ? countAllowedPermissions(policies, origin)
+            : 0;
         const tabId = sender.tab?.id;
         if (tabId !== undefined) {
           setBadgeForTab(tabId, count);
@@ -1815,6 +1818,7 @@ chrome.runtime.onMessage.addListener(
         return {
           handoff: {
             origin: handoff.origin,
+            incognito: handoff.incognito === true,
             request: describeNostrConnectUri(handoff.uri),
             target: normalizeBunker46BaseUrl(settings.bunker46BaseUrl),
           },
@@ -1868,6 +1872,8 @@ chrome.runtime.onMessage.addListener(
           id,
           uri: msg.uri,
           origin,
+          // The confirmation opens in a normal window; it says when the link was not.
+          incognito: sender.tab?.incognito === true,
           tabId,
           expiresAt: Date.now() + HANDOFF_TTL_MS,
         };
@@ -1919,6 +1925,8 @@ chrome.runtime.onMessage.addListener(
             : null,
           allowAlways: group.policy.rememberAllow,
           denyAlways: group.policy.rememberDeny,
+          // The prompt opens in a normal window; it says when the request did not come from one.
+          incognito: group.incognito === true,
         };
       }
 
@@ -1977,14 +1985,19 @@ chrome.runtime.onMessage.addListener(
           cryptoArgs = [checked.peer, checked.text];
         }
 
-        // Whether this site already holds an approval for this request. Only then may it
-        // learn that the signer is not connected; anyone else gets the same answer as for a
-        // stored deny, so the connection state is not visible to sites without access.
+        // Whether this site already holds an approval that applies to this request. Only then
+        // may it learn that the signer is not connected; anyone else gets the same answer as
+        // for a stored deny, so the connection state is not visible to sites without access.
+        // An approval from a normal window does not apply in a private one: counting it would
+        // tell a private-window page what was approved for its origin.
         // Decrypting the user's own data is its own scope (lib/permissions.ts).
         const permissionMethod = cryptoArgs
           ? cryptoScope(nip07Method, cryptoArgs[0], activeProfile?.session?.signerPubkey)
           : nip07Method;
+        const incognito = sender.tab?.incognito === true;
+        const futureDated = signEventInput !== null && isFutureDated(signEventInput.created_at);
         const approved =
+          groupPolicyFor(origin, { incognito, futureDated }).rememberAllow &&
           (await checkPermission(
             origin,
             permissionMethod,
@@ -2026,9 +2039,9 @@ chrome.runtime.onMessage.addListener(
           {
             stillCurrent: () =>
               activeProfileId === reqProfileId && signerSlot.generation === reqGeneration,
-            incognito: sender.tab?.incognito === true,
+            incognito,
             tabId: sender.tab?.id,
-            futureDated: signEventInput !== null && isFutureDated(signEventInput.created_at),
+            futureDated,
           }
         );
         if (!permResult.allowed) {

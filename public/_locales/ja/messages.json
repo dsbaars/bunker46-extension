@@ -260,6 +260,9 @@
   "promptWantsAccess": {
     "message": "あなたの Nostr ID へのアクセスを要求しています"
   },
+  "privateWindowRequest": {
+    "message": "プライベートウィンドウからのリクエスト"
+  },
   "qrCodeAlt": {
     "message": "QR コード"
   },

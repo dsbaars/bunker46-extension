@@ -19,6 +19,8 @@ export type PendingHandoff = {
   uri: string;
   /** The page's origin, as the browser reported it. */
   origin: string;
+  /** The link was clicked in a private window. */
+  incognito?: boolean;
   /** The tab the link was clicked in. */
   tabId?: number;
   /** The confirmation's own window or tab, once open. */

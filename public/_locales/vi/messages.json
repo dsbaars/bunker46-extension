@@ -260,6 +260,9 @@
   "promptWantsAccess": {
     "message": "muốn truy cập danh tính Nostr của bạn"
   },
+  "privateWindowRequest": {
+    "message": "Được yêu cầu từ một cửa sổ riêng tư"
+  },
   "qrCodeAlt": {
     "message": "Mã QR"
   },
