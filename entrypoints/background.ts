@@ -21,7 +21,12 @@ import {
 } from '@/lib/permissions';
 import type { DomainPolicies } from '@/lib/permissions';
 import { PermissionQueue, isPromptDecision } from '@/lib/permission-queue';
-import { PromptSurface, type PromptHandle, type PromptSurfaceApi } from '@/lib/prompt-surface';
+import {
+  PromptSurface,
+  isTabSurface,
+  type PromptHandle,
+  type PromptSurfaceApi,
+} from '@/lib/prompt-surface';
 import type { PermissionGroup } from '@/lib/permission-queue';
 import {
   shouldExposeNostrForOrigin,
@@ -1165,7 +1170,20 @@ chrome.runtime.onMessage.addListener(
 
       // Keepalives (lib/keepalive.ts): receiving any message resets the ~30 s idle timer that
       // stops the background while a prompt or a NIP-07 request waits. Nothing else to do.
-      if (msg.type === 'PROMPT_KEEPALIVE' || msg.type === 'NIP07_KEEPALIVE') return {};
+      if (msg.type === 'NIP07_KEEPALIVE') return {};
+      if (msg.type === 'PROMPT_KEEPALIVE') {
+        // Also tells the prompt whether its group is still pending. A prompt can outlive the
+        // background that opened it (Firefox for Android pauses the whole app in the
+        // background, and the event page is stopped once it resumes): it then shows a request
+        // nobody waits for any more. Such a prompt is taken down, never answered.
+        const groupKey = promptGroupKeyFromSender(sender);
+        const active = groupKey !== null && permissionQueue.getGroup(groupKey) !== undefined;
+        const tabId = sender.tab?.id;
+        if (!active && tabId !== undefined && isTabSurface(new URL(sender.url!).search)) {
+          void promptSurface.cancel({ kind: 'tab', id: tabId });
+        }
+        return { active };
+      }
 
       // --- Prompt window responses ---
       if (msg.type === 'PERMISSION_RESPONSE' && isPromptDecision(msg.decision)) {

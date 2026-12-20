@@ -112,20 +112,36 @@ const inTab = isTabSurface(window.location.search);
  * The background is stopped after ~30 s without events (Firefox's event page, Chrome's
  * service worker), and with it the pending request: the page would get "Receiving end does
  * not exist" while this prompt still shows. Ping it until the user decides (bounded).
+ *
+ * The answer says whether this prompt's group is still pending. If the background restarted
+ * meanwhile (Firefox for Android pauses the app in the background), nobody waits for this
+ * prompt any more: it closes without answering (a tab is also closed by the background).
  */
-const stopKeepalive = startKeepalive(
-  () => {
-    try {
-      void Promise.resolve(chrome.runtime.sendMessage({ type: 'PROMPT_KEEPALIVE' })).catch(
-        () => {}
-      );
-    } catch {
-      /* extension context gone */
-    }
-  },
-  { maxMs: PROMPT_KEEPALIVE_MAX_MS }
-);
+function pingBackground(): void {
+  try {
+    void Promise.resolve(chrome.runtime.sendMessage({ type: 'PROMPT_KEEPALIVE' }))
+      .then((res) => {
+        if ((res as { active?: boolean } | undefined)?.active === false) closeStale();
+      })
+      .catch(() => {});
+  } catch {
+    /* extension context gone */
+  }
+}
+
+function closeStale(): void {
+  if (decided.value) return;
+  decided.value = true;
+  stopKeepalive();
+  window.close();
+}
+
+const stopKeepalive = startKeepalive(pingBackground, { maxMs: PROMPT_KEEPALIVE_MAX_MS });
 window.addEventListener('pagehide', stopKeepalive);
+// Back in view after a while (e.g. the app was in the background): check right away.
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && !decided.value) pingBackground();
+});
 
 /** Resize the prompt window to fit content (no scrollbar). */
 function resizeWindowToContent(): void {

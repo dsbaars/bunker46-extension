@@ -120,11 +120,12 @@
   `tabs` (partial). No strict typing for message payloads.
 - **Background listener:** `msg` typed as an object with optional `type`, `uri`, `method`, `params`,
   `origin`, `approved`, `decision`, `enabled`, `profileId`, `asNewProfile`, `name`, `relays`.
-- **Sender gating:** `PRIVILEGED_MESSAGE_TYPES` is an explicit allowlist of 20 types that may only
-  come from extension pages; `GET_PERMISSION_GROUP` and `PERMISSION_RESPONSE` are further restricted
-  to the prompt page ([background.ts:871-913](../entrypoints/background.ts#L871-L913)). The content
-  script may therefore only send `SHOULD_INJECT_NOSTR`, `OPEN_NOSTRCONNECT_URI`, and the NIP-07
-  method types. Unknown types fall through to `{ error: 'Unknown message type' }`.
+- **Sender gating:** `PRIVILEGED_MESSAGE_TYPES` is an explicit allowlist of 23 types that may only
+  come from extension pages; `GET_PERMISSION_GROUP`, `PERMISSION_RESPONSE` and `PROMPT_KEEPALIVE`
+  are further restricted to the prompt page ([background.ts:871-913](../entrypoints/background.ts#L871-L913)).
+  The content script may therefore only send `SHOULD_INJECT_NOSTR`, `OPEN_NOSTRCONNECT_URI`,
+  `NIP07_KEEPALIVE` and the NIP-07 method types. Unknown types fall through to
+  `{ error: 'Unknown message type' }`.
 - **Payload validation:** Per-field, not schema-based. `validateSignEventInput()` for `signEvent`
   ([background.ts:75](../entrypoints/background.ts#L75)), run before the permission decision;
   `validateNip04Nip44Params()` enforces two string arguments on all four NIP-04/NIP-44 branches
@@ -146,25 +147,25 @@
 
 ### 2.2 Content Scripts
 
-| Issue             | Finding                                                                                                                                                                                                                                                                                                           |
-| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| DOM XSS           | No `innerHTML`, `document.write`, or `eval()` in content script or provider; safe DOM usage (e.g. `document.createElement`, `appendChild`).                                                                                                                                                                       |
-| URL matching      | `matches: ['<all_urls>']` — script runs on every page, but provider injection is gated per origin by `SHOULD_INJECT_NOSTR`: http(s) origins only, and with privacy mode on only whitelisted origins.                                                                                                              |
-| Message passing   | Content script only sends `SHOULD_INJECT_NOSTR`, `OPEN_NOSTRCONNECT_URI`, and NIP-07 method types. It cannot send privileged types — they are rejected by sender gating in the background. The origin for NIP-07 and for the injection decision is taken from `sender.url`; the content script sends no location. |
-| Dynamic injection | Provider injected via `script.src = chrome.runtime.getURL('nostr-provider.js')`; URL is extension-controlled, not page-controlled.                                                                                                                                                                                |
-| User gestures     | The `nostrconnect:` link handler requires `e.isTrusted`, so a page cannot trigger the handoff with a synthetic click.                                                                                                                                                                                             |
-| postMessage       | Content script uses `window.postMessage({ type: 'nip07-response', payload }, '*')`; any page can listen; payload is the response for the page's own request (by design).                                                                                                                                          |
+| Issue             | Finding                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| DOM XSS           | No `innerHTML`, `document.write`, or `eval()` in content script or provider; safe DOM usage (e.g. `document.createElement`, `appendChild`).                                                                                                                                                                                                                                                                                                                                                                                                         |
+| URL matching      | `matches: ['<all_urls>']` — script runs on every page, but provider injection is gated per origin by `SHOULD_INJECT_NOSTR`: http(s) origins only, and with privacy mode on only whitelisted origins.                                                                                                                                                                                                                                                                                                                                                |
+| Message passing   | Content script only sends `SHOULD_INJECT_NOSTR`, `OPEN_NOSTRCONNECT_URI`, `NIP07_KEEPALIVE`, and NIP-07 method types. It cannot send privileged types — they are rejected by sender gating in the background. The origin for NIP-07 and for the injection decision is taken from `sender.url`; the content script sends no location. While a NIP-07 request is pending, the content script sends `NIP07_KEEPALIVE` every 10 s (one ping for all pending requests, each request counted for at most 5 minutes; [keepalive.ts](../lib/keepalive.ts)). |
+| Dynamic injection | Provider injected via `script.src = chrome.runtime.getURL('nostr-provider.js')`; URL is extension-controlled, not page-controlled.                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| User gestures     | The `nostrconnect:` link handler requires `e.isTrusted`, so a page cannot trigger the handoff with a synthetic click.                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| postMessage       | Content script uses `window.postMessage({ type: 'nip07-response', payload }, '*')`; any page can listen; payload is the response for the page's own request (by design). While a request is pending it also posts `{ type: 'nip07-pending', payload: { id } }`, which re-arms the provider's timeout for that request id only; the provider ignores messages whose `source` is not its own window and ids that are not its own. A page can therefore only extend the timeout of its own request, which it could also do by simply waiting.          |
 
 ### 2.3 Background / Service Worker
 
-| Issue            | Finding                                                                                                                                                                                                                                                                                                       |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Message listener | Single listener handles all types, with a two-tier sender gate: `PRIVILEGED_MESSAGE_TYPES` requires an extension page (`sender.url.startsWith(chrome.runtime.getURL(''))`), and `GET_PERMISSION_GROUP` / `PERMISSION_RESPONSE` additionally require `prompt.html`. Residual risk is XSS in an extension page. |
-| Non-gated types  | Only `SHOULD_INJECT_NOSTR`, `OPEN_NOSTRCONNECT_URI` and the NIP-07 method types sit outside the privileged set — the ones the content script legitimately needs. `OPEN_NOSTRCONNECT_URI` validates its URI before acting.                                                                                     |
-| Storage          | The only secret at rest is the per-profile `clientSecretHex` in `chrome.storage.local` under `profiles`; the bunker URI's one-time `secret` is stripped before storing. Unencrypted, so readable by anything with profile-directory access. See finding 1.                                                    |
-| Network          | Outbound WebSockets to session relays, hardcoded kind-0 relays (`wss://purplepag.es`, `wss://relay.primal.net`, `wss://relay.damus.io`), NIP-65 relay lists, and probe targets. Only session relays ever receive a NIP-42 signature. Outbound HTTP for remote avatar images — see finding 3.                  |
-| Alarms/timers    | No `chrome.alarms` or timer-based C2; NIP-46 uses WebSocket/pool from nostr-tools.                                                                                                                                                                                                                            |
-| Native messaging | Not used.                                                                                                                                                                                                                                                                                                     |
+| Issue            | Finding                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Message listener | Single listener handles all types, with a two-tier sender gate: `PRIVILEGED_MESSAGE_TYPES` requires an extension page (`sender.url.startsWith(chrome.runtime.getURL(''))`), and `GET_PERMISSION_GROUP` / `PERMISSION_RESPONSE` / `PROMPT_KEEPALIVE` additionally require `prompt.html`. Residual risk is XSS in an extension page.                                                                                                                                                         |
+| Non-gated types  | Only `SHOULD_INJECT_NOSTR`, `OPEN_NOSTRCONNECT_URI`, `NIP07_KEEPALIVE` and the NIP-07 method types sit outside the privileged set — the ones the content script legitimately needs. `OPEN_NOSTRCONNECT_URI` validates its URI before acting. `NIP07_KEEPALIVE` is a no-op: it returns `{}` right after the sender gate, before any storage access or NIP-07 work.                                                                                                                          |
+| Storage          | The only secret at rest is the per-profile `clientSecretHex` in `chrome.storage.local` under `profiles`; the bunker URI's one-time `secret` is stripped before storing. Unencrypted, so readable by anything with profile-directory access. See finding 1.                                                                                                                                                                                                                                 |
+| Network          | Outbound WebSockets to session relays, hardcoded kind-0 relays (`wss://purplepag.es`, `wss://relay.primal.net`, `wss://relay.damus.io`), NIP-65 relay lists, and probe targets. Only session relays ever receive a NIP-42 signature. Outbound HTTP for remote avatar images — see finding 3.                                                                                                                                                                                               |
+| Alarms/timers    | No `chrome.alarms` or timer-based C2; NIP-46 uses WebSocket/pool from nostr-tools. Keepalives (#12): an MV3 background is stopped after ~30 s without events, taking a pending request with it, so the prompt page sends `PROMPT_KEEPALIVE` and the content script `NIP07_KEEPALIVE` every 10 s while something waits. Both only reset the idle timer and are capped (15 minutes per prompt, 5 minutes per request); a page can keep the background up only while it has requests pending. |
+| Native messaging | Not used.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 
 **PERMISSION_RESPONSE:** the prompt page is the only allowed sender, and the permission group is
 derived from the prompt window's own URL (`promptGroupKeyFromSender`,
@@ -275,8 +276,9 @@ frame it; the user has to open the URL themselves.
 
 Recorded so a later round does not repeat the work.
 
-- **Sender gating.** All 20 privileged types are gated; `isExtensionPage` covers `options.html` too.
-  The only ungated types are the three the content script needs.
+- **Sender gating.** All 23 privileged types are gated; `isExtensionPage` covers `options.html` too.
+  The only ungated types are the ones the content script needs: `SHOULD_INJECT_NOSTR`,
+  `OPEN_NOSTRCONNECT_URI`, the no-op `NIP07_KEEPALIVE`, and the NIP-07 method types.
 - **Group keys.** `groupKeyFor` includes the profile id and the origin, and `|` is a forbidden host
   code point, so it cannot occur in a canonical origin. Neither two origins — including two ports or
   schemes on one host — nor two profiles can ever share a prompt group.
@@ -297,6 +299,19 @@ Recorded so a later round does not repeat the work.
   user's cursor; the decision applies only to the request IDs the prompt reports as approved, and
   anything else fails closed. `handlePromptClosed` (prompt window or tab closed) denies the whole
   group; a late `onRemoved` after `resolve()` is a no-op. Only one prompt is on screen at a time.
+  In tab mode (no `windows` API, i.e. Firefox for Android), leaving the prompt cancels it: when
+  another tab becomes active while the prompt tab is not, the prompt tab is closed, which denies its
+  group. This is decided on the current tab state, not on event order, so closing a decided prompt
+  or opening the next one never counts, and it does not apply to prompt windows. A group cancelled
+  by `cancelProfile` (disconnect, logout, another identity) has its prompt taken down, window or
+  tab. `PROMPT_KEEPALIVE` answers whether the prompt's group is still pending; a prompt that
+  outlived the background that opened it (Firefox for Android pauses the app in the background)
+  closes without answering, and the background closes such a tab ([prompt-surface.ts](../lib/prompt-surface.ts)).
+- **Page-side timeout.** `nostr-provider.js` fails a request after 60 s without a sign of life, and
+  only time the page is visible counts: Firefox for Android suspends timers in tabs that are not
+  selected, so a page behind the prompt tab would otherwise time out just before the answer. The
+  content script's `nip07-pending` heartbeat re-arms the timeout for its request id; nothing in it
+  can resolve a request, so a page cannot turn a pending request into a result.
 - **NIP-42 signing.** `Nip42ResilientPool` signs AUTH only for relays passed as authorized, and the
   reactive `auth-required:` signer is offered only when every relay in a call is authorized. A
   hostile relay cannot obtain a signature over chosen content in any case: `makeAuthEvent` fixes
