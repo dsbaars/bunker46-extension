@@ -22,6 +22,7 @@ import {
 import { t, getMethodLabel } from '@/lib/i18n';
 import { getPermissionDomains, filterAndPinDomains } from '@/lib/domains';
 import { originFromUrl } from '@/lib/origin';
+import { allowedRelayUrls } from '@/lib/relay-url';
 import { runRelayUiProbes, type RelayUiProbeStatus } from '@/lib/relay-ui-probe';
 import { autoReconnectDelay } from '@/lib/reconnect-backoff';
 import { normalizeBunker46BaseUrl } from '@/lib/bunker46-url';
@@ -514,9 +515,8 @@ function parseRelaysFromBunkerUri(uri: string): string[] {
   try {
     const normalized = uri.trim().replace(/^bunker:\/\//, 'https://');
     const url = new URL(normalized);
-    return url.searchParams
-      .getAll('relay')
-      .filter((r) => r.startsWith('wss://') || r.startsWith('ws://'));
+    // Only relays the background would connect to; others are not probed either.
+    return allowedRelayUrls(url.searchParams.getAll('relay'));
   } catch {
     return [];
   }
