@@ -260,6 +260,9 @@
   "promptWantsAccess": {
     "message": "θέλει πρόσβαση στην ταυτότητά σας στο Nostr"
   },
+  "privateWindowRequest": {
+    "message": "Ζητήθηκε από ιδιωτικό παράθυρο"
+  },
   "qrCodeAlt": {
     "message": "Κωδικός QR"
   },

@@ -260,6 +260,9 @@
   "promptWantsAccess": {
     "message": "želi pristup vašem Nostr identitetu"
   },
+  "privateWindowRequest": {
+    "message": "Zatraženo iz privatnog prozora"
+  },
   "qrCodeAlt": {
     "message": "QR kod"
   },

@@ -260,6 +260,9 @@
   "promptWantsAccess": {
     "message": "మీ Nostr గుర్తింపుకు యాక్సెస్ కోరుతోంది"
   },
+  "privateWindowRequest": {
+    "message": "ప్రైవేట్ విండో నుండి అభ్యర్థించబడింది"
+  },
   "qrCodeAlt": {
     "message": "QR కోడ్"
   },

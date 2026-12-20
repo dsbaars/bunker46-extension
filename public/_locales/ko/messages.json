@@ -260,6 +260,9 @@
   "promptWantsAccess": {
     "message": "귀하의 Nostr ID에 접근하려고 합니다"
   },
+  "privateWindowRequest": {
+    "message": "비공개 창에서 요청됨"
+  },
   "qrCodeAlt": {
     "message": "QR 코드"
   },

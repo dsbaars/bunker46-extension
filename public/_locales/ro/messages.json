@@ -260,6 +260,9 @@
   "promptWantsAccess": {
     "message": "dorește acces la identitatea dvs. Nostr"
   },
+  "privateWindowRequest": {
+    "message": "Solicitat dintr-o fereastră privată"
+  },
   "qrCodeAlt": {
     "message": "Cod QR"
   },

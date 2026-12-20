@@ -311,6 +311,9 @@
   "promptWantsAccess": {
     "message": "wants to access your Nostr identity"
   },
+  "privateWindowRequest": {
+    "message": "Requested from a private window"
+  },
   "promptEventKind": {
     "message": "Event kind $1"
   },

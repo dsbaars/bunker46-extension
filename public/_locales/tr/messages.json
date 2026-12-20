@@ -260,6 +260,9 @@
   "promptWantsAccess": {
     "message": "Nostr kimliğinize erişmek istiyor"
   },
+  "privateWindowRequest": {
+    "message": "Gizli pencereden istendi"
+  },
   "qrCodeAlt": {
     "message": "QR kodu"
   },

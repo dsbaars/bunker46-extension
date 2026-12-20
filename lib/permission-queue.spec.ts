@@ -4,6 +4,7 @@ import {
   MAX_PENDING_REQUESTS_PER_ORIGIN,
   PermissionQueue,
   groupKeyFor,
+  groupPolicyFor,
   isPromptDecision,
   type PermissionGroup,
 } from '@/lib/permission-queue';
@@ -464,6 +465,47 @@ describe('permission queue', () => {
     await expect(
       queue.request({ origin: 'https://c.example', method: 'getPublicKey' })
     ).resolves.toBe(false);
+  });
+
+  it('counts the cap apart for private and normal windows', async () => {
+    const { queue } = makeQueue();
+    void queue.request({ origin: 'https://a.example', method: 'getPublicKey' });
+    await settle();
+    // A private-window page fills its own cap...
+    for (let i = 0; i < MAX_PENDING_REQUESTS_PER_ORIGIN; i++) {
+      void queue.request({ origin: 'https://a.example', method: 'getPublicKey', incognito: true });
+    }
+    await expect(
+      queue.request({ origin: 'https://a.example', method: 'getPublicKey', incognito: true })
+    ).resolves.toBe(false);
+    // ...and the same site in a normal window still waits for the user, as it would have
+    // without the private-window page: the two visits cannot be linked through the cap.
+    const normal = queue.request({
+      origin: 'https://a.example',
+      method: 'signEvent',
+      eventKind: 1,
+    });
+    expect(await Promise.race([normal, Promise.resolve('waiting')])).toBe('waiting');
+  });
+
+  it('remembers nothing for private windows, and no allow on plain http or for future dates', () => {
+    expect(groupPolicyFor('https://a.example')).toEqual({
+      rememberAllow: true,
+      rememberDeny: true,
+    });
+    expect(groupPolicyFor('https://a.example', { incognito: true })).toEqual({
+      rememberAllow: false,
+      rememberDeny: false,
+    });
+    expect(groupPolicyFor('http://a.example')).toEqual({
+      rememberAllow: false,
+      rememberDeny: true,
+    });
+    expect(groupPolicyFor('http://localhost:5173').rememberAllow).toBe(true);
+    expect(groupPolicyFor('https://a.example', { futureDated: true })).toEqual({
+      rememberAllow: false,
+      rememberDeny: true,
+    });
   });
 
   it('keeps future-dated requests out of ordinary groups', () => {

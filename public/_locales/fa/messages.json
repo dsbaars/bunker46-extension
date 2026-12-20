@@ -260,6 +260,9 @@
   "promptWantsAccess": {
     "message": "می‌خواهد به هویت Nostr شما دسترسی داشته باشد"
   },
+  "privateWindowRequest": {
+    "message": "درخواست‌شده از یک پنجرهٔ خصوصی"
+  },
   "qrCodeAlt": {
     "message": "کد QR"
   },

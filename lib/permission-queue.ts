@@ -1,5 +1,6 @@
 import { methodKey } from '@/lib/permissions';
 import type { PermissionDecision } from '@/lib/permissions';
+import { isInsecureOrigin } from '@/lib/origin';
 import { samePromptHandle, type PromptHandle } from '@/lib/prompt-surface';
 
 /**
@@ -48,7 +49,9 @@ export type QueuedRequest = {
 /**
  * A page may have this many requests waiting (not on screen) at once, in at most this many
  * groups; anything beyond is denied at once. Without a cap a page could queue one prompt per
- * kind, and keep them coming after it is gone.
+ * kind, and keep them coming after it is gone. Private and normal windows count apart: with
+ * one shared cap, a site could fill it from a private window and see its normal-window page
+ * get an instant refusal, which links the two visits.
  */
 export const MAX_PENDING_REQUESTS_PER_ORIGIN = 20;
 export const MAX_PENDING_GROUPS_PER_ORIGIN = 5;
@@ -62,6 +65,22 @@ export const MAX_PENDING_GROUPS_PER_ORIGIN = 5;
 export type GroupPolicy = { rememberAllow: boolean; rememberDeny: boolean };
 
 export const DEFAULT_POLICY: GroupPolicy = { rememberAllow: true, rememberDeny: true };
+
+/**
+ * The policy for a request from `origin`. The background uses it both to decide and to tell
+ * which sites already hold an approval, so the two cannot drift apart. A signEvent dated in
+ * the future is always asked: once signed it outranks later versions of a replaceable kind.
+ */
+export function groupPolicyFor(
+  origin: string,
+  context: { incognito?: boolean; futureDated?: boolean } = {}
+): GroupPolicy {
+  const incognito = context.incognito === true;
+  return {
+    rememberAllow: !incognito && !isInsecureOrigin(origin) && context.futureDated !== true,
+    rememberDeny: !incognito,
+  };
+}
 
 export type PermissionGroup = {
   /** `${profileId}|${origin}|${methodKey(method, eventKind)}` — the stored permission scope. */
@@ -172,7 +191,10 @@ export class PermissionQueue {
     // Only pending groups are joinable — never `this.active`, which the user is
     // looking at right now.
     let group = this.groups.get(key);
-    const pending = [...this.groups.values()].filter((g) => g.origin === input.origin);
+    const incognito = input.incognito === true;
+    const pending = [...this.groups.values()].filter(
+      (g) => g.origin === input.origin && (g.incognito === true) === incognito
+    );
     const pendingRequests = pending.reduce((n, g) => n + g.requests.length, 0);
     if (
       pendingRequests >= MAX_PENDING_REQUESTS_PER_ORIGIN ||

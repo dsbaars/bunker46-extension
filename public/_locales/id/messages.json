@@ -260,6 +260,9 @@
   "promptWantsAccess": {
     "message": "ingin mengakses identitas Nostr Anda"
   },
+  "privateWindowRequest": {
+    "message": "Diminta dari jendela pribadi"
+  },
   "qrCodeAlt": {
     "message": "Kode QR"
   },

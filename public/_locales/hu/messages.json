@@ -260,6 +260,9 @@
   "promptWantsAccess": {
     "message": "hozzáférést kér a Nostr személyazonosságához"
   },
+  "privateWindowRequest": {
+    "message": "Privát ablakból kérve"
+  },
   "qrCodeAlt": {
     "message": "QR-kód"
   },

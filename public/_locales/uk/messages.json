@@ -260,6 +260,9 @@
   "promptWantsAccess": {
     "message": "хоче отримати доступ до вашої ідентичності Nostr"
   },
+  "privateWindowRequest": {
+    "message": "Запит із приватного вікна"
+  },
   "qrCodeAlt": {
     "message": "QR-код"
   },

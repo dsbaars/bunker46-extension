@@ -260,6 +260,9 @@
   "promptWantsAccess": {
     "message": "anataka kufikia utambulisho wako wa Nostr"
   },
+  "privateWindowRequest": {
+    "message": "Imeombwa kutoka dirisha la faragha"
+  },
   "qrCodeAlt": {
     "message": "Msimbo wa QR"
   },
