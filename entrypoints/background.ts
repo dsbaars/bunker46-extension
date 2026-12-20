@@ -860,6 +860,7 @@ const PRIVILEGED_MESSAGE_TYPES = new Set([
   'DISCONNECT',
   'FULL_LOGOUT',
   'GET_PERMISSION_GROUP',
+  'PROMPT_KEEPALIVE',
   'GET_PERMISSIONS',
   'REMOVE_PERMISSION',
   'REMOVE_DOMAIN_PERMISSIONS',
@@ -913,12 +914,20 @@ chrome.runtime.onMessage.addListener(
     (async () => {
       // Restrict privileged messages to extension pages only (defense-in-depth).
       if (PRIVILEGED_MESSAGE_TYPES.has(msg.type)) {
-        if (msg.type === 'GET_PERMISSION_GROUP' || msg.type === 'PERMISSION_RESPONSE') {
+        if (
+          msg.type === 'GET_PERMISSION_GROUP' ||
+          msg.type === 'PERMISSION_RESPONSE' ||
+          msg.type === 'PROMPT_KEEPALIVE'
+        ) {
           if (!isPromptPage(sender)) return { error: 'Unauthorized' };
         } else if (!isExtensionPage(sender)) {
           return { error: 'Unauthorized' };
         }
       }
+
+      // Keepalives (lib/keepalive.ts): receiving any message resets the ~30 s idle timer that
+      // stops the background while a prompt or a NIP-07 request waits. Nothing else to do.
+      if (msg.type === 'PROMPT_KEEPALIVE' || msg.type === 'NIP07_KEEPALIVE') return {};
 
       // --- Prompt window responses ---
       if (msg.type === 'PERMISSION_RESPONSE' && isPromptDecision(msg.decision)) {

@@ -71,3 +71,14 @@ body {
   min-width: 0;
   overflow-x: hidden;
 }
+
+/*
+ * On phones (Firefox for Android) the popup is full-screen, and a fixed width leaves an empty
+ * strip beside it. Desktop popups size themselves to their content, so they keep the fixed
+ * width: a percentage there would let the popup grow to the browser's maximum.
+ */
+@media (pointer: coarse) and (hover: none) {
+  #app {
+    width: 100%;
+  }
+}

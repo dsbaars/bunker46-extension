@@ -14,32 +14,52 @@ const PROMPT_URL =
 
 type Listener<A extends unknown[]> = (...args: A) => void;
 
-/** A fake extension API; `windows` is left out to emulate Firefox for Android. */
+/**
+ * A fake extension API; `windows` is left out to emulate Firefox for Android. Tabs behave as
+ * Firefox's do: creating, updating or removing the active tab activates a tab, and
+ * onActivated for a new tab fires before tabs.create resolves.
+ */
 function fakeApi(opts: { windows?: boolean; createWindowFails?: boolean; activeTab?: number }) {
   const windowRemoved: Listener<[number]>[] = [];
   const tabRemoved: Listener<[number]>[] = [];
+  const tabActivated: Listener<[{ tabId: number }]>[] = [];
   let nextTab = 100;
   let activeTab: number | undefined = opts.activeTab ?? 1;
-  const openTabs = new Set<number>([1, 2]);
+  const urls = new Map<number, string>([
+    [1, 'https://a.com/'],
+    [2, 'https://b.com/'],
+  ]);
+  const activate = (id: number) => {
+    activeTab = id;
+    tabActivated.forEach((l) => l({ tabId: id }));
+  };
 
   const tabs = {
     create: vi.fn(async ({ url }: { url: string; active: boolean }) => {
       const id = nextTab++;
-      openTabs.add(id);
-      activeTab = id;
+      urls.set(id, url);
+      activate(id);
       return { id, url };
     }),
     query: vi.fn(async () => (activeTab === undefined ? [] : [{ id: activeTab }])),
     remove: vi.fn(async (id: number) => {
-      if (!openTabs.delete(id)) throw new Error('no such tab');
+      if (!urls.delete(id)) throw new Error('no such tab');
+      if (activeTab === id) activate(urls.has(1) ? 1 : [...urls.keys()][0]!);
       tabRemoved.forEach((l) => l(id));
     }),
     update: vi.fn(async (id: number, _props?: { active: boolean }) => {
-      if (!openTabs.has(id)) throw new Error('no such tab');
-      activeTab = id;
+      if (!urls.has(id)) throw new Error('no such tab');
+      activate(id);
       return { id };
     }),
+    get: vi.fn(async (id: number) => {
+      if (!urls.has(id)) throw new Error('no such tab');
+      return { id, active: activeTab === id, url: urls.get(id) };
+    }),
     onRemoved: { addListener: vi.fn((l: Listener<[number]>) => tabRemoved.push(l)) },
+    onActivated: {
+      addListener: vi.fn((l: Listener<[{ tabId: number }]>) => tabActivated.push(l)),
+    },
   };
   const windows = {
     create: vi.fn(async () => {
@@ -57,14 +77,19 @@ function fakeApi(opts: { windows?: boolean; createWindowFails?: boolean; activeT
     get activeTab() {
       return activeTab;
     },
+    /** The user switches to another tab (on Android: Back, then that tab from the tab list). */
+    activate,
     /** The user closes a tab or window. */
     closeTab: (id: number) => {
-      openTabs.delete(id);
+      urls.delete(id);
       tabRemoved.forEach((l) => l(id));
     },
     closeWindow: (id: number) => windowRemoved.forEach((l) => l(id)),
   };
 }
+
+/** Let the async onActivated handling run. */
+const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 describe('prompt surface helpers', () => {
   it('marks a URL as a tab surface and keeps its other parameters', () => {
@@ -195,22 +220,6 @@ describe('prompt surface without a windows API (Firefox for Android)', () => {
     expect(f.tabs.update).toHaveBeenCalledTimes(1);
   });
 
-  it('does not treat its own prompt tab as the page to return to', async () => {
-    const f = fakeApi({ activeTab: 1 });
-    const surface = new PromptSurface(f.api, vi.fn());
-
-    await surface.open(PROMPT_URL); // tab 100 becomes active
-    await surface.returnFocus(); // back to tab 1
-    f.tabs.update.mockClear();
-
-    // Prompt tab 100 is still open and active when the next burst starts.
-    await f.tabs.update(100, { active: true });
-    f.tabs.update.mockClear();
-    await surface.open(PROMPT_URL);
-    await surface.returnFocus();
-    expect(f.tabs.update).not.toHaveBeenCalled();
-  });
-
   it('survives a return tab that was closed meanwhile', async () => {
     const f = fakeApi({ activeTab: 2 });
     const surface = new PromptSurface(f.api, vi.fn());
@@ -224,5 +233,93 @@ describe('prompt surface without a windows API (Firefox for Android)', () => {
     f.tabs.create.mockResolvedValueOnce({ id: undefined } as never);
     const surface = new PromptSurface(f.api, vi.fn());
     await expect(surface.open(PROMPT_URL)).rejects.toThrow('Could not open permission prompt');
+  });
+});
+
+describe('leaving a prompt tab (Firefox for Android: Back, then another tab)', () => {
+  it('closes the prompt, which reports it as closed, and does not pull the user back', async () => {
+    const f = fakeApi({ activeTab: 1 });
+    const onClosed = vi.fn();
+    const surface = new PromptSurface(f.api, onClosed);
+    const handle = await surface.open(PROMPT_URL);
+    await flush();
+    expect(onClosed).not.toHaveBeenCalled();
+
+    f.activate(2);
+    await flush();
+    expect(f.tabs.remove).toHaveBeenCalledWith(handle.id);
+    expect(onClosed).toHaveBeenCalledWith({ kind: 'tab', id: 100 });
+
+    // Queue drained after the cancel: the user stays where they went.
+    await surface.returnFocus();
+    expect(f.activeTab).toBe(2);
+  });
+
+  it('treats going back to the page that asked as leaving the prompt as well', async () => {
+    const f = fakeApi({ activeTab: 1 });
+    const onClosed = vi.fn();
+    const surface = new PromptSurface(f.api, onClosed);
+    await surface.open(PROMPT_URL);
+
+    f.activate(1);
+    await flush();
+    expect(onClosed).toHaveBeenCalledWith({ kind: 'tab', id: 100 });
+  });
+
+  it('does nothing when the prompt tab itself is activated again', async () => {
+    const f = fakeApi({ activeTab: 1 });
+    const onClosed = vi.fn();
+    const surface = new PromptSurface(f.api, onClosed);
+    await surface.open(PROMPT_URL);
+
+    f.activate(100);
+    await flush();
+    expect(f.tabs.remove).not.toHaveBeenCalled();
+    expect(onClosed).not.toHaveBeenCalled();
+  });
+
+  it('does nothing while the prompt tab is still the active one', async () => {
+    const f = fakeApi({ activeTab: 1 });
+    const onClosed = vi.fn();
+    const surface = new PromptSurface(f.api, onClosed);
+    await surface.open(PROMPT_URL);
+
+    // A late event for another tab: the prompt is still in front, so the user did not leave.
+    for (const l of f.tabs.onActivated.addListener.mock.calls.map((c) => c[0])) l({ tabId: 2 });
+    await flush();
+    expect(f.tabs.remove).not.toHaveBeenCalled();
+  });
+
+  it('does not read its own closing of a decided prompt as leaving', async () => {
+    const f = fakeApi({ activeTab: 1 });
+    const surface = new PromptSurface(f.api, vi.fn());
+    const handle = await surface.open(PROMPT_URL);
+
+    // Removing the active prompt tab activates the page; that is not a cancel.
+    await surface.close(handle);
+    await flush();
+    expect(f.tabs.remove).toHaveBeenCalledTimes(1);
+    await surface.returnFocus();
+    expect(f.tabs.update).toHaveBeenCalledWith(1, { active: true });
+  });
+
+  it('does not cancel when the next prompt of a burst becomes active', async () => {
+    const f = fakeApi({ activeTab: 1 });
+    const onClosed = vi.fn();
+    const surface = new PromptSurface(f.api, onClosed);
+    await surface.open(PROMPT_URL); // tab 100
+
+    // Another prompt page tab (not yet known by id) becomes active while tab 100 is open.
+    const other = await f.tabs.create({ url: withTabSurface(PROMPT_URL), active: true });
+    await flush();
+    expect(other.id).toBe(101);
+    expect(f.tabs.remove).not.toHaveBeenCalled();
+    expect(onClosed).not.toHaveBeenCalled();
+  });
+
+  it('does not watch tab activation for prompt windows', () => {
+    const f = fakeApi({ windows: true });
+    new PromptSurface(f.api, vi.fn());
+    expect(f.tabs.onActivated.addListener).not.toHaveBeenCalled();
   });
 });

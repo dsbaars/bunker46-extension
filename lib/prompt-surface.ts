@@ -7,12 +7,19 @@
  * a browser that exposes `windows` but cannot create a popup (some mobile Chromium builds)
  * falls back to a tab as well.
  *
- * A prompt tab differs from a prompt window in three ways that this module takes care of:
+ * A prompt tab differs from a prompt window in four ways that this module takes care of:
  * - the page is told (`surface=tab`), so it neither resizes the browser window nor relies on
  *   `window.close()`, which a tab it did not open itself may not be allowed to call;
  * - the background closes the tab once the user has decided;
  * - focus goes back to the tab the user was on when the first prompt of a burst opened, but
- *   only once the queue has nothing more to show.
+ *   only once the queue has nothing more to show;
+ * - leaving the prompt for another tab cancels it. On Firefox for Android, Back on the prompt
+ *   tab only hides it (Firefox shows its home screen or tab list, and the prompt tab stays
+ *   selected); the page sees nothing but `visibilitychange`, exactly as when the app goes to
+ *   the background or the screen turns off, and `popstate` never fires because history
+ *   entries without user interaction are skipped. The first unambiguous signal is the user
+ *   activating another tab, typically the page that asked. The prompt tab is then closed,
+ *   which denies its group like any other closed prompt.
  */
 
 /** A prompt on screen. Window and tab ids are separate namespaces, hence the kind. */
@@ -53,7 +60,9 @@ export interface PromptSurfaceApi {
     query: (query: { active: boolean; currentWindow?: boolean }) => Promise<{ id?: number }[]>;
     remove: (tabId: number) => Promise<void>;
     update: (tabId: number, props: { active: boolean }) => Promise<unknown>;
+    get: (tabId: number) => Promise<{ active?: boolean; url?: string } | undefined>;
     onRemoved: EventLike<[number, ...unknown[]]>;
+    onActivated: EventLike<[{ tabId: number }]>;
   };
 }
 
@@ -62,6 +71,17 @@ export function withTabSurface(url: string): string {
   const parsed = new URL(url);
   parsed.searchParams.set(PROMPT_SURFACE_PARAM, PROMPT_SURFACE_TAB);
   return parsed.toString();
+}
+
+/** `url` without query and fragment: which page it is, whatever group it shows. */
+function promptPageOf(url: string): string | undefined {
+  try {
+    const parsed = new URL(url);
+    // Not `origin`: it is "null" for schemes such as moz-extension: in some engines.
+    return `${parsed.protocol}//${parsed.host}${parsed.pathname}`;
+  } catch {
+    return undefined;
+  }
 }
 
 /** True when the prompt page at `search` (location.search) was opened as a tab. */
@@ -88,8 +108,12 @@ export function centeredBounds(
 export class PromptSurface {
   /** Prompt tabs this module opened and that are still open. */
   private readonly promptTabs = new Set<number>();
+  /** Prompt tabs being closed by this module; their removal is expected, not a cancel. */
+  private readonly closing = new Set<number>();
   /** Tab to return to when the queue drains; set by the first tab prompt of a burst. */
   private returnTabId: number | undefined;
+  /** URL of the prompt page without its query, to recognise a prompt tab by its URL. */
+  private promptPage: string | undefined;
   private listeningToTabs = false;
 
   /**
@@ -127,10 +151,13 @@ export class PromptSurface {
    */
   async close(handle: PromptHandle): Promise<void> {
     if (handle.kind !== 'tab') return;
+    // Marked before the first await: activating another tab as a result of this removal
+    // must not be read as the user leaving the prompt.
+    this.closing.add(handle.id);
     try {
       await this.api.tabs.remove(handle.id);
     } catch {
-      /* already closed */
+      this.closing.delete(handle.id); // already closed
     }
   }
 
@@ -176,10 +203,47 @@ export class PromptSurface {
       const active = await this.activeTabId();
       if (active !== undefined && !this.promptTabs.has(active)) this.returnTabId = active;
     }
+    this.promptPage = promptPageOf(url);
     const tab = await this.api.tabs.create({ url: withTabSurface(url), active: true });
     if (tab?.id == null) throw new Error('Could not open permission prompt');
     this.promptTabs.add(tab.id);
     return { kind: 'tab', id: tab.id };
+  }
+
+  /**
+   * Another tab became active. If an open prompt tab is no longer the active one, the user
+   * left it (on Android: Back, then the page from the tab list or "Continue"): close it,
+   * which denies its group. Decided on the current state, not on event order, so a prompt
+   * tab being closed or the next prompt opening never counts as leaving.
+   */
+  private async handleActivated(tabId: number): Promise<void> {
+    if (this.promptTabs.has(tabId)) return;
+    const open = [...this.promptTabs].filter((id) => !this.closing.has(id));
+    if (!open.length) return;
+    // The next group's prompt may be activated before tabs.create resolved with its id.
+    if (await this.isPromptPageTab(tabId)) return;
+    for (const id of open) {
+      let prompt: { active?: boolean } | undefined;
+      try {
+        prompt = await this.api.tabs.get(id);
+      } catch {
+        continue; // gone already; its removal is reported by onRemoved
+      }
+      if (!prompt || prompt.active || this.closing.has(id) || !this.promptTabs.has(id)) continue;
+      // The user chose where to go; do not pull them back to the page afterwards.
+      this.returnTabId = undefined;
+      await this.close({ kind: 'tab', id });
+    }
+  }
+
+  private async isPromptPageTab(tabId: number): Promise<boolean> {
+    if (!this.promptPage) return false;
+    try {
+      const tab = await this.api.tabs.get(tabId);
+      return !!tab?.url && promptPageOf(tab.url) === this.promptPage;
+    } catch {
+      return false;
+    }
   }
 
   private async activeTabId(): Promise<number | undefined> {
@@ -195,8 +259,12 @@ export class PromptSurface {
     if (this.listeningToTabs) return;
     this.listeningToTabs = true;
     this.api.tabs.onRemoved.addListener((tabId) => {
+      this.closing.delete(tabId);
       if (!this.promptTabs.delete(tabId)) return;
       this.onClosed({ kind: 'tab', id: tabId });
+    });
+    this.api.tabs.onActivated.addListener(({ tabId }) => {
+      void this.handleActivated(tabId);
     });
   }
 }

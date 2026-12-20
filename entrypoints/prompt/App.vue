@@ -16,6 +16,7 @@ import {
 import { t, getMethodLabel } from '@/lib/i18n';
 import { tokenizeJson } from '@/lib/json-highlight';
 import { isTabSurface } from '@/lib/prompt-surface';
+import { PROMPT_KEEPALIVE_MAX_MS, startKeepalive } from '@/lib/keepalive';
 
 type GroupedRequest = { requestId: string; event: unknown };
 
@@ -107,6 +108,25 @@ onMounted(async () => {
  */
 const inTab = isTabSurface(window.location.search);
 
+/**
+ * The background is stopped after ~30 s without events (Firefox's event page, Chrome's
+ * service worker), and with it the pending request: the page would get "Receiving end does
+ * not exist" while this prompt still shows. Ping it until the user decides (bounded).
+ */
+const stopKeepalive = startKeepalive(
+  () => {
+    try {
+      void Promise.resolve(chrome.runtime.sendMessage({ type: 'PROMPT_KEEPALIVE' })).catch(
+        () => {}
+      );
+    } catch {
+      /* extension context gone */
+    }
+  },
+  { maxMs: PROMPT_KEEPALIVE_MAX_MS }
+);
+window.addEventListener('pagehide', stopKeepalive);
+
 /** Resize the prompt window to fit content (no scrollbar). */
 function resizeWindowToContent(): void {
   if (inTab) return;
@@ -154,6 +174,7 @@ function respond(decision: string) {
     decision,
     approved,
   });
+  stopKeepalive();
   // A tab is closed by the background once it has the decision; closing it from here is
   // only a fallback, and may be refused for a tab the page did not open itself.
   setTimeout(() => window.close(), inTab ? 1500 : 100);

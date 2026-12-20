@@ -203,3 +203,27 @@ test('shows the full origin and marks plain http', async ({ page, extensionId })
   await expect(page.getByTestId('prompt-origin')).toHaveText('http://127.0.0.1:8080');
   await expect(page.getByTestId('prompt-origin-insecure')).toBeVisible();
 });
+
+test('the prompt window keeps the background alive until the user decides', async ({
+  page,
+  extensionId,
+}) => {
+  // The background is stopped after ~30 s without events, taking the pending request with it.
+  await page.clock.install();
+  await openPrompt(page, extensionId, { method: 'getPublicKey', requests: signRequests(1) });
+  const keepalives = () =>
+    page.evaluate(
+      () =>
+        (window as unknown as { __sent: { type: string }[] }).__sent.filter(
+          (m) => m.type === 'PROMPT_KEEPALIVE'
+        ).length
+    );
+
+  await page.clock.runFor(25_000);
+  expect(await keepalives()).toBe(2);
+
+  await page.getByRole('button', { name: 'Allow Once' }).click();
+  expect((await sentDecision(page)).decision).toBe('allow_once');
+  await page.clock.runFor(60_000);
+  expect(await keepalives()).toBe(2);
+});
