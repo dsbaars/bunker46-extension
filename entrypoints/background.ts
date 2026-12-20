@@ -8,12 +8,8 @@ import {
   toBunkerURL,
 } from 'nostr-tools/nip46';
 import { bytesToHex } from '@/lib/hex';
-import {
-  DEFAULT_NOSTRCONNECT_RELAYS,
-  KIND0_FALLBACK_RELAYS,
-  NIP46_APP_NAME,
-  PURPLE_PAGES_RELAY,
-} from '@/lib/constants';
+import { KIND0_FALLBACK_RELAYS, NIP46_APP_NAME, PURPLE_PAGES_RELAY } from '@/lib/constants';
+import { getNostrConnectRelays } from '@/lib/nostrconnect-relays';
 import {
   checkPermission,
   setPermission,
@@ -63,8 +59,6 @@ import {
 } from '@/lib/relay-auth-probe-cache';
 import type { RelayUiProbeStatus } from '@/lib/relay-ui-probe';
 import { SignerSlot } from '@/lib/signer-slot';
-
-const STORAGE_KEY_NOSTRCONNECT_RELAYS = 'nostrConnectRelays';
 
 const NIP07_METHOD_MAP: Record<string, string> = {
   NIP07_GET_PUBLIC_KEY: 'getPublicKey',
@@ -825,12 +819,7 @@ function startNostrConnectConnection(opts?: { asNewProfile?: boolean }): Promise
 
     const clientPubkey = getPublicKey(clientSecretBytesVal);
 
-    const data = await chrome.storage.local.get(STORAGE_KEY_NOSTRCONNECT_RELAYS);
-    const stored = data[STORAGE_KEY_NOSTRCONNECT_RELAYS] as string[] | undefined;
-    const relays =
-      Array.isArray(stored) && stored.length > 0
-        ? stored.map((r) => String(r).trim()).filter((r) => r.length > 0)
-        : DEFAULT_NOSTRCONNECT_RELAYS;
+    const { relays } = await getNostrConnectRelays();
 
     // Built after the relay list is known: only these relays may receive a NIP-42 signature.
     const pool = new Nip42ResilientPool(clientSecretBytesVal, relays, {

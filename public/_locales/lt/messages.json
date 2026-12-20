@@ -306,7 +306,7 @@
     "message": "Vienas tarpininko URL eilutėje (arba atskirti kableliais). Naudojama generuojant QR/URI prisijungimui per Nostrconnect."
   },
   "settingsNostrConnectRelaysPlaceholder": {
-    "message": "wss://relay.nsec.app"
+    "message": "wss://relay.nip46.com"
   },
   "settingsSpecifyNostrConnectRelays": {
     "message": "Nurodyti Nostrconnect tarpininkus"
