@@ -106,6 +106,14 @@ function validateSignEventInput(event: unknown): event is NIP07SignEventInput {
 let activeProfile: Profile | null = null;
 let activeProfileId: string | null = null;
 
+/**
+ * Settles once startup has run the migrations and loaded the active profile. The message
+ * listener waits for it: after an idle stop, the message that wakes the background (a
+ * Revoke or Log out from the popup, say) is dispatched before the async startup finishes,
+ * and handlers would act on no profile while reporting success.
+ */
+let startupDone: Promise<void> = Promise.resolve();
+
 /** A connected NIP-46 signer and the profile + identity it was created for. */
 type ConnectedSigner = {
   signer: BunkerSigner;
@@ -159,13 +167,22 @@ const permissionQueue = new PermissionQueue({
 // ---------------------------------------------------------------------------
 
 async function loadActiveProfileFromStorage(): Promise<void> {
-  activeProfileId = await getActiveProfileId();
-  if (!activeProfileId) {
-    activeProfile = null;
-    return;
-  }
-  const profiles = await getProfiles();
-  activeProfile = profiles[activeProfileId] ?? null;
+  // Read both, then assign both: a reader in between must never see the id of one profile
+  // next to the profile object of another.
+  const [id, profiles] = await Promise.all([getActiveProfileId(), getProfiles()]);
+  activeProfileId = id ?? null;
+  activeProfile = id ? (profiles[id] ?? null) : null;
+}
+
+/**
+ * The profile a popup or options page acts on: the one it shows (`msg.profileId`), which
+ * must exist, or the active profile when it sends none. A page left open across a profile
+ * switch must not act on whichever profile is active now. Null when there is none.
+ */
+async function targetProfileId(msg: { profileId?: string }): Promise<string | null> {
+  if (msg.profileId === undefined) return activeProfileId;
+  if (typeof msg.profileId !== 'string') return null;
+  return Object.hasOwn(await getProfiles(), msg.profileId) ? msg.profileId : null;
 }
 
 /**
@@ -205,8 +222,9 @@ async function clearProfileSession(profileId: string): Promise<void> {
   if (!cleared) return;
   if (profileId === activeProfileId) {
     activeProfile = cleared;
-    // Close (not just forget) a signer still serving this session, with its sockets.
-    if (signerSlot.current?.profileId === profileId) await signerSlot.reset();
+    // Close a signer still serving this session, with its sockets, and make a reconnect
+    // that started from the old session (a NIP-07 request in flight) unable to install.
+    await signerSlot.reset();
   }
 }
 
@@ -1074,7 +1092,9 @@ async function enforcePermission(
   params: unknown[] | undefined,
   profileId: string | null,
   /** The profile's identity when the request was made; a prompt decision is tied to it. */
-  signerPubkey: string | undefined
+  signerPubkey: string | undefined,
+  /** False once Disconnect, Log out or a profile switch ended the session it was made in. */
+  stillCurrent: () => boolean
 ): Promise<{ allowed: boolean; error?: string }> {
   const method = NIP07_METHOD_MAP[msgType];
   if (!method) return { allowed: true };
@@ -1093,6 +1113,15 @@ async function enforcePermission(
   const decision = await checkPermission(origin, method, kind, profileId ?? undefined);
   if (decision === 'allow') return { allowed: true };
   if (decision === 'deny') return { allowed: false, error: 'Permission denied' };
+
+  // A Log out cancels the prompts it finds; a request that reaches the queue afterwards
+  // would open a new one, and its "Allow always" would outlive the logout.
+  if (!stillCurrent()) {
+    return {
+      allowed: false,
+      error: 'Active profile changed while this request was pending. Try again.',
+    };
+  }
 
   const allowed = await permissionQueue.request({
     origin,
@@ -1188,6 +1217,7 @@ chrome.runtime.onMessage.addListener(
     sendResponse: (response: unknown) => void
   ) => {
     (async () => {
+      await startupDone;
       // Restrict privileged messages to extension pages only (defense-in-depth).
       if (PRIVILEGED_MESSAGE_TYPES.has(msg.type)) {
         if (
@@ -1498,16 +1528,21 @@ chrome.runtime.onMessage.addListener(
       }
 
       if (msg.type === 'ADD_TO_NOSTR_WHITELIST' && typeof msg.origin === 'string') {
-        await addToNostrWhitelist(msg.origin, activeProfileId ?? undefined);
+        const profileId = await targetProfileId(msg);
+        if (!profileId) return { error: 'Unknown profile' };
+        await addToNostrWhitelist(msg.origin, profileId);
         return {};
       }
 
       if (msg.type === 'GET_NOSTR_WHITELIST') {
-        return { whitelist: await getNostrWhitelist(activeProfileId ?? undefined) };
+        const profileId = await targetProfileId(msg);
+        return { whitelist: profileId ? await getNostrWhitelist(profileId) : [] };
       }
 
       if (msg.type === 'REMOVE_FROM_NOSTR_WHITELIST' && typeof msg.origin === 'string') {
-        await removeFromNostrWhitelist(msg.origin, activeProfileId ?? undefined);
+        const profileId = await targetProfileId(msg);
+        if (!profileId) return { error: 'Unknown profile' };
+        await removeFromNostrWhitelist(msg.origin, profileId);
         void updateBadgeForTabsWithOrigin(msg.origin);
         return {};
       }
@@ -1541,13 +1576,14 @@ chrome.runtime.onMessage.addListener(
       }
 
       if (msg.type === 'FULL_LOGOUT') {
+        const profileId = await targetProfileId(msg);
+        if (!profileId) return { error: 'Unknown profile' };
         invalidateRelayAuthProbeCache();
         // Closes the signer, forgets reconnect failures, and makes connects in flight inert.
-        await signerSlot.reset();
+        if (profileId === activeProfileId) await signerSlot.reset();
         // Prompts shown for this session must not outlive it (#13).
-        if (activeProfileId) permissionQueue.cancelProfile(activeProfileId);
-        const profileId = activeProfileId ?? undefined;
-        if (activeProfileId) await clearProfileSession(activeProfileId);
+        permissionQueue.cancelProfile(profileId);
+        await clearProfileSession(profileId);
         await clearAllPermissions(profileId);
         await clearNostrWhitelist(profileId);
         await clearAllBadges();
@@ -1567,18 +1603,22 @@ chrome.runtime.onMessage.addListener(
       }
 
       if (msg.type === 'GET_PERMISSIONS') {
-        const perms = await getPermissions(activeProfileId ?? undefined);
-        return { permissions: perms };
+        const profileId = await targetProfileId(msg);
+        return { permissions: profileId ? await getPermissions(profileId) : {} };
       }
 
       if (msg.type === 'REMOVE_PERMISSION' && typeof msg.origin === 'string' && msg.method) {
-        await removePermission(msg.origin, msg.method, undefined, activeProfileId ?? undefined);
+        const profileId = await targetProfileId(msg);
+        if (!profileId) return { error: 'Unknown profile' };
+        await removePermission(msg.origin, msg.method, undefined, profileId);
         void updateBadgeForTabsWithOrigin(msg.origin);
         return {};
       }
 
       if (msg.type === 'REMOVE_DOMAIN_PERMISSIONS' && typeof msg.origin === 'string') {
-        await removeDomainPermissions(msg.origin, activeProfileId ?? undefined);
+        const profileId = await targetProfileId(msg);
+        if (!profileId) return { error: 'Unknown profile' };
+        await removeDomainPermissions(msg.origin, profileId);
         void updateBadgeForTabsWithOrigin(msg.origin);
         return {};
       }
@@ -1641,7 +1681,8 @@ chrome.runtime.onMessage.addListener(
           msg.type,
           msg.params,
           reqProfileId,
-          reqSession.signerPubkey
+          reqSession.signerPubkey,
+          () => activeProfileId === reqProfileId && signerSlot.generation === reqGeneration
         );
         if (!permResult.allowed) {
           return { error: permResult.error ?? 'Permission denied' };
@@ -1723,7 +1764,7 @@ export default defineBackground(() => {
     console.warn(BUNKER_LOG_PREFIX, 'could not restrict storage.local to trusted contexts', e)
   );
 
-  void (async () => {
+  startupDone = (async () => {
     // Run migration (idempotent) before anything else
     await migrateToProfiles();
     // Clean up one-time connect secrets stored by earlier versions (idempotent).
@@ -1731,7 +1772,7 @@ export default defineBackground(() => {
     // Record each connected profile's identity before any session can be removed (#13).
     await migratePermissionsIdentities();
 
-    // Load active profile and attempt reconnect
+    // Load the active profile; the message listener waits until here.
     await loadActiveProfileFromStorage();
     if (activeProfile?.session && !signerSlot.current) void reconnectFromSession();
   })().catch((e) => console.error(BUNKER_LOG_PREFIX, 'background startup failed', e));
