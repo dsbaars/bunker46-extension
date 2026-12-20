@@ -15,6 +15,7 @@ import { allowedRelayUrls } from '@/lib/relay-url';
 import { switchRelaysChecked } from '@/lib/nip46-switch-relays';
 import { newestEventWithin } from '@/lib/newest-event';
 import { revealInvisible } from '@/lib/reveal-invisible';
+import { cleanProfileName } from '@/lib/profile-name';
 import { fetchAvatarDataUrl } from '@/lib/avatar';
 import { normalizeBunker46BaseUrl } from '@/lib/bunker46-url';
 import {
@@ -795,12 +796,12 @@ async function fetchKind0ForProfile(
 
     const metadata = JSON.parse(event.content) as Record<string, unknown>;
 
-    let name: string | undefined;
-    if (typeof metadata.name === 'string' && metadata.name.trim()) {
-      name = metadata.name.trim();
-    } else if (typeof metadata.nip05 === 'string' && metadata.nip05.trim()) {
+    // Whatever identity the bunker claims, its kind 0 names the profile: stored cleaned and
+    // short, and always shown next to a short npub (lib/profile-name.ts).
+    let name = cleanProfileName(metadata.name);
+    if (!name && typeof metadata.nip05 === 'string') {
       const nip05 = metadata.nip05.trim();
-      name = nip05.includes('@') ? nip05.split('@')[0] : nip05;
+      name = cleanProfileName(nip05.includes('@') ? nip05.split('@')[0] : nip05);
     }
 
     // Fetched once here and kept as a data: URL; extension pages load no remote images
@@ -871,7 +872,7 @@ function sessionStatus() {
       reconnecting: true,
       reconnectingRelays: sessionRelays,
       activeProfileId,
-      profileName: activeProfile?.name,
+      profileName: cleanProfileName(activeProfile?.name),
       profilePicture: activeProfile?.picture,
     };
   }
@@ -882,7 +883,7 @@ function sessionStatus() {
         reconnectionFailed: true,
         reconnectionFailedRelays: sessionRelays,
         activeProfileId,
-        profileName: activeProfile.name,
+        profileName: cleanProfileName(activeProfile.name),
         profilePicture: activeProfile.picture,
       };
     }
@@ -892,7 +893,7 @@ function sessionStatus() {
       reconnecting: true,
       reconnectingRelays: sessionRelays,
       activeProfileId,
-      profileName: activeProfile.name,
+      profileName: cleanProfileName(activeProfile.name),
       profilePicture: activeProfile.picture,
     };
   }
@@ -901,7 +902,7 @@ function sessionStatus() {
       connected: true,
       signerPubkey: activeProfile.session.signerPubkey,
       relays: activeProfile.session.relays,
-      profileName: activeProfile.name,
+      profileName: cleanProfileName(activeProfile.name),
       profilePicture: activeProfile.picture,
       activeProfileId,
     };
@@ -1768,7 +1769,7 @@ chrome.runtime.onMessage.addListener(
         return {
           success: true,
           activeProfileId: targetId,
-          profileName: activeProfile.name,
+          profileName: cleanProfileName(activeProfile.name),
           profilePicture: activeProfile.picture,
           hasSession: Boolean(activeProfile.session?.signerPubkey),
           reconnectingRelays: activeProfile.session?.relays ?? [],
@@ -1834,7 +1835,7 @@ chrome.runtime.onMessage.addListener(
 
       if (msg.type === 'RENAME_PROFILE' && msg.profileId && typeof msg.name === 'string') {
         const profileId = msg.profileId;
-        const name = msg.name.trim() || undefined;
+        const name = cleanProfileName(msg.name);
         const renamed = await updateProfiles((profiles) => {
           const existing = profiles[profileId];
           if (!existing) return null;
@@ -2051,7 +2052,7 @@ chrome.runtime.onMessage.addListener(
           })),
           // Who is asked: the page cannot change this, unlike anything in the request.
           identity: group.signerPubkey
-            ? { name: profile?.name ?? null, pubkey: group.signerPubkey }
+            ? { name: cleanProfileName(profile?.name) ?? null, pubkey: group.signerPubkey }
             : null,
           allowAlways: group.policy.rememberAllow,
           denyAlways: group.policy.rememberDeny,

@@ -3,6 +3,7 @@ import Button from '@/components/ui/Button.vue';
 import ProfileAvatar from '@/components/ui/ProfileAvatar.vue';
 import { ChevronDown, Pencil, UserPlus } from '@lucide/vue';
 import { t } from '@/lib/i18n';
+import { shortNpub } from '@/lib/profile-name';
 import type { ProfileSummary } from '../types';
 
 defineProps<{
@@ -78,7 +79,16 @@ defineEmits<{
             :name="profile.name"
             size="sm"
           />
-          <span class="flex-1 min-w-0 text-sm truncate">{{ profileDisplayName(profile) }}</span>
+          <span class="flex-1 min-w-0 text-sm truncate" dir="auto">{{
+            profileDisplayName(profile)
+          }}</span>
+          <!-- A name can be copied from anyone's profile; the npub cannot. -->
+          <span
+            v-if="profile.name && profile.signerPubkey"
+            class="shrink-0 font-mono text-[10px] text-muted-foreground"
+            data-testid="profile-npub"
+            >{{ shortNpub(profile.signerPubkey) }}</span
+          >
           <span
             v-if="profile.id === activeProfileIdRef"
             class="size-1.5 rounded-full bg-success shrink-0"

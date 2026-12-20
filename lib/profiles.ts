@@ -1,5 +1,6 @@
 import { generateSecretKey } from 'nostr-tools';
 import { bytesToHex, hexToBytes } from '@/lib/hex';
+import { cleanProfileName } from '@/lib/profile-name';
 
 export type Session = {
   signerPubkey: string;
@@ -214,7 +215,7 @@ export function getClientSecretBytes(profile: Profile): Uint8Array {
 export function profilesToSummaries(profiles: ProfilesMap): ProfileSummary[] {
   return Object.values(profiles).map((p) => ({
     id: p.id,
-    name: p.name,
+    name: cleanProfileName(p.name),
     picture: p.picture,
     signerPubkey: p.session?.signerPubkey,
     connected: !!p.session?.signerPubkey,

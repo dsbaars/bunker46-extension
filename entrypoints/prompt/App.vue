@@ -23,10 +23,10 @@ import { isTabSurface } from '@/lib/prompt-surface';
 import { PROMPT_KEEPALIVE_MAX_MS, startKeepalive } from '@/lib/keepalive';
 import { PromptArming } from '@/lib/prompt-arming';
 import { memberSummaries } from '@/lib/member-summary';
+import { shortNpub } from '@/lib/profile-name';
 import { kindDetails, kindInfo } from '@/lib/kinds';
 import { revealInvisible } from '@/lib/reveal-invisible';
 import { isFutureDated } from '@/lib/nip07/event-template';
-import { npubEncode } from 'nostr-tools/nip19';
 
 type GroupedRequest = { requestId: string; event: unknown; peer?: string | null };
 
@@ -47,16 +47,6 @@ const decided = ref(false);
 const notApplied = ref(false);
 /** signEvent: the event is shown unless the user folds it away. */
 const rawMessageExpanded = ref(true);
-
-/** "npub1abcd…wxyz": enough to tell identities apart. */
-function shortNpub(pubkey: string): string {
-  try {
-    const npub = npubEncode(pubkey);
-    return `${npub.slice(0, 10)}…${npub.slice(-6)}`;
-  } catch {
-    return pubkey.slice(0, 12);
-  }
-}
 
 /** The profile and identity this prompt decides for (set by the background, not the page). */
 const identity = ref<{ name: string | null; pubkey: string } | null>(null);
