@@ -29,7 +29,9 @@ type Mode =
   /** AUTH challenge on connect; every REQ and EVENT refused until authenticated. */
   | 'eager-auth'
   /** Never answers a REQ (no EOSE, no CLOSED). */
-  | 'silent-req';
+  | 'silent-req'
+  /** CLOSEs every REQ at once (e.g. `blocked:`). */
+  | 'closed-req';
 
 type ClientMsg = [string, ...unknown[]];
 
@@ -61,6 +63,8 @@ class FakeRelay {
   /** Client→relay frame types in arrival order, e.g. ['REQ', 'EVENT', 'AUTH', 'REQ']. */
   readonly inbound: string[] = [];
   readonly eventArrivals: number[] = [];
+  /** Sent to every matching REQ before its EOSE. */
+  readonly stored: Event[] = [];
 
   constructor(
     readonly mode: Mode,
@@ -84,6 +88,10 @@ class FakeRelay {
     if (type === 'REQ') {
       const [subId, ...filters] = rest as [string, ...Filter[]];
       if (this.mode === 'silent-req') return;
+      if (this.mode === 'closed-req') {
+        socket.deliver(['CLOSED', subId, 'blocked: not for you']);
+        return;
+      }
       if (this.requiresAuthToRead(filters) && !socket.authedAs) {
         later(this.delays.closedMs, () => {
           socket.sendChallenge();
@@ -92,6 +100,9 @@ class FakeRelay {
         return;
       }
       socket.subs.set(subId, filters);
+      for (const evt of this.stored) {
+        if (matchFilters(filters, evt)) socket.deliver(['EVENT', subId, evt]);
+      }
       socket.deliver(['EOSE', subId]);
     } else if (type === 'CLOSE') {
       socket.subs.delete(rest[0] as string);
@@ -538,6 +549,91 @@ describe('ResilientPool waiting for its subscriptions before publishing', () => 
     await sub.close();
     await new Promise((r) => setTimeout(r, 20));
     expect(relay.openSubscriptionCount()).toBe(0);
+    pool.destroy();
+  });
+});
+
+describe('ResilientPool across several relays', () => {
+  const A = 'wss://a.test/';
+  const B = 'wss://b.test/';
+
+  it('does not let a forged event hide the genuine one with the same id', async () => {
+    const sk = generateSecretKey();
+    const genuine = finalizeEvent({ kind: 1, created_at: 1, tags: [], content: 'genuine' }, sk);
+    // Same id, other content: its signature cannot verify.
+    const forged = { ...genuine, content: 'forged' };
+    useRelay('open', {}, A).stored.push(forged);
+    useRelay('open', { openMs: 50 }, B).stored.push(genuine);
+    const pool = new ResilientPool();
+    const received: string[] = [];
+    await new Promise<void>((resolve) => {
+      pool.subscribe(
+        [A, B],
+        { kinds: [1] },
+        {
+          onevent: (e) => received.push(e.content),
+          oneose: () => resolve(),
+        }
+      );
+    });
+    expect(received).toEqual(['genuine']);
+    pool.destroy();
+  });
+
+  it('keeps a NIP-46 subscription when the first relay to connect closes it', async () => {
+    const bunkerSk = generateSecretKey();
+    useRelay('closed-req', {}, A, bunkerSk);
+    useRelay('open', { openMs: 300 }, B, bunkerSk);
+    const clientSk = generateSecretKey();
+    const pool = new Nip42ResilientPool(clientSk, [A, B], { maxWaitForConnection: 10_000 });
+    const signer = BunkerSigner.fromBunker(
+      clientSk,
+      { pubkey: getPublicKey(bunkerSk), relays: [A, B], secret: null },
+      { pool }
+    );
+    const connected = await Promise.race([signer.connect(), timeout(3000)]).then(
+      () => true,
+      () => false
+    );
+    expect(connected).toBe(true);
+    await signer.close();
+    pool.destroy();
+  });
+
+  it('lets pool.get() wait for a slower relay that has the newest event', async () => {
+    const sk = generateSecretKey();
+    const newest = finalizeEvent({ kind: 0, created_at: 200, tags: [], content: 'new' }, sk);
+    useRelay('open', {}, A);
+    useRelay('open', { openMs: 300 }, B).stored.push(newest);
+    const pool = new ResilientPool();
+    const got = await pool.get(
+      [A, B],
+      { kinds: [0], authors: [getPublicKey(sk)] },
+      { maxWait: 3000 }
+    );
+    expect(got?.content).toBe('new');
+    pool.destroy();
+  });
+
+  it('reports the subscription closed once every relay closed or failed', async () => {
+    useRelay('closed-req', {}, A);
+    useRelay('closed-req', { openMs: 200 }, B);
+    const pool = new ResilientPool();
+    const closes: { url: string; reason: string }[][] = [];
+    await new Promise<void>((resolve) => {
+      pool.subscribe(
+        [A, B],
+        { kinds: [1] },
+        {
+          onclose: (reasons) => {
+            closes.push(reasons as unknown as { url: string; reason: string }[]);
+            resolve();
+          },
+        }
+      );
+    });
+    expect(closes).toHaveLength(1);
+    expect(closes[0]!.map((c) => c.url).sort()).toEqual(['wss://a.test/', 'wss://b.test/']);
     pool.destroy();
   });
 });

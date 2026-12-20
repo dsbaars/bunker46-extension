@@ -211,57 +211,50 @@ export class ResilientPool extends AbstractSimplePool {
     const successfulRelays: string[] = [];
     const failedRelays: string[] = [];
 
-    // Track which relays actually connected successfully
-    const connectedIndexes: Set<number> = new Set();
-
-    // batch all EOSEs into a single - only for CONNECTED relays
+    // EOSE and CLOSED are counted over every relay of the request, as upstream does. A relay
+    // that fails to connect, or is skipped, counts as closed (and so as done for EOSE). Counting
+    // only the relays connected so far let the first relay to connect decide for all: its
+    // EOSE ended pool.get() before a slower relay with the newest event had answered, and its
+    // CLOSED ended a NIP-46 subscription that other relays would have served.
     const eosesReceived: boolean[] = [];
     let handleEose = (i: number) => {
-      if (!connectedIndexes.has(i)) return; // ignore EOSEs from relays that didn't connect
       if (eosesReceived[i]) return;
       eosesReceived[i] = true;
-      // Only trigger oneose when ALL successfully connected relays have sent EOSE
-      if (
-        eosesReceived.filter((_, idx) => connectedIndexes.has(idx) && eosesReceived[idx]).length ===
-        connectedIndexes.size
-      ) {
+      if (eosesReceived.filter(Boolean).length === groupedRequests.length) {
         params.oneose?.();
         handleEose = () => {};
       }
     };
 
-    // batch all closes into a single - only for CONNECTED relays
+    let closeReported = false;
     const closesReceived: string[] = [];
     let handleClose = (i: number, reason: string) => {
-      if (!connectedIndexes.has(i)) return; // ignore closes from relays that didn't connect
       if (closesReceived[i]) return;
       handleEose(i);
       closesReceived[i] = reason;
-      // Only trigger onclose when ALL successfully connected relays have closed
-      if (
-        closesReceived.filter((_, idx) => connectedIndexes.has(idx) && closesReceived[idx])
-          .length === connectedIndexes.size
-      ) {
+      if (closesReceived.filter(Boolean).length === groupedRequests.length) {
+        closeReported = true;
         params.onclose?.(
-          closesReceived
-            .map((closeReason, idx) => ({
-              url: normalizeURL(groupedRequests[idx]!.url),
-              reason: closeReason,
-            }))
-            .filter((_, idx) => connectedIndexes.has(idx))
+          closesReceived.map((closeReason, idx) => ({
+            url: normalizeURL(groupedRequests[idx]!.url),
+            reason: closeReason,
+          }))
         );
         handleClose = () => {};
       }
     };
 
-    const localAlreadyHaveEventHandler = (id: string) => {
-      if (params.alreadyHaveEvent?.(id)) {
-        return true;
-      }
-      const have = _knownIds.has(id);
-      _knownIds.add(id);
-      return have;
-    };
+    // An id is only "known" once its event passed verification (nostr-tools calls onevent
+    // after verifyEvent): a relay must not be able to suppress the genuine event another relay
+    // delivers by sending a forged one with the same id first.
+    const localAlreadyHaveEventHandler = (id: string) =>
+      params.alreadyHaveEvent?.(id) === true || _knownIds.has(id);
+    const localOneventHandler = params.onevent
+      ? (event: Event) => {
+          _knownIds.add(event.id);
+          params.onevent!(event);
+        }
+      : undefined;
 
     // Registered synchronously: nostr-tools' BunkerSigner publishes its first request in
     // the same tick it subscribes, and that publish must see these as pending.
@@ -279,6 +272,7 @@ export class ResilientPool extends AbstractSimplePool {
         if (this.allowConnectingToRelay?.(url, ['read', filters]) === false) {
           pending[i]!.settle();
           failedRelays.push(url);
+          handleClose(i, 'connection skipped by allowConnectingToRelay');
           throw new Error('connection skipped by allowConnectingToRelay');
         }
 
@@ -295,12 +289,12 @@ export class ResilientPool extends AbstractSimplePool {
           pending[i]!.settle();
           this.onRelayConnectionFailure?.(url);
           failedRelays.push(url);
+          handleClose(i, (err as Error)?.message || String(err));
           throw err;
         }
 
         this.onRelayConnectionSuccess?.(url);
         successfulRelays.push(url);
-        connectedIndexes.add(i);
 
         // A publish waits for this subscription in two phases (see ResilientPool.publish).
         //
@@ -360,6 +354,7 @@ export class ResilientPool extends AbstractSimplePool {
                       settle();
                       handleClose(i, reason);
                     },
+                    onevent: localOneventHandler,
                     alreadyHaveEvent: localAlreadyHaveEventHandler,
                     eoseTimeout: params.maxWait,
                     abort: params.abort,
@@ -376,6 +371,7 @@ export class ResilientPool extends AbstractSimplePool {
               handleClose(i, reason);
             }
           },
+          onevent: localOneventHandler,
           alreadyHaveEvent: localAlreadyHaveEventHandler,
           eoseTimeout: internalEoseTimeout,
           abort: params.abort,
@@ -399,10 +395,14 @@ export class ResilientPool extends AbstractSimplePool {
           const errorMsg = `Not enough relays connected: ${successCount}/${this.minSuccessfulRelays} required`;
           // Close any successful subscriptions
           subs.forEach((sub) => sub.close(errorMsg));
-          // Trigger onclose with error
-          params.onclose?.(
-            failedRelays.map((url) => ({ url: normalizeURL(url), reason: 'connection failed' }))
-          );
+          // Report the close once, unless every relay already did.
+          if (!closeReported) {
+            closeReported = true;
+            handleClose = () => {};
+            params.onclose?.(
+              failedRelays.map((url) => ({ url: normalizeURL(url), reason: 'connection failed' }))
+            );
+          }
           // Don't throw - just signal failure through callbacks
           // The subscription will be empty but won't cause unhandled rejections
         }

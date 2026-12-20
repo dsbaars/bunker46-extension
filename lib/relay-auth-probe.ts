@@ -37,6 +37,9 @@ function connectWebSocket(url: string, timeoutMs: number): Promise<WebSocket | n
           } catch {
             /* ignore */
           }
+        } else {
+          // Still connecting: close it once it opens, or it stays open for good.
+          ws.addEventListener('open', () => ws.close(1000, 'probe-timeout'), { once: true });
         }
         finish(null);
       }, timeoutMs);

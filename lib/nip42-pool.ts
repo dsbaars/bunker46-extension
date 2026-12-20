@@ -6,6 +6,10 @@ import { ResilientPool, type ResilientPoolOptions } from '@/lib/resilient-pool';
 
 export type Nip42ResilientPoolOptions = Omit<ResilientPoolOptions, 'automaticallyAuth'>;
 
+/** AUTH signatures one relay can get from a pool within AUTH_BUDGET_WINDOW_MS. */
+export const AUTH_BUDGET_PER_RELAY = 5;
+export const AUTH_BUDGET_WINDOW_MS = 60_000;
+
 /** normalizeURL throws on malformed input; '' never matches a normalized relay URL. */
 function safeNormalize(url: string): string {
   try {
@@ -46,11 +50,24 @@ export class Nip42ResilientPool extends ResilientPool {
     const sign = (evt: EventTemplate): Promise<VerifiedEvent> =>
       Promise.resolve(finalizeEvent(evt, nip46ClientSecret));
     const authorized = normalizedRelaySet(authorizedRelays);
+    // A relay that rejects AUTH can send a fresh challenge and get a fresh client-key
+    // signature every time. Each authorized relay gets a few per minute, no more.
+    const signedAt = new Map<string, number[]>();
+    const withinBudget = (relay: string): boolean => {
+      const now = Date.now();
+      const recent = (signedAt.get(relay) ?? []).filter((t) => now - t < AUTH_BUDGET_WINDOW_MS);
+      if (recent.length >= AUTH_BUDGET_PER_RELAY) return false;
+      recent.push(now);
+      signedAt.set(relay, recent);
+      return true;
+    };
 
     super({
       ...options,
-      automaticallyAuth: (relayUrl: string) =>
-        authorized.has(safeNormalize(relayUrl)) ? sign : null,
+      automaticallyAuth: (relayUrl: string) => {
+        const relay = safeNormalize(relayUrl);
+        return authorized.has(relay) && withinBudget(relay) ? sign : null;
+      },
     });
     this.signAuth = sign;
     this.authorized = authorized;
