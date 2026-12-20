@@ -75,9 +75,11 @@ body {
 /*
  * On phones (Firefox for Android) the popup is full-screen, and a fixed width leaves an empty
  * strip beside it. Desktop popups size themselves to their content, so they keep the fixed
- * width: a percentage there would let the popup grow to the browser's maximum.
+ * width: a percentage there would let the popup grow to the browser's maximum. A device with
+ * a mouse matches `hover: hover`, so this never applies there. (`pointer: coarse` is not used:
+ * the Android emulator reports a fine pointer.)
  */
-@media (pointer: coarse) and (hover: none) {
+@media (hover: none) and (min-width: 361px) {
   #app {
     width: 100%;
   }
