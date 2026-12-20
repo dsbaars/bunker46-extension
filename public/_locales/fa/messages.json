@@ -263,6 +263,9 @@
   "privateWindowRequest": {
     "message": "درخواست‌شده از یک پنجرهٔ خصوصی"
   },
+  "promptNoLongerPending": {
+    "message": "این درخواست دیگر در انتظار نیست، بنابراین انتخاب شما ذخیره نشد. سایت می‌تواند دوباره درخواست کند."
+  },
   "qrCodeAlt": {
     "message": "کد QR"
   },

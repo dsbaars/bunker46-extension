@@ -263,6 +263,9 @@
   "privateWindowRequest": {
     "message": "Begärt från ett privat fönster"
   },
+  "promptNoLongerPending": {
+    "message": "Den här begäran väntar inte längre, så ditt val sparades inte. Webbplatsen kan fråga igen."
+  },
   "qrCodeAlt": {
     "message": "QR-kod"
   },

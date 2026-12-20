@@ -314,6 +314,9 @@
   "privateWindowRequest": {
     "message": "Requested from a private window"
   },
+  "promptNoLongerPending": {
+    "message": "This request is no longer pending, so your choice was not saved. The site can ask again."
+  },
   "promptEventKind": {
     "message": "Event kind $1"
   },

@@ -263,6 +263,9 @@
   "privateWindowRequest": {
     "message": "Demandé depuis une fenêtre privée"
   },
+  "promptNoLongerPending": {
+    "message": "Cette demande n'est plus en attente, votre choix n'a donc pas été enregistré. Le site peut vous redemander."
+  },
   "qrCodeAlt": {
     "message": "Code QR"
   },

@@ -263,6 +263,9 @@
   "privateWindowRequest": {
     "message": "ขอจากหน้าต่างส่วนตัว"
   },
+  "promptNoLongerPending": {
+    "message": "คำขอนี้ไม่ได้รอการตอบอีกต่อไป จึงไม่ได้บันทึกตัวเลือกของคุณ ไซต์สามารถขอใหม่ได้"
+  },
   "qrCodeAlt": {
     "message": "รหัส QR"
   },

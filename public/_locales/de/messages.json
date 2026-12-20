@@ -263,6 +263,9 @@
   "privateWindowRequest": {
     "message": "Aus einem privaten Fenster angefordert"
   },
+  "promptNoLongerPending": {
+    "message": "Diese Anfrage ist nicht mehr offen, daher wurde Ihre Auswahl nicht gespeichert. Die Website kann erneut fragen."
+  },
   "qrCodeAlt": {
     "message": "QR-Code"
   },

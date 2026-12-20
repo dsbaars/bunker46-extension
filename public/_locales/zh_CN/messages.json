@@ -263,6 +263,9 @@
   "privateWindowRequest": {
     "message": "来自隐私窗口的请求"
   },
+  "promptNoLongerPending": {
+    "message": "此请求已不再等待处理，因此未保存您的选择。该网站可以再次请求。"
+  },
   "qrCodeAlt": {
     "message": "二维码"
   },

@@ -263,6 +263,9 @@
   "privateWindowRequest": {
     "message": "Paprašyta iš privataus lango"
   },
+  "promptNoLongerPending": {
+    "message": "Ši užklausa nebelaukia atsakymo, todėl jūsų pasirinkimas neišsaugotas. Svetainė gali paklausti dar kartą."
+  },
   "qrCodeAlt": {
     "message": "QR kodas"
   },

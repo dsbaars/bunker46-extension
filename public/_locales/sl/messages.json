@@ -263,6 +263,9 @@
   "privateWindowRequest": {
     "message": "Zahtevano iz zasebnega okna"
   },
+  "promptNoLongerPending": {
+    "message": "Ta zahteva ne čaka več, zato vaša izbira ni bila shranjena. Spletno mesto lahko vpraša znova."
+  },
   "qrCodeAlt": {
     "message": "QR koda"
   },

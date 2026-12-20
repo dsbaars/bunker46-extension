@@ -263,6 +263,9 @@
   "privateWindowRequest": {
     "message": "Được yêu cầu từ một cửa sổ riêng tư"
   },
+  "promptNoLongerPending": {
+    "message": "Yêu cầu này không còn chờ xử lý nữa, nên lựa chọn của bạn chưa được lưu. Trang web có thể hỏi lại."
+  },
   "qrCodeAlt": {
     "message": "Mã QR"
   },

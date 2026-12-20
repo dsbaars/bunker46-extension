@@ -263,6 +263,9 @@
   "privateWindowRequest": {
     "message": "Запит із приватного вікна"
   },
+  "promptNoLongerPending": {
+    "message": "Цей запит більше не очікує відповіді, тому ваш вибір не збережено. Сайт може запитати знову."
+  },
   "qrCodeAlt": {
     "message": "QR-код"
   },
