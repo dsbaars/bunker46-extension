@@ -23,6 +23,7 @@ import {
   removeDomainPermissions,
   clearAllPermissions,
   deleteProfilePermissions,
+  cryptoScope,
 } from '@/lib/permissions';
 import type { DomainPolicies } from '@/lib/permissions';
 import { PermissionQueue, isPromptDecision } from '@/lib/permission-queue';
@@ -44,7 +45,12 @@ import {
 import { isInsecureOrigin, originFromSender, originFromUrl } from '@/lib/origin';
 import type { NIP07SignEventInput } from '@/lib/nip07/types';
 import { checkCryptoParams } from '@/lib/nip07/crypto-params';
-import { INVALID_EVENT_ERROR, isValidKind, toEventTemplate } from '@/lib/nip07/event-template';
+import {
+  INVALID_EVENT_ERROR,
+  isFutureDated,
+  isValidKind,
+  toEventTemplate,
+} from '@/lib/nip07/event-template';
 import { checkSignedEvent, SIGNED_EVENT_MISMATCH_ERROR } from '@/lib/nip07/signed-event';
 import { PAGE_ERRORS, pageErrorForSignerFailure } from '@/lib/nip07/page-errors';
 import { isValidNostrConnectUri } from '@/lib/nostrconnect';
@@ -1197,20 +1203,24 @@ async function injectPageProvider(sender: {
 async function enforcePermission(
   /** The sender's origin as originFromSender() returned it. */
   origin: string,
-  msgType: string,
+  /** The permission scope's method: NIP-07 method, or `<method>:self` (see cryptoScope). */
+  method: string,
   params: unknown[] | undefined,
   profileId: string | null,
   /** The profile's identity when the request was made; a prompt decision is tied to it. */
   signerPubkey: string | undefined,
-  /** False once Disconnect, Log out or a profile switch ended the session it was made in. */
-  stillCurrent: () => boolean,
-  /** Made from a private window: no "always" rule is used or stored for it. */
-  incognito = false,
-  /** The requesting tab: the request is dropped when it closes or loads a new page. */
-  tabId?: number
+  opts: {
+    /** False once Disconnect, Log out or a profile switch ended the session it was made in. */
+    stillCurrent: () => boolean;
+    /** Made from a private window: no "always" rule is used or stored for it. */
+    incognito?: boolean;
+    /** The requesting tab: the request is dropped when it closes or loads a new page. */
+    tabId?: number;
+    /** signEvent dated in the future: always asked, never covered by a stored allow. */
+    futureDated?: boolean;
+  }
 ): Promise<{ allowed: boolean; error?: string }> {
-  const method = NIP07_METHOD_MAP[msgType];
-  if (!method) return { allowed: true };
+  const { stillCurrent, incognito = false, tabId, futureDated = false } = opts;
 
   let kind: number | undefined;
   if (method === 'signEvent') {
@@ -1223,8 +1233,10 @@ async function enforcePermission(
 
   // Private windows share stored rules with normal ones, so none apply there; on plain http
   // (other than loopback) a remembered allow would serve whoever is on the network path.
+  // A future-dated event is always shown: once signed it outranks every later version of a
+  // replaceable kind until that date, which no standing approval was given for.
   const policy = {
-    rememberAllow: !incognito && !isInsecureOrigin(origin),
+    rememberAllow: !incognito && !isInsecureOrigin(origin) && !futureDated,
     rememberDeny: !incognito,
   };
   const decision = await checkPermission(origin, method, kind, profileId ?? undefined);
@@ -1253,6 +1265,7 @@ async function enforcePermission(
     incognito,
     policy,
     tabId,
+    variant: futureDated ? 'future' : undefined,
   });
   return allowed ? { allowed: true } : { allowed: false, error: 'Permission denied' };
 }
@@ -1823,10 +1836,14 @@ chrome.runtime.onMessage.addListener(
         // Whether this site already holds an approval for this request. Only then may it
         // learn that the signer is not connected; anyone else gets the same answer as for a
         // stored deny, so the connection state is not visible to sites without access.
+        // Decrypting the user's own data is its own scope (lib/permissions.ts).
+        const permissionMethod = cryptoArgs
+          ? cryptoScope(nip07Method, cryptoArgs[0], activeProfile?.session?.signerPubkey)
+          : nip07Method;
         const approved =
           (await checkPermission(
             origin,
-            nip07Method,
+            permissionMethod,
             signEventInput?.kind,
             activeProfileId ?? undefined
           )) === 'allow';
@@ -1858,13 +1875,17 @@ chrome.runtime.onMessage.addListener(
 
         const permResult = await enforcePermission(
           origin,
-          msg.type,
+          permissionMethod,
           signEventInput ? [signEventInput] : (cryptoArgs ?? msg.params),
           reqProfileId,
           reqSession.signerPubkey,
-          () => activeProfileId === reqProfileId && signerSlot.generation === reqGeneration,
-          sender.tab?.incognito === true,
-          sender.tab?.id
+          {
+            stillCurrent: () =>
+              activeProfileId === reqProfileId && signerSlot.generation === reqGeneration,
+            incognito: sender.tab?.incognito === true,
+            tabId: sender.tab?.id,
+            futureDated: signEventInput !== null && isFutureDated(signEventInput.created_at),
+          }
         );
         if (!permResult.allowed) {
           return { error: permResult.error ?? 'Permission denied' };

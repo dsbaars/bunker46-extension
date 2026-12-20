@@ -113,6 +113,12 @@
   "method_nip44_decrypt": {
     "message": "NIP-44 Dešifrovanie"
   },
+  "method_nip04_decrypt_self": {
+    "message": "NIP-04 Dešifrovanie (vaše vlastné údaje)"
+  },
+  "method_nip44_decrypt_self": {
+    "message": "NIP-44 Dešifrovanie (vaše vlastné údaje)"
+  },
   "method_nip44_encrypt": {
     "message": "NIP-44 Šifrovanie"
   },
@@ -205,6 +211,12 @@
   },
   "promptKindWarningEverywhere": {
     "message": "Tento typ mení údaje, ktoré používajú všetky vaše aplikácie Nostr, napríklad profil, sledovaných, relé, peňaženku alebo mazanie. Účinok sa neobmedzuje na túto stránku."
+  },
+  "promptFutureDatedWarning": {
+    "message": "Táto udalosť má dátum $1, teda v budúcnosti. Dovtedy môže vytlačiť neskoršie zmeny rovnakého typu, napríklad novší profil, zoznam sledovaných alebo zoznam relé."
+  },
+  "promptDecryptSelfWarning": {
+    "message": "Tým sa dešifrujú údaje, ktoré ste zašifrovali sami pre seba, napríklad súkromné zoznamy, koncepty alebo peňaženka. Schvaľuje sa to samostatne, oddelene od správ s ostatnými."
   },
   "promptHideRawMessage": {
     "message": "Skryť nespracovanú správu"

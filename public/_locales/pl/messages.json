@@ -113,6 +113,12 @@
   "method_nip44_decrypt": {
     "message": "Odszyfrowanie NIP-44"
   },
+  "method_nip04_decrypt_self": {
+    "message": "Odszyfrowanie NIP-04 (twoje własne dane)"
+  },
+  "method_nip44_decrypt_self": {
+    "message": "Odszyfrowanie NIP-44 (twoje własne dane)"
+  },
   "method_nip44_encrypt": {
     "message": "Szyfrowanie NIP-44"
   },
@@ -205,6 +211,12 @@
   },
   "promptKindWarningEverywhere": {
     "message": "Ten typ zmienia dane używane przez wszystkie twoje aplikacje Nostr, np. profil, obserwowanych, przekaźniki, portfel lub usunięcia. Skutek nie ogranicza się do tej witryny."
+  },
+  "promptFutureDatedWarning": {
+    "message": "To zdarzenie ma datę $1, czyli w przyszłości. Do tego czasu może wypierać późniejsze aktualizacje tego samego typu, np. nowszy profil, listę obserwowanych lub listę przekaźników."
+  },
+  "promptDecryptSelfWarning": {
+    "message": "To odszyfrowuje dane zaszyfrowane przez ciebie dla siebie, np. listy prywatne, szkice lub portfel. Zgoda na to jest udzielana osobno, niezależnie od wiadomości z innymi."
   },
   "promptHideRawMessage": {
     "message": "Ukryj surową wiadomość"

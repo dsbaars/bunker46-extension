@@ -22,7 +22,8 @@ export function getMethodLabel(method: string): string {
     const msg = t('method_signEvent_kind', kind);
     return msg !== 'method_signEvent_kind' ? msg : `Sign event (kind ${kind})`;
   }
-  const key = methodLabelKey(method);
+  // `nip44_decrypt:self`: the user's own data (lib/permissions.ts); message keys cannot hold ':'.
+  const key = methodLabelKey(method.endsWith(':self') ? `${method.slice(0, -5)}_self` : method);
   const msg = t(key);
   return msg !== key ? msg : method;
 }

@@ -113,6 +113,12 @@
   "method_nip44_decrypt": {
     "message": "NIP-44 Dešifriranje"
   },
+  "method_nip04_decrypt_self": {
+    "message": "NIP-04 Dešifriranje (vaši lastni podatki)"
+  },
+  "method_nip44_decrypt_self": {
+    "message": "NIP-44 Dešifriranje (vaši lastni podatki)"
+  },
   "method_nip44_encrypt": {
     "message": "NIP-44 Šifriranje"
   },
@@ -205,6 +211,12 @@
   },
   "promptKindWarningEverywhere": {
     "message": "Ta vrsta spreminja podatke, ki jih uporabljajo vse vaše aplikacije Nostr, na primer profil, sledene, releje, denarnico ali brisanja. Učinek ni omejen na to spletno mesto."
+  },
+  "promptFutureDatedWarning": {
+    "message": "Ta dogodek ima datum $1, v prihodnosti. Do takrat lahko izpodrine poznejše posodobitve iste vrste, na primer novejši profil, seznam sledenih ali seznam relejev."
+  },
+  "promptDecryptSelfWarning": {
+    "message": "S tem se dešifrirajo podatki, ki ste jih šifrirali zase, na primer zasebni seznami, osnutki ali denarnica. To se odobri posebej, ločeno od sporočil z drugimi."
   },
   "promptHideRawMessage": {
     "message": "Skrij neobdelano sporočilo"

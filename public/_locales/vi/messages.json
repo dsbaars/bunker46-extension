@@ -113,6 +113,12 @@
   "method_nip44_decrypt": {
     "message": "NIP-44 Giải mã"
   },
+  "method_nip04_decrypt_self": {
+    "message": "NIP-04 Giải mã (dữ liệu của chính bạn)"
+  },
+  "method_nip44_decrypt_self": {
+    "message": "NIP-44 Giải mã (dữ liệu của chính bạn)"
+  },
   "method_nip44_encrypt": {
     "message": "NIP-44 Mã hóa"
   },
@@ -205,6 +211,12 @@
   },
   "promptKindWarningEverywhere": {
     "message": "Loại này thay đổi dữ liệu mà mọi ứng dụng Nostr của bạn sử dụng, chẳng hạn hồ sơ, danh sách theo dõi, relay, ví hoặc việc xóa. Tác động không chỉ giới hạn ở trang này."
+  },
+  "promptFutureDatedWarning": {
+    "message": "Sự kiện này được ghi ngày $1, tức là trong tương lai. Cho đến lúc đó, nó có thể thay thế các cập nhật sau này cùng loại, chẳng hạn hồ sơ, danh sách theo dõi hoặc danh sách relay mới hơn."
+  },
+  "promptDecryptSelfWarning": {
+    "message": "Thao tác này giải mã dữ liệu bạn đã mã hóa cho chính mình, chẳng hạn danh sách riêng tư, bản nháp hoặc ví. Quyền này được cấp riêng, tách biệt với tin nhắn với người khác."
   },
   "promptHideRawMessage": {
     "message": "Ẩn tin nhắn thô"

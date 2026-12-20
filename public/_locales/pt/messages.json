@@ -113,6 +113,12 @@
   "method_nip44_decrypt": {
     "message": "Descriptografar NIP-44"
   },
+  "method_nip04_decrypt_self": {
+    "message": "Descriptografar NIP-04 (os seus próprios dados)"
+  },
+  "method_nip44_decrypt_self": {
+    "message": "Descriptografar NIP-44 (os seus próprios dados)"
+  },
   "method_nip44_encrypt": {
     "message": "Criptografar NIP-44"
   },
@@ -205,6 +211,12 @@
   },
   "promptKindWarningEverywhere": {
     "message": "Este tipo altera dados usados por todas as suas apps Nostr, como o seu perfil, quem segue, relays, carteira ou eliminações. O efeito não se limita a este site."
+  },
+  "promptFutureDatedWarning": {
+    "message": "Este evento tem a data de $1, no futuro. Até lá pode substituir atualizações posteriores do mesmo tipo, como um perfil, uma lista de seguidos ou uma lista de relays mais recentes."
+  },
+  "promptDecryptSelfWarning": {
+    "message": "Isto desencripta dados que encriptou para si próprio, como listas privadas, rascunhos ou uma carteira. É aprovado separadamente das mensagens com outras pessoas."
   },
   "promptHideRawMessage": {
     "message": "Ocultar mensagem bruta"

@@ -113,6 +113,12 @@
   "method_nip44_decrypt": {
     "message": "‏NIP-44 פענוח"
   },
+  "method_nip04_decrypt_self": {
+    "message": "‏NIP-04 פענוח (הנתונים שלך)"
+  },
+  "method_nip44_decrypt_self": {
+    "message": "‏NIP-44 פענוח (הנתונים שלך)"
+  },
   "method_nip44_encrypt": {
     "message": "‏NIP-44 הצפנה"
   },
@@ -205,6 +211,12 @@
   },
   "promptKindWarningEverywhere": {
     "message": "סוג זה משנה נתונים שכל אפליקציות ה-Nostr שלך משתמשות בהם, כמו הפרופיל, הנעקבים, הממסרים, הארנק או מחיקות. ההשפעה אינה מוגבלת לאתר הזה."
+  },
+  "promptFutureDatedWarning": {
+    "message": "האירוע הזה מתוארך ל-$1, בעתיד. עד אז הוא עלול לדחוק עדכונים מאוחרים יותר מאותו סוג, כמו פרופיל, רשימת נעקבים או רשימת ממסרים חדשים יותר."
+  },
+  "promptDecryptSelfWarning": {
+    "message": "פעולה זו מפענחת נתונים שהצפנת לעצמך, כמו רשימות פרטיות, טיוטות או ארנק. האישור לכך ניתן בנפרד מהודעות עם אחרים."
   },
   "promptHideRawMessage": {
     "message": "הסתר הודעה גולמית"

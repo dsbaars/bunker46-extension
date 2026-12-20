@@ -113,6 +113,12 @@
   "method_nip44_decrypt": {
     "message": "NIP-44 Dešifrování"
   },
+  "method_nip04_decrypt_self": {
+    "message": "NIP-04 Dešifrování (vaše vlastní data)"
+  },
+  "method_nip44_decrypt_self": {
+    "message": "NIP-44 Dešifrování (vaše vlastní data)"
+  },
   "method_nip44_encrypt": {
     "message": "NIP-44 Šifrování"
   },
@@ -205,6 +211,12 @@
   },
   "promptKindWarningEverywhere": {
     "message": "Tento typ mění data, která používají všechny vaše aplikace Nostr, například profil, sledované účty, relé, peněženku nebo mazání. Účinek se neomezuje na tento web."
+  },
+  "promptFutureDatedWarning": {
+    "message": "Tato událost je datována $1, tedy v budoucnosti. Do té doby může nahradit pozdější změny stejného typu, například novější profil, seznam sledovaných nebo seznam relé."
+  },
+  "promptDecryptSelfWarning": {
+    "message": "Tím se dešifrují data, která jste zašifrovali sami pro sebe, například soukromé seznamy, koncepty nebo peněženka. Schvaluje se to zvlášť, odděleně od zpráv s ostatními."
   },
   "promptHideRawMessage": {
     "message": "Skrýt nezpracovanou zprávu"

@@ -23,6 +23,7 @@ import { PROMPT_KEEPALIVE_MAX_MS, startKeepalive } from '@/lib/keepalive';
 import { PromptArming } from '@/lib/prompt-arming';
 import { kindDetails, kindInfo } from '@/lib/kinds';
 import { revealInvisible } from '@/lib/reveal-invisible';
+import { isFutureDated } from '@/lib/nip07/event-template';
 import { npubEncode } from 'nostr-tools/nip19';
 
 type GroupedRequest = { requestId: string; event: unknown; peer?: string | null };
@@ -118,6 +119,28 @@ function openDoc(url: string): void {
     window.open(url, '_blank', 'noopener,noreferrer');
   }
 }
+
+/**
+ * The furthest date among the group's events, when one is dated in the future: signed now, it
+ * outranks later versions of a replaceable kind until then (lib/nip07/event-template.ts).
+ */
+const futureDate = computed(() => {
+  let latest = 0;
+  for (const r of requests.value) {
+    const createdAt = (r.event as { created_at?: unknown } | null)?.created_at;
+    if (typeof createdAt === 'number' && isFutureDated(createdAt) && createdAt > latest) {
+      latest = createdAt;
+    }
+  }
+  if (!latest) return null;
+  return new Intl.DateTimeFormat(chrome.i18n?.getUILanguage?.() ?? undefined, {
+    dateStyle: 'long',
+    timeStyle: 'short',
+  }).format(new Date(latest * 1000));
+});
+
+/** Decrypting what the user encrypted for themselves: its own scope (lib/permissions.ts). */
+const isSelfDecrypt = computed(() => method.value.endsWith(':self'));
 
 /** NIP-04/NIP-44: the other parties of this group, with how many requests each. */
 const peers = computed(() => {
@@ -411,6 +434,28 @@ function respond(decision: string) {
           </template>
         </dl>
       </div>
+    </div>
+
+    <!-- Dated in the future: never covered by a standing approval, always asked -->
+    <div
+      v-if="futureDate"
+      role="note"
+      class="flex gap-2 px-3 py-2.5 rounded-lg border border-amber-500/40 bg-amber-500/10 w-full min-h-0"
+      data-testid="prompt-future-warning"
+    >
+      <TriangleExclamationPoint class="size-4 text-amber-500 shrink-0 mt-0.5" aria-hidden="true" />
+      <p class="text-xs">{{ t('promptFutureDatedWarning', futureDate) }}</p>
+    </div>
+
+    <!-- Decrypting the user's own data (private lists, drafts, a wallet) -->
+    <div
+      v-if="isSelfDecrypt"
+      role="note"
+      class="flex gap-2 px-3 py-2.5 rounded-lg border border-amber-500/40 bg-amber-500/10 w-full min-h-0"
+      data-testid="prompt-self-warning"
+    >
+      <TriangleExclamationPoint class="size-4 text-amber-500 shrink-0 mt-0.5" aria-hidden="true" />
+      <p class="text-xs">{{ t('promptDecryptSelfWarning') }}</p>
     </div>
 
     <!-- NIP-04/NIP-44: whose messages are encrypted or decrypted -->

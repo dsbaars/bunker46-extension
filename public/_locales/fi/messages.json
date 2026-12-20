@@ -113,6 +113,12 @@
   "method_nip44_decrypt": {
     "message": "NIP-44-purku"
   },
+  "method_nip04_decrypt_self": {
+    "message": "NIP-04-purku (omat tietosi)"
+  },
+  "method_nip44_decrypt_self": {
+    "message": "NIP-44-purku (omat tietosi)"
+  },
   "method_nip44_encrypt": {
     "message": "NIP-44-salaus"
   },
@@ -205,6 +211,12 @@
   },
   "promptKindWarningEverywhere": {
     "message": "Tämä tyyppi muuttaa tietoja, joita kaikki Nostr-sovelluksesi käyttävät, kuten profiilia, seurattuja, releitä, lompakkoa tai poistoja. Vaikutus ei rajoitu tähän sivustoon."
+  },
+  "promptFutureDatedWarning": {
+    "message": "Tämän tapahtuman päiväys on $1, eli tulevaisuudessa. Siihen asti se voi syrjäyttää saman tyypin myöhemmät päivitykset, kuten uudemman profiilin, seurattujen listan tai releelistan."
+  },
+  "promptDecryptSelfWarning": {
+    "message": "Tämä purkaa salauksen tiedoista, jotka olet salannut itsellesi, kuten yksityisistä listoista, luonnoksista tai lompakosta. Se hyväksytään erikseen, erillään muiden kanssa vaihdetuista viesteistä."
   },
   "promptHideRawMessage": {
     "message": "Piilota raakadata"

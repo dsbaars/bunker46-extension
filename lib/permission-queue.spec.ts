@@ -465,4 +465,13 @@ describe('permission queue', () => {
       queue.request({ origin: 'https://c.example', method: 'getPublicKey' })
     ).resolves.toBe(false);
   });
+
+  it('keeps future-dated requests out of ordinary groups', () => {
+    expect(groupKeyFor('https://a.example', 'signEvent', 0, 'P', false, 'future')).toBe(
+      'P|https://a.example|signEvent:0|future'
+    );
+    expect(groupKeyFor('https://a.example', 'signEvent', 0, 'P', true, 'future')).toBe(
+      'P|https://a.example|signEvent:0|incognito|future'
+    );
+  });
 });

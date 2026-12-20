@@ -299,6 +299,12 @@
   "method_nip44_decrypt": {
     "message": "NIP-44 Decrypt"
   },
+  "method_nip04_decrypt_self": {
+    "message": "NIP-04 Decrypt (your own data)"
+  },
+  "method_nip44_decrypt_self": {
+    "message": "NIP-44 Decrypt (your own data)"
+  },
   "promptPermissionRequest": {
     "message": "Permission Request"
   },
@@ -313,6 +319,12 @@
   },
   "promptKindWarningEverywhere": {
     "message": "This kind changes data that all your Nostr apps use, such as your profile, follows, relays, wallet or deletions. The effect is not limited to this site."
+  },
+  "promptFutureDatedWarning": {
+    "message": "This event is dated $1, in the future. Until then it can override later updates of the same kind, such as a newer profile, follow list or relay list."
+  },
+  "promptDecryptSelfWarning": {
+    "message": "This decrypts data you encrypted for yourself, such as private lists, drafts or a wallet. It is approved separately from messages with others."
   },
   "promptViewRawMessage": {
     "message": "View raw message"

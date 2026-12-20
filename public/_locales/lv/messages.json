@@ -113,6 +113,12 @@
   "method_nip44_decrypt": {
     "message": "NIP-44 Atšifrēšana"
   },
+  "method_nip04_decrypt_self": {
+    "message": "NIP-04 Atšifrēšana (jūsu pašu dati)"
+  },
+  "method_nip44_decrypt_self": {
+    "message": "NIP-44 Atšifrēšana (jūsu pašu dati)"
+  },
   "method_nip44_encrypt": {
     "message": "NIP-44 Šifrēšana"
   },
@@ -205,6 +211,12 @@
   },
   "promptKindWarningEverywhere": {
     "message": "Šis tips maina datus, ko izmanto visas jūsu Nostr lietotnes, piemēram, profilu, sekotos, relejus, maku vai dzēšanu. Ietekme neaprobežojas ar šo vietni."
+  },
+  "promptFutureDatedWarning": {
+    "message": "Šī notikuma datums ir $1, nākotnē. Līdz tam tas var izspiest vēlākus tā paša veida atjauninājumus, piemēram, jaunāku profilu, sekoto sarakstu vai releju sarakstu."
+  },
+  "promptDecryptSelfWarning": {
+    "message": "Tādējādi tiek atšifrēti dati, ko esat šifrējis sev, piemēram, privāti saraksti, melnraksti vai maks. Tam piekrīt atsevišķi no ziņām ar citiem."
   },
   "promptHideRawMessage": {
     "message": "Paslēpt neapstrādātu ziņojumu"

@@ -113,6 +113,12 @@
   "method_nip44_decrypt": {
     "message": "NIP-44 ontsleutelen"
   },
+  "method_nip04_decrypt_self": {
+    "message": "NIP-04 ontsleutelen (uw eigen gegevens)"
+  },
+  "method_nip44_decrypt_self": {
+    "message": "NIP-44 ontsleutelen (uw eigen gegevens)"
+  },
   "method_nip44_encrypt": {
     "message": "NIP-44 versleutelen"
   },
@@ -205,6 +211,12 @@
   },
   "promptKindWarningEverywhere": {
     "message": "Dit type wijzigt gegevens die al uw Nostr-apps gebruiken, zoals uw profiel, volglijst, relays, wallet of verwijderingen. Het effect blijft niet beperkt tot deze site."
+  },
+  "promptFutureDatedWarning": {
+    "message": "Dit event is gedateerd op $1, in de toekomst. Tot die datum kan het latere wijzigingen van hetzelfde type verdringen, zoals een nieuwer profiel, een nieuwere volglijst of relaylijst."
+  },
+  "promptDecryptSelfWarning": {
+    "message": "Hiermee ontsleutelt u gegevens die u voor uzelf hebt versleuteld, zoals privélijsten, concepten of een wallet. Hiervoor geeft u apart toestemming, los van berichten met anderen."
   },
   "promptHideRawMessage": {
     "message": "Ruwe bericht verbergen"

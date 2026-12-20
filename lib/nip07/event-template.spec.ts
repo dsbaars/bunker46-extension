@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isValidKind, toEventTemplate } from './event-template';
+import { FUTURE_SKEW_SECONDS, isFutureDated, isValidKind, toEventTemplate } from './event-template';
 
 const valid = { kind: 1, created_at: 1700000000, content: 'hi', tags: [['t', 'x']] };
 
@@ -46,5 +46,16 @@ describe('isValidKind', () => {
   it('accepts 0..65535 only', () => {
     expect([0, 1, 65535].every(isValidKind)).toBe(true);
     expect([-1, 65536, 1.5, NaN, '1', 2 ** 53].some(isValidKind)).toBe(false);
+  });
+});
+
+describe('isFutureDated', () => {
+  const now = 1_700_000_000;
+  it('allows for a little clock drift, not more', () => {
+    expect(isFutureDated(now, now)).toBe(false);
+    expect(isFutureDated(now + FUTURE_SKEW_SECONDS, now)).toBe(false);
+    expect(isFutureDated(now + FUTURE_SKEW_SECONDS + 1, now)).toBe(true);
+    expect(isFutureDated(4102444800, now)).toBe(true);
+    expect(isFutureDated(0, now)).toBe(false);
   });
 });

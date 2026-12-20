@@ -116,10 +116,14 @@ export function groupKeyFor(
   method: string,
   eventKind?: number,
   profileId?: string,
-  incognito = false
+  incognito = false,
+  /** Requests that must not share a prompt with ordinary ones, e.g. 'future' (dated ahead). */
+  variant?: string
 ): string {
-  const key = `${profileId ?? ''}|${origin}|${methodKey(method, eventKind)}`;
-  return incognito ? `${key}|incognito` : key;
+  let key = `${profileId ?? ''}|${origin}|${methodKey(method, eventKind)}`;
+  if (incognito) key += '|incognito';
+  if (variant) key += `|${variant}`;
+  return key;
 }
 
 function defaultRequestId(): string {
@@ -155,13 +159,15 @@ export class PermissionQueue {
     incognito?: boolean;
     policy?: GroupPolicy;
     tabId?: number;
+    variant?: string;
   }): Promise<boolean> {
     const key = groupKeyFor(
       input.origin,
       input.method,
       input.eventKind,
       input.profileId,
-      input.incognito
+      input.incognito,
+      input.variant
     );
     // Only pending groups are joinable — never `this.active`, which the user is
     // looking at right now.
