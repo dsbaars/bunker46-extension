@@ -16,6 +16,7 @@ import { nip19 } from 'nostr-tools';
 import QRCode from 'qrcode';
 import { t, getMethodLabel } from '@/lib/i18n';
 import { getPermissionDomains, filterAndPinDomains } from '@/lib/domains';
+import { originFromUrl } from '@/lib/origin';
 import { runRelayUiProbes, type RelayUiProbeStatus } from '@/lib/relay-ui-probe';
 import type { DomainPolicies, ProfileSummary } from './types';
 
@@ -62,6 +63,7 @@ const PROFILE_SWITCH_POLL_MS = 1000;
 const PROFILE_SWITCH_TIMEOUT_MS = 35_000;
 
 const nostrWhitelist = ref<string[]>([]);
+/** Origin of the active tab (`https://example.com`): the key permissions and the whitelist use. */
 const currentTabDomain = ref('');
 
 // Multi-profile state
@@ -95,17 +97,15 @@ const filteredPermissionDomains = computed(() =>
   filterAndPinDomains(permissionDomains.value, permissionSearchQuery.value, currentTabDomain.value)
 );
 
-function isWhitelistOnly(host: string): boolean {
+function isWhitelistOnly(origin: string): boolean {
   return (
-    nostrWhitelist.value.includes(host.toLowerCase()) &&
-    (!permissions.value[host] || Object.keys(permissions.value[host]).length === 0)
+    nostrWhitelist.value.includes(origin) &&
+    (!permissions.value[origin] || Object.keys(permissions.value[origin]).length === 0)
   );
 }
 
 const currentTabIsWhitelisted = computed(() =>
-  currentTabDomain.value
-    ? nostrWhitelist.value.includes(currentTabDomain.value.toLowerCase())
-    : false
+  currentTabDomain.value ? nostrWhitelist.value.includes(currentTabDomain.value) : false
 );
 const extensionIconUrl = chrome.runtime.getURL('icon/48.png');
 
@@ -412,11 +412,8 @@ async function fetchCurrentTabDomain() {
   currentTabDomain.value = '';
   try {
     const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
-    if (tab?.url) {
-      const host = new URL(tab.url).hostname;
-      if (host && !host.startsWith('chrome') && !host.startsWith('edge'))
-        currentTabDomain.value = host;
-    }
+    // Null for browser pages (chrome://, edge://, extension pages) and other non-http(s) tabs.
+    currentTabDomain.value = originFromUrl(tab?.url) ?? '';
   } catch {
     /* ignore */
   }
@@ -800,14 +797,14 @@ function openBunker46() {
 // Permissions
 // ---------------------------------------------------------------------------
 
-async function revokePermission(host: string, method: string) {
+async function revokePermission(origin: string, method: string) {
   try {
-    await chrome.runtime.sendMessage({ type: 'REMOVE_PERMISSION', host, method });
-    const hostPolicies = permissions.value[host];
-    if (hostPolicies) {
-      delete hostPolicies[method];
-      if (Object.keys(hostPolicies).length === 0) {
-        delete permissions.value[host];
+    await chrome.runtime.sendMessage({ type: 'REMOVE_PERMISSION', origin, method });
+    const originPolicies = permissions.value[origin];
+    if (originPolicies) {
+      delete originPolicies[method];
+      if (Object.keys(originPolicies).length === 0) {
+        delete permissions.value[origin];
       }
     }
     toast.success(t('toastPermissionRemoved'));
@@ -816,10 +813,10 @@ async function revokePermission(host: string, method: string) {
   }
 }
 
-async function revokeDomain(host: string) {
+async function revokeDomain(origin: string) {
   try {
-    await chrome.runtime.sendMessage({ type: 'REMOVE_DOMAIN_PERMISSIONS', host });
-    delete permissions.value[host];
+    await chrome.runtime.sendMessage({ type: 'REMOVE_DOMAIN_PERMISSIONS', origin });
+    delete permissions.value[origin];
     toast.success(t('toastDomainRemoved'));
   } catch {
     toast.error(t('toastDomainRemoveFailed'));
@@ -828,27 +825,25 @@ async function revokeDomain(host: string) {
 
 async function addCurrentTabToWhitelist() {
   if (!currentTabDomain.value) await fetchCurrentTabDomain();
-  const host = currentTabDomain.value;
-  if (!host) {
+  const origin = currentTabDomain.value;
+  if (!origin) {
     toast.error(t('toastNoActiveTab'));
     return;
   }
   try {
-    await chrome.runtime.sendMessage({ type: 'ADD_TO_NOSTR_WHITELIST', host });
-    const list = [...nostrWhitelist.value, host.toLowerCase()]
-      .filter((h, i, a) => a.indexOf(h) === i)
-      .sort();
+    await chrome.runtime.sendMessage({ type: 'ADD_TO_NOSTR_WHITELIST', origin });
+    const list = [...nostrWhitelist.value, origin].filter((o, i, a) => a.indexOf(o) === i).sort();
     nostrWhitelist.value = list;
-    toast.success(t('toastAddedToWhitelist', host));
+    toast.success(t('toastAddedToWhitelist', origin));
   } catch (e) {
     toast.error(e instanceof Error ? e.message : t('toastAddDomainFailed'));
   }
 }
 
-async function removeFromWhitelist(host: string) {
+async function removeFromWhitelist(origin: string) {
   try {
-    await chrome.runtime.sendMessage({ type: 'REMOVE_FROM_NOSTR_WHITELIST', host });
-    nostrWhitelist.value = nostrWhitelist.value.filter((h) => h !== host.toLowerCase());
+    await chrome.runtime.sendMessage({ type: 'REMOVE_FROM_NOSTR_WHITELIST', origin });
+    nostrWhitelist.value = nostrWhitelist.value.filter((o) => o !== origin);
     toast.success(t('toastRemovedFromWhitelist'));
   } catch {
     toast.error(t('toastRemoveFromWhitelistFailed'));

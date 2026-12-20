@@ -15,8 +15,16 @@
  * exposed on a site and grants nothing by itself; every request still needs a permission.
  */
 
-import { clearAllPermissions, getPermissions, type DomainPolicies } from '@/lib/permissions';
-import { getProfiles, saveProfiles, type Profile, type ProfilesMap } from '@/lib/profiles';
+import { getPermissions, permissionsStorageKey, type DomainPolicies } from '@/lib/permissions';
+import {
+  STORAGE_KEY_PROFILES,
+  getProfiles,
+  updateProfiles,
+  withProfilesLock,
+  type Profile,
+  type ProfilesMap,
+  type ProfilesMutator,
+} from '@/lib/profiles';
 
 /** The identity the profile's permissions were granted under, or undefined when unknown. */
 export function permissionsIdentityOf(profile: Profile | undefined): string | undefined {
@@ -72,56 +80,59 @@ export function recordPermissionsIdentities(profiles: ProfilesMap): {
 }
 
 /**
- * One-time sweep at startup: record the identity of every connected profile, so the field
- * is in place before a session is ever removed. Idempotent, and only writes when something
- * actually changed.
+ * One-time sweep at startup, under the profiles lock: record the identity of every
+ * connected profile, so the field is in place before a session is ever removed.
+ * Idempotent, and only writes when something actually changed.
  */
 export async function migratePermissionsIdentities(): Promise<void> {
-  const { profiles, changed } = recordPermissionsIdentities(await getProfiles());
-  if (changed) await saveProfiles(profiles);
+  await updateProfiles((profiles) => {
+    const { profiles: recorded, changed } = recordPermissionsIdentities(profiles);
+    if (!changed) return null;
+    Object.assign(profiles, recorded);
+    return true;
+  });
 }
 
-/** Where clearPermissionsOnIdentityChange() reads and writes; injectable for tests. */
-export type IdentityPermissionsStore = {
-  load: (profileId: string) => Promise<{ profile?: Profile; permissions: DomainPolicies }>;
-  clear: (profileId: string) => Promise<void>;
-};
-
-const chromeStore: IdentityPermissionsStore = {
-  load: async (profileId) => ({
-    profile: (await getProfiles())[profileId],
-    permissions: await getPermissions(profileId),
-  }),
-  clear: (profileId) => clearAllPermissions(profileId),
-};
-
 /**
- * Step of a connect into an EXISTING profile, run before its session is written: clears
- * the profile's permissions if `nextSignerPubkey` is not the identity they belong to.
- * Resolves with whether it cleared them.
+ * updateProfiles() for a connect that writes a session into `profileId`: when that session
+ * is not the identity the profile's permissions belong to, the permissions are cleared in
+ * the same write. New profiles have nothing to clear.
  *
- * Ordering: this runs before the session write and before the new signer is installed, so
- * from the moment the new identity is stored no approval given to another identity exists,
- * and no request can be served under one. `isCurrent()` is checked right before the clear
- * is issued (no await in between): an attempt superseded by then clears nothing. One that
- * is superseded after the clear was issued leaves the permissions cleared: that fails
- * safe, costing a re-approval but never granting anything.
+ * One locked step. Under the profiles lock, `mutate` runs synchronously on the freshly read
+ * map and makes the connect's is-current check there; right after it, with no await in
+ * between, the profiles and the cleared permissions go out in a single
+ * chrome.storage.local.set, so both land or neither does. The permissions live under their
+ * own key (`domain_policies_<id>`), outside the map, which is why plain updateProfiles()
+ * cannot write them.
+ *
+ * A connect superseded before its write (mutate returns null) changes nothing. One
+ * superseded after it has written a coherent state, the new session with no approvals
+ * from another identity, which a disconnect or logout queued behind it then handles as
+ * usual.
  */
-export async function clearPermissionsOnIdentityChange(
+export function updateProfilesForConnect<T>(
   profileId: string,
-  nextSignerPubkey: string,
-  isCurrent: () => boolean,
-  store: IdentityPermissionsStore = chromeStore
-): Promise<boolean> {
-  const { profile, permissions } = await store.load(profileId);
-  // A profile that does not exist (yet) has nothing to clear.
-  if (!profile) return false;
-  const clear = shouldClearPermissions({
-    recordedSignerPubkey: permissionsIdentityOf(profile),
-    nextSignerPubkey,
-    permissions,
+  mutate: ProfilesMutator<T>
+): Promise<{ result: T; permissionsCleared: boolean } | null> {
+  return withProfilesLock(async () => {
+    const profiles = await getProfiles();
+    const permissions = await getPermissions(profileId);
+    // Taken before mutate, which may replace or edit the profile in place.
+    const existed = profiles[profileId] !== undefined;
+    const recordedSignerPubkey = permissionsIdentityOf(profiles[profileId]);
+
+    const result = mutate(profiles);
+    if (result === null || result === undefined) return null;
+
+    const nextSignerPubkey = profiles[profileId]?.session?.signerPubkey;
+    const permissionsCleared =
+      existed &&
+      !!nextSignerPubkey &&
+      shouldClearPermissions({ recordedSignerPubkey, nextSignerPubkey, permissions });
+    await chrome.storage.local.set({
+      [STORAGE_KEY_PROFILES]: profiles,
+      ...(permissionsCleared ? { [permissionsStorageKey(profileId)]: {} } : {}),
+    });
+    return { result, permissionsCleared };
   });
-  if (!clear || !isCurrent()) return false;
-  await store.clear(profileId);
-  return true;
 }

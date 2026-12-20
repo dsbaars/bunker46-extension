@@ -1,16 +1,22 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { fakeBrowser } from 'wxt/testing/fake-browser';
 import {
-  clearPermissionsOnIdentityChange,
   migratePermissionsIdentities,
   permissionsIdentityOf,
   recordPermissionsIdentities,
   shouldClearPermissions,
+  updateProfilesForConnect,
   withoutSession,
-  type IdentityPermissionsStore,
 } from './identity-permissions';
 import { checkPermission, getPermissions, setPermission, type DomainPolicies } from './permissions';
-import { getProfiles, saveProfiles, type Profile, type Session } from './profiles';
+import {
+  getProfiles,
+  saveProfiles,
+  updateProfiles,
+  type Profile,
+  type ProfilesMap,
+  type Session,
+} from './profiles';
 
 beforeEach(() => {
   fakeBrowser.reset();
@@ -126,88 +132,112 @@ describe('recordPermissionsIdentities', () => {
   });
 });
 
-describe('clearPermissionsOnIdentityChange', () => {
-  function memoryStore(p: Profile | undefined, permissions: DomainPolicies) {
-    const state = { profile: p, permissions: structuredClone(permissions), clears: 0 };
-    let duringLoad: (() => void) | null = null;
-    const store: IdentityPermissionsStore = {
-      load: async () => {
-        duringLoad?.();
-        return { profile: state.profile, permissions: structuredClone(state.permissions) };
-      },
-      clear: async () => {
-        state.clears++;
-        state.permissions = {};
-      },
+describe('updateProfilesForConnect', () => {
+  const ORIGIN = 'https://example.com';
+  const allow = () => setPermission(ORIGIN, 'getPublicKey', 'allow', undefined, 'P');
+  /** What a connect's mutator does: write the session while the attempt is current. */
+  const connect =
+    (signerPubkey: string, isCurrent: () => boolean = () => true) =>
+    (profiles: ProfilesMap) => {
+      const existing = profiles.P;
+      if (!existing || !isCurrent()) return null;
+      return (profiles.P = { ...existing, session: sessionOf(signerPubkey) });
     };
-    return {
-      store,
-      state,
-      during(run: () => void) {
-        duringLoad = run;
-      },
-    };
-  }
 
   it('reconnecting the same identity keeps the permissions', async () => {
-    const mem = memoryStore(profile({ permissionsSignerPubkey: A }), RULES);
-    expect(await clearPermissionsOnIdentityChange('P', A, () => true, mem.store)).toBe(false);
-    expect(mem.state.permissions).toEqual(RULES);
-  });
-
-  it('a different identity clears them', async () => {
-    const mem = memoryStore(profile({ permissionsSignerPubkey: A }), RULES);
-    expect(await clearPermissionsOnIdentityChange('P', B, () => true, mem.store)).toBe(true);
-    expect(mem.state.permissions).toEqual({});
-  });
-
-  it('an unknown identity with permissions clears them', async () => {
-    const mem = memoryStore(profile(), RULES);
-    expect(await clearPermissionsOnIdentityChange('P', A, () => true, mem.store)).toBe(true);
-    expect(mem.state.clears).toBe(1);
-  });
-
-  it('an unknown identity without permissions does nothing', async () => {
-    const mem = memoryStore(profile(), {});
-    expect(await clearPermissionsOnIdentityChange('P', A, () => true, mem.store)).toBe(false);
-    expect(mem.state.clears).toBe(0);
-  });
-
-  it('a profile that does not exist has nothing to clear', async () => {
-    const mem = memoryStore(undefined, RULES);
-    expect(await clearPermissionsOnIdentityChange('P', B, () => true, mem.store)).toBe(false);
-    expect(mem.state.clears).toBe(0);
-  });
-
-  it('a superseded attempt clears nothing', async () => {
-    const mem = memoryStore(profile({ permissionsSignerPubkey: A }), RULES);
-    expect(await clearPermissionsOnIdentityChange('P', B, () => false, mem.store)).toBe(false);
-    expect(mem.state.permissions).toEqual(RULES);
-  });
-
-  it('an attempt superseded while it reads clears nothing', async () => {
-    const mem = memoryStore(profile({ permissionsSignerPubkey: A }), RULES);
-    const attempt = { current: true };
-    mem.during(() => {
-      attempt.current = false; // e.g. the user switched profiles or disconnected meanwhile
-    });
-    expect(await clearPermissionsOnIdentityChange('P', B, () => attempt.current, mem.store)).toBe(
-      false
-    );
-    expect(mem.state.permissions).toEqual(RULES);
-  });
-
-  it('uses chrome.storage by default', async () => {
     await saveProfiles({ P: profile({ permissionsSignerPubkey: A }) });
-    await setPermission('example.com', 'getPublicKey', 'allow', undefined, 'P');
-    await setPermission('other.com', 'getPublicKey', 'allow', undefined, 'Q');
+    await allow();
+    const write = await updateProfilesForConnect('P', connect(A));
+    expect(write?.permissionsCleared).toBe(false);
+    expect(await checkPermission(ORIGIN, 'getPublicKey', undefined, 'P')).toBe('allow');
+    expect((await getProfiles()).P!.session?.signerPubkey).toBe(A);
+  });
 
-    expect(await clearPermissionsOnIdentityChange('P', A, () => true)).toBe(false);
-    expect(await checkPermission('example.com', 'getPublicKey', undefined, 'P')).toBe('allow');
-
-    expect(await clearPermissionsOnIdentityChange('P', B, () => true)).toBe(true);
+  it('another identity clears them in the same storage write as the session', async () => {
+    await saveProfiles({ P: profile({ permissionsSignerPubkey: A }) });
+    await allow();
+    const set = vi.spyOn(chrome.storage.local, 'set');
+    const write = await updateProfilesForConnect('P', connect(B));
+    expect(write?.permissionsCleared).toBe(true);
+    expect(write?.result.session?.signerPubkey).toBe(B);
+    expect(set).toHaveBeenCalledTimes(1);
+    expect(Object.keys(set.mock.calls[0]![0] as object).sort()).toEqual([
+      'domain_policies_P',
+      'profiles',
+    ]);
     expect(await getPermissions('P')).toEqual({});
-    // Another profile's permissions are untouched.
-    expect(await checkPermission('other.com', 'getPublicKey', undefined, 'Q')).toBe('allow');
+    expect((await getProfiles()).P!.session?.signerPubkey).toBe(B);
+    set.mockRestore();
+  });
+
+  it('an unknown identity with permissions clears them (fails safe)', async () => {
+    await saveProfiles({ P: profile() });
+    await allow();
+    expect((await updateProfilesForConnect('P', connect(A)))?.permissionsCleared).toBe(true);
+    expect(await getPermissions('P')).toEqual({});
+  });
+
+  it('an unknown identity without permissions writes only the session', async () => {
+    await saveProfiles({ P: profile() });
+    const set = vi.spyOn(chrome.storage.local, 'set');
+    expect((await updateProfilesForConnect('P', connect(A)))?.permissionsCleared).toBe(false);
+    expect(Object.keys(set.mock.calls[0]![0] as object)).toEqual(['profiles']);
+    set.mockRestore();
+  });
+
+  it('a new profile has nothing to clear', async () => {
+    const write = await updateProfilesForConnect('P', (profiles) => {
+      return (profiles.P = profile({ session: sessionOf(B) }));
+    });
+    expect(write?.permissionsCleared).toBe(false);
+  });
+
+  it('a superseded attempt writes and clears nothing', async () => {
+    await saveProfiles({ P: profile({ permissionsSignerPubkey: A }) });
+    await allow();
+    expect(
+      await updateProfilesForConnect(
+        'P',
+        connect(B, () => false)
+      )
+    ).toBeNull();
+    expect(await checkPermission(ORIGIN, 'getPublicKey', undefined, 'P')).toBe('allow');
+    expect((await getProfiles()).P!.session).toBeUndefined();
+  });
+
+  it('a disconnect queued before the connect makes it superseded: nothing cleared', async () => {
+    await saveProfiles({ P: profile({ session: sessionOf(A) }) });
+    await allow();
+    const attempt = { current: true };
+    const disconnect = updateProfiles((profiles) => {
+      attempt.current = false; // DISCONNECT moves the generation on, then clears the session
+      return (profiles.P = withoutSession(profiles.P!));
+    });
+    const write = updateProfilesForConnect(
+      'P',
+      connect(B, () => attempt.current)
+    );
+    await disconnect;
+    expect(await write).toBeNull();
+    expect(await checkPermission(ORIGIN, 'getPublicKey', undefined, 'P')).toBe('allow');
+    expect((await getProfiles()).P).toEqual(profile({ permissionsSignerPubkey: A }));
+  });
+
+  it('a disconnect queued behind the connect runs after it and records the new identity', async () => {
+    await saveProfiles({ P: profile({ permissionsSignerPubkey: A }) });
+    await allow();
+    const write = updateProfilesForConnect('P', connect(B));
+    const disconnect = updateProfiles((profiles) => (profiles.P = withoutSession(profiles.P!)));
+    expect((await write)?.permissionsCleared).toBe(true);
+    await disconnect;
+    expect((await getProfiles()).P).toEqual(profile({ permissionsSignerPubkey: B }));
+    expect(await getPermissions('P')).toEqual({});
+  });
+
+  it("does not touch another profile's permissions", async () => {
+    await saveProfiles({ P: profile({ permissionsSignerPubkey: A }) });
+    await setPermission(ORIGIN, 'getPublicKey', 'allow', undefined, 'Q');
+    await updateProfilesForConnect('P', connect(B));
+    expect(await checkPermission(ORIGIN, 'getPublicKey', undefined, 'Q')).toBe('allow');
   });
 });
