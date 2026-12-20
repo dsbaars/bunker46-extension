@@ -82,4 +82,36 @@ test.describe('Multiple profiles', () => {
     await page.getByTitle('Switch profile').click();
     await expect(page.getByRole('button', { name: 'Add another connection' })).toBeVisible();
   });
+
+  test('profiles with the same name are told apart by their npub', async ({
+    page,
+    extensionId,
+  }) => {
+    await page.goto(`chrome-extension://${extensionId}/popup.html`);
+    await seedMultiProfileWithOneProfile(page);
+    // Unreachable relays: the sessions stay disconnected.
+    const session = (pubkey: string) => ({ signerPubkey: pubkey, relays: ['ws://127.0.0.1:9'] });
+    await page.evaluate(
+      async ({ a, b }) => {
+        await chrome.storage.local.set({
+          profiles: {
+            A: { id: 'A', name: 'Alice', clientSecretHex: '1'.repeat(64), session: a },
+            // A copied name with a hidden character and a direction override in it.
+            B: { id: 'B', name: 'Al\u200bice\u202e', clientSecretHex: '2'.repeat(64), session: b },
+          },
+          activeProfileId: 'A',
+        });
+      },
+      { a: session('aa'.repeat(32)), b: session('bb'.repeat(32)) }
+    );
+    await page.goto(`chrome-extension://${extensionId}/popup.html`);
+    await page.getByTitle('Switch profile').click();
+    const npubs = page.getByTestId('profile-npub');
+    await expect(npubs).toHaveCount(2);
+    const [first, second] = await npubs.allTextContents();
+    expect(first).not.toBe(second);
+    // The copied name is shown cleaned, so it reads the same, and only the npub differs.
+    const body = await page.locator('body').innerText();
+    expect(body).not.toMatch(/[\u200b\u202e]/);
+  });
 });
