@@ -33,6 +33,16 @@ export default defineConfig({
     permissions:
       browser === 'firefox' ? ['storage', 'tabs'] : ['storage', 'tabs', 'windows', 'scripting'],
     ...(browser !== 'firefox' && { host_permissions: ['<all_urls>'] }),
+    // Extension pages load images only from the extension or data: URLs: profile pictures are
+    // fetched once by the background (lib/avatar.ts), not on every popup open. No default-src
+    // or connect-src: the background is an extension page too and needs its relay sockets.
+    // Firefox's default policy upgrades insecure requests; a custom one must say so itself.
+    content_security_policy: {
+      extension_pages:
+        browser === 'firefox'
+          ? "script-src 'self'; object-src 'self'; img-src 'self' data:; upgrade-insecure-requests"
+          : "script-src 'self'; object-src 'self'; img-src 'self' data:",
+    },
     ...(browser === 'firefox' && {
       browser_specific_settings: {
         gecko: {

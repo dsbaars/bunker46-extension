@@ -12,6 +12,8 @@ import { KIND0_FALLBACK_RELAYS, NIP46_APP_NAME, PURPLE_PAGES_RELAY } from '@/lib
 import { getNostrConnectRelays } from '@/lib/nostrconnect-relays';
 import { relayPoliciesFromEvent, type RelayPolicies } from '@/lib/nip65';
 import { allowedRelayUrls } from '@/lib/relay-url';
+import { revealInvisible } from '@/lib/reveal-invisible';
+import { fetchAvatarDataUrl } from '@/lib/avatar';
 import { normalizeBunker46BaseUrl } from '@/lib/bunker46-url';
 import {
   checkPermission,
@@ -223,7 +225,12 @@ async function clearProfileSession(profileId: string): Promise<void> {
     if (!existing) return null;
     // Remembers the session's identity: a later connect to another one clears the
     // profile's permissions instead of carrying them over (lib/identity-permissions.ts).
-    return (profiles[profileId] = withoutSession(existing));
+    // A fresh client key: the old one stays authorized in the bunker until the user revokes
+    // it there, and must not be reused for the next connection, maybe to another bunker.
+    return (profiles[profileId] = {
+      ...withoutSession(existing),
+      clientSecretHex: generateNewClientSecret().hex,
+    });
   });
   if (!cleared) return;
   if (profileId === activeProfileId) {
@@ -518,8 +525,7 @@ function formatBunkerConnectionError(e: unknown, relays: string[]): string {
     if (inner.length > 0) {
       const lines = inner.map((err, i) => {
         const host = (urls[i] ?? `#${i + 1}`).replace(/^wss:\/\//i, '').replace(/^ws:\/\//i, '');
-        const msg = err instanceof Error ? err.message : String(err);
-        return `${host}: ${msg}`;
+        return `${host} said "${relayText(err instanceof Error ? err.message : String(err))}"`;
       });
       return (
         `Signer did not acknowledge the connect request on any relay ` +
@@ -527,8 +533,18 @@ function formatBunkerConnectionError(e: unknown, relays: string[]): string {
       );
     }
   }
-  if (e instanceof Error) return e.message;
-  return typeof e === 'string' ? e : 'Connection failed';
+  if (e instanceof Error) return relayText(e.message, 200);
+  return typeof e === 'string' ? relayText(e, 200) : 'Connection failed';
+}
+
+/**
+ * Text a relay or the bunker chose, as the popup may show it: invisible and control
+ * characters made visible, and cut short, so it cannot pass for the extension's own words.
+ */
+function relayText(text: string, max = 80): string {
+  // eslint-disable-next-line no-control-regex
+  const visible = revealInvisible(text.replace(/[\u0000-\u001f\u007f-\u009f]/g, ' ')).trim();
+  return visible.length > max ? `${visible.slice(0, max)}…` : visible;
 }
 
 function logBunkerFailure(phase: string, e: unknown, relays: string[]): void {
@@ -598,24 +614,17 @@ async function fetchKind0ForProfile(
       name = nip05.includes('@') ? nip05.split('@')[0] : nip05;
     }
 
-    let picture: string | undefined;
-    if (
-      typeof metadata.picture === 'string' &&
-      (metadata.picture.startsWith('https://') || metadata.picture.startsWith('http://'))
-    ) {
-      picture = metadata.picture;
-    }
-
-    if (name === undefined && picture === undefined) return;
+    // Fetched once here and kept as a data: URL; extension pages load no remote images
+    // (lib/avatar.ts). Without a usable picture the stored one is dropped as well.
+    const picture = await fetchAvatarDataUrl(metadata.picture);
 
     const updated = await updateProfiles((profiles) => {
       const existing = profiles[profileId];
       if (!existing) return null;
-      return (profiles[profileId] = {
-        ...existing,
-        ...(name !== undefined ? { name } : {}),
-        ...(picture !== undefined ? { picture } : {}),
-      });
+      const next: Profile = { ...existing, ...(name !== undefined ? { name } : {}) };
+      if (picture) next.picture = picture;
+      else delete next.picture;
+      return (profiles[profileId] = next);
     });
     if (updated && profileId === activeProfileId) {
       activeProfile = updated;
@@ -990,8 +999,18 @@ function randomNostrConnectSecret(): string {
  * Start connecting via nostrconnect: generate a URI, show it as QR/copy;
  * wait for bunker to connect in the background and persist session when done.
  */
+/**
+ * The nostrconnect pairing waiting for a bunker, if any. Cancel (CANCEL_NOSTRCONNECT) aborts
+ * it, and so does starting another: otherwise whoever answered with the URI's one-time secret
+ * within the timeout would still become the remote signer of an activated profile.
+ */
+let nostrConnectPairing: AbortController | null = null;
+
 function startNostrConnectConnection(opts?: { asNewProfile?: boolean }): Promise<{ uri: string }> {
   return (async () => {
+    nostrConnectPairing?.abort();
+    const pairing = new AbortController();
+    nostrConnectPairing = pairing;
     // Captured before the first await; see connectWithBunkerUri. The bunker may answer up
     // to 30 s later, after the user switched profiles, disconnected or logged out.
     const ticket = signerSlot.ticket();
@@ -1035,65 +1054,81 @@ function startNostrConnectConnection(opts?: { asNewProfile?: boolean }): Promise
     });
 
     const stillCurrent = () =>
-      signerSlot.isCurrent(ticket) && (createNew || activeProfileId === profileId);
+      !pairing.signal.aborted &&
+      signerSlot.isCurrent(ticket) &&
+      (createNew || activeProfileId === profileId);
 
-    // Wait for bunker to connect in the background; create/persist profile only on success
-    BunkerSigner.fromURI(clientSecretBytesVal, uri, { pool }, BUNKER_CONNECT_TIMEOUT_MS).then(
-      async (signer) => {
-        let installed = false;
-        try {
-          const signerPubkey = await signer.getPublicKey();
-          const session: Session = {
-            signerPubkey,
-            relays: signer.bp.relays,
-            // toBunkerURL() embeds bp.secret; the one-time token is not persisted.
-            bunkerUri: stripBunkerUriSecret(toBunkerURL(signer.bp)),
-          };
-          const connected: ConnectedSigner = { signer, pool, profileId, signerPubkey };
+    // Wait for bunker to connect in the background; create/persist profile only on success.
+    // Cancelling, or the usual timeout, ends the wait.
+    const signal = AbortSignal.any([
+      pairing.signal,
+      AbortSignal.timeout(BUNKER_CONNECT_TIMEOUT_MS),
+    ]);
+    BunkerSigner.fromURI(clientSecretBytesVal, uri, { pool }, signal)
+      .then(
+        async (signer) => {
+          let installed = false;
+          try {
+            const signerPubkey = await signer.getPublicKey();
+            const session: Session = {
+              signerPubkey,
+              relays: signer.bp.relays,
+              // toBunkerURL() embeds bp.secret; the one-time token is not persisted.
+              bunkerUri: stripBunkerUriSecret(toBunkerURL(signer.bp)),
+            };
+            const connected: ConnectedSigner = { signer, pool, profileId, signerPubkey };
 
-          if (createNew) {
-            // The bunker approved this new client, so the profile is kept even when the
-            // user moved on meanwhile; it just does not take over from what they chose.
-            // Written behind the profiles lock, so it cannot write back a map read before
-            // a logout cleared the active profile's session.
-            const created: Profile = { id: profileId, clientSecretHex, session };
-            await updateProfiles((profiles) => (profiles[profileId] = created));
-            if (!stillCurrent()) {
+            // Cancelled while the bunker was answering: nothing is created or bound.
+            if (pairing.signal.aborted) {
               await disposeSigner(signer, pool);
               return;
             }
-            activeProfileId = profileId;
-            activeProfile = created;
-            installed = await signerSlot.replace(ticket, connected);
-            if (!installed) return;
-            await setActiveProfileId(profileId);
-          } else {
-            // An existing profile's session is not written back after a switch,
-            // disconnect or logout: that would undo what the user just did. A disconnect
-            // or logout arriving during the write is queued behind it and clears it.
-            const written = await persistProfileSession(profileId, session, stillCurrent);
-            if (!written || !stillCurrent()) {
-              await disposeSigner(signer, pool);
-              return;
+            if (createNew) {
+              // The bunker approved this new client, so the profile is kept even when the
+              // user moved on meanwhile; it just does not take over from what they chose.
+              // Written behind the profiles lock, so it cannot write back a map read before
+              // a logout cleared the active profile's session.
+              const created: Profile = { id: profileId, clientSecretHex, session };
+              await updateProfiles((profiles) => (profiles[profileId] = created));
+              if (!stillCurrent()) {
+                await disposeSigner(signer, pool);
+                return;
+              }
+              activeProfileId = profileId;
+              activeProfile = created;
+              installed = await signerSlot.replace(ticket, connected);
+              if (!installed) return;
+              await setActiveProfileId(profileId);
+            } else {
+              // An existing profile's session is not written back after a switch,
+              // disconnect or logout: that would undo what the user just did. A disconnect
+              // or logout arriving during the write is queued behind it and clears it.
+              const written = await persistProfileSession(profileId, session, stillCurrent);
+              if (!written || !stillCurrent()) {
+                await disposeSigner(signer, pool);
+                return;
+              }
+              installed = await signerSlot.replace(ticket, connected);
+              if (!installed) return;
+              if (written.permissionsCleared) notePermissionsCleared(profileId);
             }
-            installed = await signerSlot.replace(ticket, connected);
-            if (!installed) return;
-            if (written.permissionsCleared) notePermissionsCleared(profileId);
+
+            invalidateRelayAuthProbeCache();
+            void fetchKind0ForProfile(profileId, signerPubkey, signer.bp.relays);
+          } catch {
+            // Once installed, the slot owns the signer; otherwise close what was opened.
+            if (!installed) await disposeSigner(signer, pool);
           }
-
-          invalidateRelayAuthProbeCache();
-          void fetchKind0ForProfile(profileId, signerPubkey, signer.bp.relays);
-        } catch {
-          // Once installed, the slot owns the signer; otherwise close what was opened.
-          if (!installed) await disposeSigner(signer, pool);
+        },
+        () => {
+          // Timed out, cancelled or closed. Popup may poll GET_SESSION; no need to surface it
+          // here, but the pool's relay sockets must not outlive the attempt.
+          pool.destroy();
         }
-      },
-      () => {
-        // Timed out or closed. Popup may poll GET_SESSION; no need to surface it here,
-        // but the pool's relay sockets must not outlive the attempt.
-        pool.destroy();
-      }
-    );
+      )
+      .finally(() => {
+        if (nostrConnectPairing === pairing) nostrConnectPairing = null;
+      });
 
     return { uri };
   })();
@@ -1233,6 +1268,7 @@ const PRIVILEGED_MESSAGE_TYPES = new Set([
   'RECONNECT',
   'CONNECT_BUNKER_URI',
   'CONNECT_VIA_NOSTRCONNECT',
+  'CANCEL_NOSTRCONNECT',
   'GET_PROFILES',
   'SWITCH_PROFILE',
   'REMOVE_PROFILE',
@@ -1457,6 +1493,12 @@ chrome.runtime.onMessage.addListener(
 
       if (msg.type === 'CONNECT_BUNKER_URI' && msg.uri) {
         return await connectWithBunkerUri(msg.uri, { asNewProfile: msg.asNewProfile });
+      }
+
+      if (msg.type === 'CANCEL_NOSTRCONNECT') {
+        nostrConnectPairing?.abort();
+        nostrConnectPairing = null;
+        return {};
       }
 
       if (msg.type === 'CONNECT_VIA_NOSTRCONNECT') {

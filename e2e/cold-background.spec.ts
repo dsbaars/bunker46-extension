@@ -79,6 +79,9 @@ test('Log out lands when its message wakes the background', async ({ page, exten
     chrome.storage.local.get(['profiles', 'domain_policies_P', 'privacyModeWhitelist_P'])
   );
   expect(stored.profiles.P.session).toBeUndefined();
+  // A fresh client key: the old one may still be authorized in the bunker.
+  expect(stored.profiles.P.clientSecretHex).toMatch(/^[0-9a-f]{64}$/);
+  expect(stored.profiles.P.clientSecretHex).not.toBe('ab'.repeat(32));
   expect(stored.domain_policies_P ?? {}).toEqual({});
   expect(stored.privacyModeWhitelist_P ?? []).toEqual([]);
 });
