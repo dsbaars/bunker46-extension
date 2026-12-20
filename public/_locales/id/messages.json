@@ -218,6 +218,36 @@
   "promptDecryptSelfWarning": {
     "message": "Ini mendekripsi data yang Anda enkripsi untuk diri sendiri, seperti daftar pribadi, draf, atau dompet. Persetujuannya terpisah dari pesan dengan orang lain."
   },
+  "handoffTitle": {
+    "message": "Permintaan koneksi"
+  },
+  "handoffWantsToConnect": {
+    "message": "ingin menghubungkan aplikasi ke penanda tangan Anda"
+  },
+  "handoffClaimedApp": {
+    "message": "Situs menyebut aplikasinya"
+  },
+  "handoffUnnamed": {
+    "message": "Tidak ada nama"
+  },
+  "handoffUrlMismatch": {
+    "message": "Situs web ini bukan situs yang meminta."
+  },
+  "handoffPerms": {
+    "message": "Izin yang diminta"
+  },
+  "handoffRelays": {
+    "message": "Relay"
+  },
+  "handoffOpensIn": {
+    "message": "Dibuka di"
+  },
+  "handoffOpen": {
+    "message": "Buka di Bunker46"
+  },
+  "handoffExpired": {
+    "message": "Permintaan ini sudah tidak berlaku. Klik tautan di situs lagi."
+  },
   "promptHideRawMessage": {
     "message": "Sembunyikan pesan mentah"
   },

@@ -218,6 +218,36 @@
   "promptDecryptSelfWarning": {
     "message": "Ez olyan adatokat fejt vissza, amelyeket saját magának titkosított, például privát listákat, piszkozatokat vagy pénztárcát. Ezt a másokkal folytatott üzenetektől külön kell jóváhagyni."
   },
+  "handoffTitle": {
+    "message": "Csatlakozási kérelem"
+  },
+  "handoffWantsToConnect": {
+    "message": "egy alkalmazást szeretne az aláírójához csatlakoztatni"
+  },
+  "handoffClaimedApp": {
+    "message": "A webhely így nevezi az alkalmazást"
+  },
+  "handoffUnnamed": {
+    "message": "Nincs megadva név"
+  },
+  "handoffUrlMismatch": {
+    "message": "Ez a webhely nem az, amelyik kér."
+  },
+  "handoffPerms": {
+    "message": "Kért engedélyek"
+  },
+  "handoffRelays": {
+    "message": "Relék"
+  },
+  "handoffOpensIn": {
+    "message": "Megnyílik itt"
+  },
+  "handoffOpen": {
+    "message": "Megnyitás a Bunker46-ban"
+  },
+  "handoffExpired": {
+    "message": "Ez a kérelem már nem érvényes. Kattintson újra a webhelyen lévő hivatkozásra."
+  },
   "promptHideRawMessage": {
     "message": "Nyers üzenet elrejtése"
   },

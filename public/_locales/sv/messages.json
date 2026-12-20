@@ -218,6 +218,36 @@
   "promptDecryptSelfWarning": {
     "message": "Det här dekrypterar data som du har krypterat åt dig själv, till exempel privata listor, utkast eller en plånbok. Det godkänns separat från meddelanden med andra."
   },
+  "handoffTitle": {
+    "message": "Anslutningsbegäran"
+  },
+  "handoffWantsToConnect": {
+    "message": "vill ansluta en app till din signerare"
+  },
+  "handoffClaimedApp": {
+    "message": "Webbplatsen kallar appen"
+  },
+  "handoffUnnamed": {
+    "message": "Inget namn angivet"
+  },
+  "handoffUrlMismatch": {
+    "message": "Den här webbplatsen är inte den som frågar."
+  },
+  "handoffPerms": {
+    "message": "Behörigheter som begärs"
+  },
+  "handoffRelays": {
+    "message": "Reläer"
+  },
+  "handoffOpensIn": {
+    "message": "Öppnas i"
+  },
+  "handoffOpen": {
+    "message": "Öppna i Bunker46"
+  },
+  "handoffExpired": {
+    "message": "Den här begäran gäller inte längre. Klicka på länken på webbplatsen igen."
+  },
   "promptHideRawMessage": {
     "message": "Dölj råmeddelande"
   },

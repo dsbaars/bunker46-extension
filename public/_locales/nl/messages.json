@@ -218,6 +218,36 @@
   "promptDecryptSelfWarning": {
     "message": "Hiermee ontsleutelt u gegevens die u voor uzelf hebt versleuteld, zoals privélijsten, concepten of een wallet. Hiervoor geeft u apart toestemming, los van berichten met anderen."
   },
+  "handoffTitle": {
+    "message": "Koppelverzoek"
+  },
+  "handoffWantsToConnect": {
+    "message": "wil een app koppelen aan uw ondertekenaar"
+  },
+  "handoffClaimedApp": {
+    "message": "De site noemt de app"
+  },
+  "handoffUnnamed": {
+    "message": "Geen naam opgegeven"
+  },
+  "handoffUrlMismatch": {
+    "message": "Deze website is niet de site die het vraagt."
+  },
+  "handoffPerms": {
+    "message": "Gevraagde rechten"
+  },
+  "handoffRelays": {
+    "message": "Relays"
+  },
+  "handoffOpensIn": {
+    "message": "Opent in"
+  },
+  "handoffOpen": {
+    "message": "Openen in Bunker46"
+  },
+  "handoffExpired": {
+    "message": "Dit verzoek is niet meer geldig. Klik nogmaals op de link op de site."
+  },
   "promptHideRawMessage": {
     "message": "Ruwe bericht verbergen"
   },

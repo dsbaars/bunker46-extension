@@ -218,6 +218,36 @@
   "promptDecryptSelfWarning": {
     "message": "Bu, kendiniz için şifrelediğiniz verilerin şifresini çözer; örneğin özel listeler, taslaklar veya bir cüzdan. Buna başkalarıyla olan mesajlardan ayrı olarak onay verilir."
   },
+  "handoffTitle": {
+    "message": "Bağlantı isteği"
+  },
+  "handoffWantsToConnect": {
+    "message": "imzalayıcınıza bir uygulama bağlamak istiyor"
+  },
+  "handoffClaimedApp": {
+    "message": "Site uygulamayı şöyle adlandırıyor"
+  },
+  "handoffUnnamed": {
+    "message": "Ad belirtilmemiş"
+  },
+  "handoffUrlMismatch": {
+    "message": "Bu web sitesi isteği yapan site değil."
+  },
+  "handoffPerms": {
+    "message": "İstediği izinler"
+  },
+  "handoffRelays": {
+    "message": "Röleler"
+  },
+  "handoffOpensIn": {
+    "message": "Şurada açılır"
+  },
+  "handoffOpen": {
+    "message": "Bunker46'da aç"
+  },
+  "handoffExpired": {
+    "message": "Bu istek artık geçerli değil. Sitedeki bağlantıya yeniden tıklayın."
+  },
   "promptHideRawMessage": {
     "message": "Ham mesajı gizle"
   },

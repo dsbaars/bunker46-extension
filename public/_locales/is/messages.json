@@ -218,6 +218,36 @@
   "promptDecryptSelfWarning": {
     "message": "Þetta afkóðar gögn sem þú dulkóðaðir fyrir sjálfan þig, svo sem einkalista, drög eða veski. Þetta er samþykkt sérstaklega, aðskilið frá skilaboðum við aðra."
   },
+  "handoffTitle": {
+    "message": "Tengingarbeiðni"
+  },
+  "handoffWantsToConnect": {
+    "message": "vill tengja forrit við undirritarann þinn"
+  },
+  "handoffClaimedApp": {
+    "message": "Vefurinn kallar forritið"
+  },
+  "handoffUnnamed": {
+    "message": "Ekkert nafn gefið"
+  },
+  "handoffUrlMismatch": {
+    "message": "Þessi vefur er ekki sá sem biður."
+  },
+  "handoffPerms": {
+    "message": "Heimildir sem beðið er um"
+  },
+  "handoffRelays": {
+    "message": "Endurvarpar"
+  },
+  "handoffOpensIn": {
+    "message": "Opnast í"
+  },
+  "handoffOpen": {
+    "message": "Opna í Bunker46"
+  },
+  "handoffExpired": {
+    "message": "Þessi beiðni er ekki lengur gild. Smelltu aftur á tengilinn á vefnum."
+  },
   "promptHideRawMessage": {
     "message": "Fela hráskilaboð"
   },

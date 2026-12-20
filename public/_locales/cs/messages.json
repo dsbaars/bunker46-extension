@@ -218,6 +218,36 @@
   "promptDecryptSelfWarning": {
     "message": "Tím se dešifrují data, která jste zašifrovali sami pro sebe, například soukromé seznamy, koncepty nebo peněženka. Schvaluje se to zvlášť, odděleně od zpráv s ostatními."
   },
+  "handoffTitle": {
+    "message": "Žádost o připojení"
+  },
+  "handoffWantsToConnect": {
+    "message": "chce připojit aplikaci k vašemu podepisovateli"
+  },
+  "handoffClaimedApp": {
+    "message": "Web aplikaci nazývá"
+  },
+  "handoffUnnamed": {
+    "message": "Bez uvedeného názvu"
+  },
+  "handoffUrlMismatch": {
+    "message": "Tento web není ten, který žádá."
+  },
+  "handoffPerms": {
+    "message": "Požadovaná oprávnění"
+  },
+  "handoffRelays": {
+    "message": "Relé"
+  },
+  "handoffOpensIn": {
+    "message": "Otevře se v"
+  },
+  "handoffOpen": {
+    "message": "Otevřít v Bunker46"
+  },
+  "handoffExpired": {
+    "message": "Tato žádost už neplatí. Klikněte na odkaz na webu znovu."
+  },
   "promptHideRawMessage": {
     "message": "Skrýt nezpracovanou zprávu"
   },

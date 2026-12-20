@@ -218,6 +218,36 @@
   "promptDecryptSelfWarning": {
     "message": "Thao tác này giải mã dữ liệu bạn đã mã hóa cho chính mình, chẳng hạn danh sách riêng tư, bản nháp hoặc ví. Quyền này được cấp riêng, tách biệt với tin nhắn với người khác."
   },
+  "handoffTitle": {
+    "message": "Yêu cầu kết nối"
+  },
+  "handoffWantsToConnect": {
+    "message": "muốn kết nối một ứng dụng với người ký của bạn"
+  },
+  "handoffClaimedApp": {
+    "message": "Trang web gọi ứng dụng là"
+  },
+  "handoffUnnamed": {
+    "message": "Không có tên"
+  },
+  "handoffUrlMismatch": {
+    "message": "Trang web này không phải trang đang yêu cầu."
+  },
+  "handoffPerms": {
+    "message": "Quyền được yêu cầu"
+  },
+  "handoffRelays": {
+    "message": "Relay"
+  },
+  "handoffOpensIn": {
+    "message": "Mở trong"
+  },
+  "handoffOpen": {
+    "message": "Mở trong Bunker46"
+  },
+  "handoffExpired": {
+    "message": "Yêu cầu này không còn hợp lệ. Hãy nhấp lại vào liên kết trên trang web."
+  },
   "promptHideRawMessage": {
     "message": "Ẩn tin nhắn thô"
   },

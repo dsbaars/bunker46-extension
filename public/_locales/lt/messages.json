@@ -218,6 +218,36 @@
   "promptDecryptSelfWarning": {
     "message": "Taip iššifruojami duomenys, kuriuos užšifravote sau, pvz., privatūs sąrašai, juodraščiai ar piniginė. Tam pritariama atskirai nuo žinučių su kitais."
   },
+  "handoffTitle": {
+    "message": "Prisijungimo užklausa"
+  },
+  "handoffWantsToConnect": {
+    "message": "nori prijungti programą prie jūsų pasirašytojo"
+  },
+  "handoffClaimedApp": {
+    "message": "Svetainė programą vadina"
+  },
+  "handoffUnnamed": {
+    "message": "Pavadinimas nenurodytas"
+  },
+  "handoffUrlMismatch": {
+    "message": "Ši svetainė nėra ta, kuri prašo."
+  },
+  "handoffPerms": {
+    "message": "Prašomi leidimai"
+  },
+  "handoffRelays": {
+    "message": "Retransliatoriai"
+  },
+  "handoffOpensIn": {
+    "message": "Atsidaro"
+  },
+  "handoffOpen": {
+    "message": "Atidaryti Bunker46"
+  },
+  "handoffExpired": {
+    "message": "Ši užklausa nebegalioja. Dar kartą spustelėkite nuorodą svetainėje."
+  },
   "promptHideRawMessage": {
     "message": "Slėpti neapdorotą žinutę"
   },

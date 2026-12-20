@@ -19,7 +19,7 @@ A **NIP-07 compliant** browser extension that exposes `window.nostr` to web page
 - **Bunker46 URL** — Optional (Settings): set the base URL of your Bunker46 instance; used when you click nostrconnect links or “Get URI from Bunker46” so the extension redirects to your instance.
 - **Custom nostrconnect relays** — Optional (Settings): turn on “Specify nostrconnect relays” and set custom relay URLs for the Nostrconnect QR/URI. With the switch off, the defaults apply (`wss://relay.nip46.com`, `wss://nrs.primal.net`, `wss://bucket.coracle.social`); your list is kept for when you turn it back on.
 - **Full logout** — Disconnect asks for confirmation and then disconnects, clears all permissions, and clears the privacy whitelist (for the active profile) in one step.
-- **nostrconnect:// links** — Clicking nostrconnect links opens your configured Bunker46 instance so you can add or manage connections there.
+- **nostrconnect:// links** — Clicking a nostrconnect link first shows a confirmation with the site the link really came from, next to the app name, website and permissions the link claims (with a warning when the website is not that site). Only after you confirm does it open your configured Bunker46 instance to add the connection there.
 - **Chrome & Firefox** — Built with [WXT](https://wxt.dev); Chrome and Firefox (MV3) builds are supported.
 
 ## Privacy
@@ -69,9 +69,9 @@ Locale files live in `public/_locales/<code>/messages.json`. The extension uses 
 
 **Permission prompt** (when a site requests NIP-07 access):
 
-| Signing a note                                                                                         | Signing a relay login                                                                                    |
-| ------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
-| [![Permission prompt](docs/screenshots/prompt-permission.png)](docs/screenshots/prompt-permission.png) | [![Login warning](docs/screenshots/prompt-login-warning.png)](docs/screenshots/prompt-login-warning.png) |
+| Signing a note                                                                                         | Signing a relay login                                                                                    | Connecting an app (nostrconnect)                                                                                |
+| ------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| [![Permission prompt](docs/screenshots/prompt-permission.png)](docs/screenshots/prompt-permission.png) | [![Login warning](docs/screenshots/prompt-login-warning.png)](docs/screenshots/prompt-login-warning.png) | [![Handoff confirmation](docs/screenshots/handoff-confirmation.png)](docs/screenshots/handoff-confirmation.png) |
 
 ## Installation
 

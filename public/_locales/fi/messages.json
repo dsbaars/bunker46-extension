@@ -218,6 +218,36 @@
   "promptDecryptSelfWarning": {
     "message": "Tämä purkaa salauksen tiedoista, jotka olet salannut itsellesi, kuten yksityisistä listoista, luonnoksista tai lompakosta. Se hyväksytään erikseen, erillään muiden kanssa vaihdetuista viesteistä."
   },
+  "handoffTitle": {
+    "message": "Yhteyspyyntö"
+  },
+  "handoffWantsToConnect": {
+    "message": "haluaa yhdistää sovelluksen allekirjoittajaasi"
+  },
+  "handoffClaimedApp": {
+    "message": "Sivusto kutsuu sovellusta"
+  },
+  "handoffUnnamed": {
+    "message": "Nimeä ei annettu"
+  },
+  "handoffUrlMismatch": {
+    "message": "Tämä verkkosivusto ei ole pyynnön tekijä."
+  },
+  "handoffPerms": {
+    "message": "Pyydetyt oikeudet"
+  },
+  "handoffRelays": {
+    "message": "Releet"
+  },
+  "handoffOpensIn": {
+    "message": "Avautuu"
+  },
+  "handoffOpen": {
+    "message": "Avaa Bunker46:ssa"
+  },
+  "handoffExpired": {
+    "message": "Tämä pyyntö ei ole enää voimassa. Napsauta sivuston linkkiä uudelleen."
+  },
   "promptHideRawMessage": {
     "message": "Piilota raakadata"
   },

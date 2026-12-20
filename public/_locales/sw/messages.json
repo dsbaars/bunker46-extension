@@ -218,6 +218,36 @@
   "promptDecryptSelfWarning": {
     "message": "Hii inasimbua data uliyosimba kwa ajili yako mwenyewe, kama orodha za faragha, rasimu au pochi. Inaidhinishwa kando na ujumbe na watu wengine."
   },
+  "handoffTitle": {
+    "message": "Ombi la muunganisho"
+  },
+  "handoffWantsToConnect": {
+    "message": "inataka kuunganisha programu na msimamizi wako"
+  },
+  "handoffClaimedApp": {
+    "message": "Tovuti inaiita programu"
+  },
+  "handoffUnnamed": {
+    "message": "Hakuna jina lililotolewa"
+  },
+  "handoffUrlMismatch": {
+    "message": "Tovuti hii si ile inayoomba."
+  },
+  "handoffPerms": {
+    "message": "Ruhusa inazoomba"
+  },
+  "handoffRelays": {
+    "message": "Relay"
+  },
+  "handoffOpensIn": {
+    "message": "Inafunguka katika"
+  },
+  "handoffOpen": {
+    "message": "Fungua katika Bunker46"
+  },
+  "handoffExpired": {
+    "message": "Ombi hili halitumiki tena. Bofya kiungo kwenye tovuti tena."
+  },
   "promptHideRawMessage": {
     "message": "Ficha ujumbe ghafi"
   },

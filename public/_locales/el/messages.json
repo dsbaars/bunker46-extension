@@ -218,6 +218,36 @@
   "promptDecryptSelfWarning": {
     "message": "Αυτό αποκρυπτογραφεί δεδομένα που κρυπτογραφήσατε για τον εαυτό σας, όπως ιδιωτικές λίστες, πρόχειρα ή ένα πορτοφόλι. Εγκρίνεται ξεχωριστά από τα μηνύματα με άλλους."
   },
+  "handoffTitle": {
+    "message": "Αίτημα σύνδεσης"
+  },
+  "handoffWantsToConnect": {
+    "message": "θέλει να συνδέσει μια εφαρμογή με τον υπογράφοντά σας"
+  },
+  "handoffClaimedApp": {
+    "message": "Ο ιστότοπος ονομάζει την εφαρμογή"
+  },
+  "handoffUnnamed": {
+    "message": "Δεν δόθηκε όνομα"
+  },
+  "handoffUrlMismatch": {
+    "message": "Αυτός ο ιστότοπος δεν είναι αυτός που κάνει το αίτημα."
+  },
+  "handoffPerms": {
+    "message": "Δικαιώματα που ζητά"
+  },
+  "handoffRelays": {
+    "message": "Αναμεταδότες"
+  },
+  "handoffOpensIn": {
+    "message": "Ανοίγει σε"
+  },
+  "handoffOpen": {
+    "message": "Άνοιγμα στο Bunker46"
+  },
+  "handoffExpired": {
+    "message": "Αυτό το αίτημα δεν ισχύει πλέον. Κάντε ξανά κλικ στον σύνδεσμο στον ιστότοπο."
+  },
   "promptHideRawMessage": {
     "message": "Απόκρυψη ακατέργαστου μηνύματος"
   },

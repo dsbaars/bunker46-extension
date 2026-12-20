@@ -218,6 +218,36 @@
   "promptDecryptSelfWarning": {
     "message": "Tādējādi tiek atšifrēti dati, ko esat šifrējis sev, piemēram, privāti saraksti, melnraksti vai maks. Tam piekrīt atsevišķi no ziņām ar citiem."
   },
+  "handoffTitle": {
+    "message": "Savienojuma pieprasījums"
+  },
+  "handoffWantsToConnect": {
+    "message": "vēlas savienot lietotni ar jūsu parakstītāju"
+  },
+  "handoffClaimedApp": {
+    "message": "Vietne lietotni sauc"
+  },
+  "handoffUnnamed": {
+    "message": "Nosaukums nav norādīts"
+  },
+  "handoffUrlMismatch": {
+    "message": "Šī tīmekļa vietne nav tā, kas pieprasa."
+  },
+  "handoffPerms": {
+    "message": "Pieprasītās atļaujas"
+  },
+  "handoffRelays": {
+    "message": "Releji"
+  },
+  "handoffOpensIn": {
+    "message": "Atveras"
+  },
+  "handoffOpen": {
+    "message": "Atvērt Bunker46"
+  },
+  "handoffExpired": {
+    "message": "Šis pieprasījums vairs nav derīgs. Vietnē vēlreiz noklikšķiniet uz saites."
+  },
   "promptHideRawMessage": {
     "message": "Paslēpt neapstrādātu ziņojumu"
   },

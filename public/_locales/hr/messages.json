@@ -218,6 +218,36 @@
   "promptDecryptSelfWarning": {
     "message": "Time se dešifriraju podaci koje ste šifrirali za sebe, poput privatnih popisa, skica ili novčanika. To se odobrava zasebno, odvojeno od poruka s drugima."
   },
+  "handoffTitle": {
+    "message": "Zahtjev za povezivanje"
+  },
+  "handoffWantsToConnect": {
+    "message": "želi povezati aplikaciju s vašim potpisnikom"
+  },
+  "handoffClaimedApp": {
+    "message": "Stranica aplikaciju naziva"
+  },
+  "handoffUnnamed": {
+    "message": "Naziv nije naveden"
+  },
+  "handoffUrlMismatch": {
+    "message": "Ova web-stranica nije ona koja traži."
+  },
+  "handoffPerms": {
+    "message": "Zatražena dopuštenja"
+  },
+  "handoffRelays": {
+    "message": "Releji"
+  },
+  "handoffOpensIn": {
+    "message": "Otvara se u"
+  },
+  "handoffOpen": {
+    "message": "Otvori u Bunker46"
+  },
+  "handoffExpired": {
+    "message": "Ovaj zahtjev više nije valjan. Ponovno kliknite poveznicu na stranici."
+  },
   "promptHideRawMessage": {
     "message": "Sakrij neobrađenu poruku"
   },

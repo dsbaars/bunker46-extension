@@ -218,6 +218,36 @@
   "promptDecryptSelfWarning": {
     "message": "Така се дешифрират данни, които сте шифровали за себе си, като лични списъци, чернови или портфейл. Това се одобрява отделно от съобщенията с други хора."
   },
+  "handoffTitle": {
+    "message": "Заявка за свързване"
+  },
+  "handoffWantsToConnect": {
+    "message": "иска да свърже приложение с вашия подписващ"
+  },
+  "handoffClaimedApp": {
+    "message": "Сайтът нарича приложението"
+  },
+  "handoffUnnamed": {
+    "message": "Без посочено име"
+  },
+  "handoffUrlMismatch": {
+    "message": "Този уебсайт не е сайтът, който прави заявката."
+  },
+  "handoffPerms": {
+    "message": "Разрешения, които иска"
+  },
+  "handoffRelays": {
+    "message": "Релета"
+  },
+  "handoffOpensIn": {
+    "message": "Отваря се в"
+  },
+  "handoffOpen": {
+    "message": "Отвори в Bunker46"
+  },
+  "handoffExpired": {
+    "message": "Тази заявка вече не е валидна. Щракнете отново върху връзката в сайта."
+  },
   "promptHideRawMessage": {
     "message": "Скрий необработеното съобщение"
   },

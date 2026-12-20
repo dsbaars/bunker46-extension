@@ -218,6 +218,36 @@
   "promptDecryptSelfWarning": {
     "message": "यह उस डेटा को डिक्रिप्ट करता है जिसे आपने अपने लिए एन्क्रिप्ट किया है, जैसे निजी सूचियाँ, ड्राफ़्ट या वॉलेट। इसकी मंज़ूरी दूसरों के साथ संदेशों से अलग दी जाती है।"
   },
+  "handoffTitle": {
+    "message": "कनेक्शन अनुरोध"
+  },
+  "handoffWantsToConnect": {
+    "message": "आपके साइनर से एक ऐप जोड़ना चाहता है"
+  },
+  "handoffClaimedApp": {
+    "message": "साइट ऐप का यह नाम बताती है"
+  },
+  "handoffUnnamed": {
+    "message": "कोई नाम नहीं दिया गया"
+  },
+  "handoffUrlMismatch": {
+    "message": "यह वेबसाइट अनुरोध करने वाली साइट नहीं है।"
+  },
+  "handoffPerms": {
+    "message": "माँगी गई अनुमतियाँ"
+  },
+  "handoffRelays": {
+    "message": "रिले"
+  },
+  "handoffOpensIn": {
+    "message": "यहाँ खुलेगा"
+  },
+  "handoffOpen": {
+    "message": "Bunker46 में खोलें"
+  },
+  "handoffExpired": {
+    "message": "यह अनुरोध अब मान्य नहीं है। साइट पर लिंक पर फिर से क्लिक करें।"
+  },
   "promptHideRawMessage": {
     "message": "रॉ मैसेज छुपाएं"
   },

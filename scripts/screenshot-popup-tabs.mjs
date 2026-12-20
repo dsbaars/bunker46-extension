@@ -66,6 +66,40 @@ async function shootPrompt(context, extensionOrigin, { file, event, collapseRaw 
 }
 
 /**
+ * Screenshot the nostrconnect handoff confirmation. The background's reply to GET_HANDOFF is
+ * stubbed in the page: a link from one site that names another app.
+ */
+async function shootHandoff(context, extensionOrigin) {
+  const page = await context.newPage();
+  await page.addInitScript(
+    (handoff) => {
+      window.close = () => {};
+      chrome.runtime.sendMessage = async (msg) => (msg?.type === 'GET_HANDOFF' ? { handoff } : {});
+    },
+    {
+      origin: 'https://evil.example',
+      request: {
+        clientPubkey: 'a'.repeat(64),
+        relays: ['wss://relay.example.com'],
+        name: 'Primal',
+        url: 'https://primal.net',
+        perms: ['sign_event:1', 'sign_event:22242', 'nip44_encrypt'],
+      },
+      target: 'https://bunker46.example.com',
+    }
+  );
+  await page.setViewportSize({ width: POPUP_WIDTH, height: 640 });
+  await page.goto(`${extensionOrigin}/handoff.html?id=screenshot`);
+  await page.locator('[data-testid="handoff-decisions"][data-armed="true"]').waitFor();
+  await page.mouse.move(0, 0);
+  await page.evaluate(() => document.activeElement?.blur());
+  await page.waitForTimeout(150);
+  await page.locator('#app').screenshot({ path: path.join(outDir, 'handoff-confirmation.png') });
+  console.log('Saved docs/screenshots/handoff-confirmation.png');
+  await page.close();
+}
+
+/**
  * The demo identity shown in the popup screenshots. Its pubkey belongs to no one: it is derived
  * from sha256("bunker46 screenshot demo identity (not a real account)").
  */
@@ -178,6 +212,8 @@ async function main() {
     },
     collapseRaw: true,
   });
+
+  await shootHandoff(context, extensionOrigin);
 
   if (promptOnly) {
     await context.close();
