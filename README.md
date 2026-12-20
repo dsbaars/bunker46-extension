@@ -25,7 +25,7 @@ A **NIP-07 compliant** browser extension that exposes `window.nostr` to web page
 ## Privacy
 
 - **No private key in the browser.** The extension holds only its NIP-46 client key per profile, which your bunker can revoke. Disconnect and Log out replace it with a new one.
-- **Which relays see your pubkey.** The extension talks to your bunker over the relays in its `bunker://` URI. To show your name and picture it asks for your profile (kind 0) on those relays, on `wss://purplepag.es`, and on `wss://relay.primal.net`, `wss://profiles.nostr1.com`, `wss://relay.nos.social` and `wss://directory.yabu.me`. Each of them sees your pubkey and your IP address. Only your own bunker relays receive a NIP-42 login from the extension.
+- **Which relays see your pubkey.** The extension talks to your bunker over the relays in its `bunker://` URI, or the ones your bunker moves the connection to. It only uses `wss://` relays, or `ws://` on this computer, at most 10. To show your name and picture it asks for your profile (kind 0) on those relays, on `wss://purplepag.es`, and on `wss://relay.primal.net`, `wss://profiles.nostr1.com`, `wss://relay.nos.social` and `wss://directory.yabu.me`. Each of them sees your pubkey and your IP address. Only your own bunker relays receive a NIP-42 login from the extension.
 - **getRelays()** reads your relay list (kind 10002) from your bunker relays and `wss://purplepag.es`. It returns nothing when you have none; it never hands sites your bunker relays.
 - **Where the client key is kept.** In the extension's local storage. On Chrome, the scripts the extension runs inside web pages cannot read that storage. Firefox has no such setting, so there a browser exploit inside a web page's process could read the key.
 - **Profile picture.** It is downloaded once when your profile is refreshed (https only) and kept inside the extension, so opening the popup contacts no image host. A redirect to plain http is refused.
@@ -108,7 +108,7 @@ Load the relevant `.output/<target>/` directory (or the zip) as an unpacked exte
 
 ## Project layout
 
-- `entrypoints/` — Background script, content script (NIP-07 bridge + nostrconnect), popup, permission prompt, redirect page.
+- `entrypoints/` — Background script, content script (NIP-07 bridge + nostrconnect), popup, options page, permission prompt, nostrconnect confirmation page (`handoff/`).
 - `public/` — Injected NIP-07 provider script and extension icons.
 - `lib/` — Permissions storage, privacy-mode whitelist, NIP-07 types, hex helpers.
 - `components/ui/` — Vue UI components (shadcn-style).
