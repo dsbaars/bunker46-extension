@@ -42,9 +42,10 @@ export type QueuedRequest = {
 };
 
 export type PermissionGroup = {
-  /** `${profileId}|${host}|${methodKey(method, eventKind)}` — the stored permission scope. */
+  /** `${profileId}|${origin}|${methodKey(method, eventKind)}` — the stored permission scope. */
   key: string;
-  host: string;
+  /** Requesting web origin (scheme, host, port): the scope a stored rule applies to. */
+  origin: string;
   method: string;
   eventKind?: number;
   /** Profile the requests were made under. A rule from this group is stored for it alone. */
@@ -57,7 +58,7 @@ export type PermissionGroup = {
 export type PermissionQueueDeps = {
   /** Stored decision for this scope, or null when the user has to be asked. */
   checkPermission: (
-    host: string,
+    origin: string,
     method: string,
     eventKind?: number,
     profileId?: string
@@ -79,12 +80,12 @@ export type PermissionQueueDeps = {
 export const PERMISSION_COLLECT_MS = 200;
 
 export function groupKeyFor(
-  host: string,
+  origin: string,
   method: string,
   eventKind?: number,
   profileId?: string
 ): string {
-  return `${profileId ?? ''}|${host}|${methodKey(method, eventKind)}`;
+  return `${profileId ?? ''}|${origin}|${methodKey(method, eventKind)}`;
 }
 
 function defaultRequestId(): string {
@@ -110,20 +111,20 @@ export class PermissionQueue {
 
   /** Queue a request; resolves once the user (or a stored rule) decides on its group. */
   request(input: {
-    host: string;
+    origin: string;
     method: string;
     eventKind?: number;
     rawEvent?: unknown;
     profileId?: string;
   }): Promise<boolean> {
-    const key = groupKeyFor(input.host, input.method, input.eventKind, input.profileId);
+    const key = groupKeyFor(input.origin, input.method, input.eventKind, input.profileId);
     // Only pending groups are joinable — never `this.active`, which the user is
     // looking at right now.
     let group = this.groups.get(key);
     if (!group) {
       group = {
         key,
-        host: input.host,
+        origin: input.origin,
         method: input.method,
         eventKind: input.eventKind,
         profileId: input.profileId,
@@ -203,7 +204,7 @@ export class PermissionQueue {
 
         // A rule saved in an earlier prompt may already cover this group.
         const stored = await this.deps.checkPermission(
-          group.host,
+          group.origin,
           group.method,
           group.eventKind,
           group.profileId

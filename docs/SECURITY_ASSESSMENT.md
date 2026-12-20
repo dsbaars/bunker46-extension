@@ -50,29 +50,32 @@
 
 ### 1.2 Entrypoints Map
 
-| Entrypoint     | Path                           | Role                                                                                                                                                                                                                                                                      |
-| -------------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Background     | `entrypoints/background.ts`    | Service worker: profiles, session, NIP-46 signer, permission queue, permission checks, badge, relay probing, message router. `defineBackground()` runs `migrateToProfiles()` + session load/reconnect; `chrome.runtime.onMessage.addListener` registered at top level.    |
-| Content script | `entrypoints/content.ts`       | `defineContentScript({ matches: ['<all_urls>'], runAt: 'document_start' })`. Asks background whether to inject (`SHOULD_INJECT_NOSTR`), injects `nostr-provider.js` via `<script src="...">`, bridges `nip07-request` to background, handles `nostrconnect:` link clicks. |
-| Popup UI       | `entrypoints/popup/`           | Vue 3 SPA: connection, profiles, permissions, relay settings; reads/writes `chrome.storage.local` and sends many message types to background.                                                                                                                             |
-| Options page   | `entrypoints/options/`         | Full-tab mount of the popup's `App.vue` ("maximize"). Same trust level as the popup — an extension page, covered by `isExtensionPage`.                                                                                                                                    |
-| Prompt UI      | `entrypoints/prompt/`          | Vue 3: permission prompt for a _group_ of concurrent requests; reads `groupKey`/`host`/`method` from URL (set by background), sends `GET_PERMISSION_GROUP` and `PERMISSION_RESPONSE`. The group is frozen when the window opens, so the prompt never receives updates.    |
-| Redirect       | `entrypoints/redirect/main.ts` | Extension page: reads `?uri=` (or `?nostrconnect=`), requires `useBunker46 === true`, loads `bunker46BaseUrl` from storage, redirects to `{baseUrl}/connections?import={uri}`.                                                                                            |
+| Entrypoint     | Path                           | Role                                                                                                                                                                                                                                                                                                                                                 |
+| -------------- | ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Background     | `entrypoints/background.ts`    | Service worker: profiles, session, NIP-46 signer, permission queue, permission checks, badge, relay probing, message router. `defineBackground()` runs `migrateToProfiles()` + session load/reconnect; `chrome.runtime.onMessage.addListener` registered at top level.                                                                               |
+| Content script | `entrypoints/content.ts`       | `defineContentScript({ matches: ['<all_urls>'], runAt: 'document_start' })`. Asks background whether to inject (`SHOULD_INJECT_NOSTR`; the message carries no location, the background decides from `sender.url`), injects `nostr-provider.js` via `<script src="...">`, bridges `nip07-request` to background, handles `nostrconnect:` link clicks. |
+| Popup UI       | `entrypoints/popup/`           | Vue 3 SPA: connection, profiles, permissions, relay settings; reads/writes `chrome.storage.local` and sends many message types to background.                                                                                                                                                                                                        |
+| Options page   | `entrypoints/options/`         | Full-tab mount of the popup's `App.vue` ("maximize"). Same trust level as the popup — an extension page, covered by `isExtensionPage`.                                                                                                                                                                                                               |
+| Prompt UI      | `entrypoints/prompt/`          | Vue 3: permission prompt for a _group_ of concurrent requests; reads `groupKey`/`origin`/`method` from URL (set by background), sends `GET_PERMISSION_GROUP` and `PERMISSION_RESPONSE`. The group is frozen when the window opens, so the prompt never receives updates.                                                                             |
+| Redirect       | `entrypoints/redirect/main.ts` | Extension page: reads `?uri=` (or `?nostrconnect=`), requires `useBunker46 === true`, loads `bunker46BaseUrl` from storage, redirects to `{baseUrl}/connections?import={uri}`.                                                                                                                                                                       |
 
 **Unlisted / lib:**
 
 - `lib/profiles.ts` — multi-profile store: per-profile NIP-46 client secret and session, plus the
   one-time `migrateToProfiles()` from the old single-session keys. **Holds the extension's secrets.**
-- `lib/permissions.ts` — per-profile domain policies, including per-kind `signEvent:<kind>` scopes.
+- `lib/origin.ts` — `originFromUrl()` (the http(s) origin of a URL, or null), `isOriginKey()`, and
+  the helpers that re-key hostname entries from earlier versions on `https://<host>`.
+- `lib/permissions.ts` — per-profile policies keyed on origin, including per-kind
+  `signEvent:<kind>` scopes.
 - `lib/permission-queue.ts` — groups concurrent permission requests into one prompt; owns the
   prompt queue and request IDs.
-- `lib/privacy-mode.ts` — privacy mode flag and per-profile injection whitelist.
+- `lib/privacy-mode.ts` — privacy mode flag and per-profile injection whitelist of origins.
 - `lib/nip42-pool.ts`, `lib/resilient-pool.ts` — relay pool that answers NIP-42 `AUTH` challenges by
   signing with the NIP-46 client secret, restricted to an explicit list of authorized relays.
 - `lib/relay-auth-probe.ts`, `lib/relay-auth-probe-cache.ts`, `lib/relay-ui-probe.ts` — relay
   reachability / NIP-42 capability probing, plus its cache.
 - `lib/nostrconnect.ts` — validator for `nostrconnect:` URIs arriving from a web page.
-- `lib/domains.ts` — domain list helpers for the popup's permissions tab (dedupe, filter, pin).
+- `lib/domains.ts` — list helpers for the popup's permissions tab (dedupe, filter, pin origins).
   Display-only; not on the permission-decision path.
 - `lib/constants.ts` — default and fallback relay lists.
 - `lib/hex.ts`, `lib/utils.ts`, `lib/i18n.ts`, `lib/json-highlight.ts` — helpers. `json-highlight.ts`
@@ -87,8 +90,11 @@
 
 - **`defineContentScript()`:** Single content script with `matches: ['<all_urls>']`,
   `runAt: 'document_start'`, `main(ctx)` with `ctx.isValid` check after async. Injection is gated
-  per-host by `SHOULD_INJECT_NOSTR` → `shouldExposeNostrForHost()`
-  ([content.ts:33](../entrypoints/content.ts#L33), [privacy-mode.ts:60](../lib/privacy-mode.ts#L60)).
+  per origin by `SHOULD_INJECT_NOSTR` → `shouldExposeNostrForOrigin()`. The background takes the
+  origin from `sender.url`, not from the message, and answers `inject: false` for anything that is
+  not an http(s) origin; the content script injects only on an explicit `true`
+  ([content.ts:33](../entrypoints/content.ts#L33), [background.ts:1203](../entrypoints/background.ts#L1203),
+  [privacy-mode.ts:63](../lib/privacy-mode.ts#L63)).
 - **`defineBackground()`:** Used for startup (migration, load profile, reconnect); message handling
   is in a top-level `chrome.runtime.onMessage.addListener` (works correctly with WXT).
 - **`browser.*` / `chrome.*`:** Code uses `chrome.*` consistently; no `browser.*` polyfill needed.
@@ -96,8 +102,10 @@
   - `profiles` — map of profiles, each with `clientSecretHex` and optional `session`
     (`signerPubkey`, `relays`, and a `bunkerUri` stored without its one-time `secret`)
   - `activeProfileId`
-  - `domain_policies_<profileId>` — permissions, per profile
-  - `privacyModeWhitelist_<profileId>` — injection whitelist, per profile
+  - `domain_policies_<profileId>` — permissions, per profile, keyed on origin
+  - `privacyModeWhitelist_<profileId>` — injection whitelist, per profile, a list of origins
+  - Entries keyed on a bare hostname (written before origin scoping) are re-keyed on
+    `https://<host>` when first read — see Step 4, "Origin scoping".
   - `privacyMode`, `showNostrBadge`, `nostrConnectRelays`, `useBunker46`, `bunker46BaseUrl`,
     `multiProfileEnabled`, `specifyNostrConnectRelays`
   - **Legacy** (migrated away and deleted by `migrateToProfiles()`): `nip46_session`,
@@ -111,7 +119,7 @@
 - **env.d.ts:** Declares `chrome` with `runtime.sendMessage/getURL/id`, `storage.local`, `windows`,
   `tabs` (partial). No strict typing for message payloads.
 - **Background listener:** `msg` typed as an object with optional `type`, `uri`, `method`, `params`,
-  `host`, `approved`, `decision`, `enabled`, `profileId`, `asNewProfile`, `name`, `relays`.
+  `origin`, `approved`, `decision`, `enabled`, `profileId`, `asNewProfile`, `name`, `relays`.
 - **Sender gating:** `PRIVILEGED_MESSAGE_TYPES` is an explicit allowlist of 20 types that may only
   come from extension pages; `GET_PERMISSION_GROUP` and `PERMISSION_RESPONSE` are further restricted
   to the prompt page ([background.ts:871-913](../entrypoints/background.ts#L871-L913)). The content
@@ -138,14 +146,14 @@
 
 ### 2.2 Content Scripts
 
-| Issue             | Finding                                                                                                                                                                                                                                  |
-| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| DOM XSS           | No `innerHTML`, `document.write`, or `eval()` in content script or provider; safe DOM usage (e.g. `document.createElement`, `appendChild`).                                                                                              |
-| URL matching      | `matches: ['<all_urls>']` — script runs on every page, but provider injection is gated per-host by `SHOULD_INJECT_NOSTR` (privacy mode / whitelist).                                                                                     |
-| Message passing   | Content script only sends `SHOULD_INJECT_NOSTR`, `OPEN_NOSTRCONNECT_URI`, and NIP-07 method types. It cannot send privileged types — they are rejected by sender gating in the background. Origin for NIP-07 is taken from `sender.url`. |
-| Dynamic injection | Provider injected via `script.src = chrome.runtime.getURL('nostr-provider.js')`; URL is extension-controlled, not page-controlled.                                                                                                       |
-| User gestures     | The `nostrconnect:` link handler requires `e.isTrusted`, so a page cannot trigger the handoff with a synthetic click.                                                                                                                    |
-| postMessage       | Content script uses `window.postMessage({ type: 'nip07-response', payload }, '*')`; any page can listen; payload is the response for the page's own request (by design).                                                                 |
+| Issue             | Finding                                                                                                                                                                                                                                                                                                           |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| DOM XSS           | No `innerHTML`, `document.write`, or `eval()` in content script or provider; safe DOM usage (e.g. `document.createElement`, `appendChild`).                                                                                                                                                                       |
+| URL matching      | `matches: ['<all_urls>']` — script runs on every page, but provider injection is gated per origin by `SHOULD_INJECT_NOSTR`: http(s) origins only, and with privacy mode on only whitelisted origins.                                                                                                              |
+| Message passing   | Content script only sends `SHOULD_INJECT_NOSTR`, `OPEN_NOSTRCONNECT_URI`, and NIP-07 method types. It cannot send privileged types — they are rejected by sender gating in the background. The origin for NIP-07 and for the injection decision is taken from `sender.url`; the content script sends no location. |
+| Dynamic injection | Provider injected via `script.src = chrome.runtime.getURL('nostr-provider.js')`; URL is extension-controlled, not page-controlled.                                                                                                                                                                                |
+| User gestures     | The `nostrconnect:` link handler requires `e.isTrusted`, so a page cannot trigger the handoff with a synthetic click.                                                                                                                                                                                             |
+| postMessage       | Content script uses `window.postMessage({ type: 'nip07-response', payload }, '*')`; any page can listen; payload is the response for the page's own request (by design).                                                                                                                                          |
 
 ### 2.3 Background / Service Worker
 
@@ -175,12 +183,12 @@ guessable id to forge. The decision applies only to the request IDs the prompt r
 
 ### 2.5 TypeScript / Data Handling
 
-| Issue                     | Finding                                                                                                                                                                                                                                                                                                                                 |
-| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `any` in message handlers | Message payload typed with optional fields; no `any` on the main handler; `params` is `unknown[]`.                                                                                                                                                                                                                                      |
-| Unsafe casts              | Storage reads use `raw[key] as T` without validation (e.g. `getProfiles()` casts to `ProfilesMap`). Corrupted or attacker-written storage is trusted.                                                                                                                                                                                   |
-| Storage schema            | Policies, whitelist and profiles are plain objects with no schema validation, but host/method keys are guarded: `RESERVED_KEYS` rejects `__proto__`/`constructor`/`prototype`, `isSafeHost()` rejects junk, and methods must be in `NIP07_METHODS` or match `signEvent:<digits>` ([permissions.ts:4-49](../lib/permissions.ts#L4-L49)). |
-| signEvent validation      | `validateSignEventInput()` requires an integer `kind >= 0`, a string `content`, an array `tags` and a numeric `created_at`. It does **not** validate that `tags` elements are `string[]` — see finding 5.                                                                                                                               |
+| Issue                     | Finding                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `any` in message handlers | Message payload typed with optional fields; no `any` on the main handler; `params` is `unknown[]`.                                                                                                                                                                                                                                                                                                                       |
+| Unsafe casts              | Storage reads use `raw[key] as T` without validation (e.g. `getProfiles()` casts to `ProfilesMap`). Corrupted or attacker-written storage is trusted.                                                                                                                                                                                                                                                                    |
+| Storage schema            | Policies, whitelist and profiles are plain objects with no schema validation, but origin/method keys are guarded: `isOriginKey()` accepts only a canonical http(s) origin, which also rules out `__proto__`/`constructor`/`prototype` and junk, and methods must be in `NIP07_METHODS` or match `signEvent:<digits>` ([origin.ts:34-38](../lib/origin.ts#L34-L38), [permissions.ts:4-38](../lib/permissions.ts#L4-L38)). |
+| signEvent validation      | `validateSignEventInput()` requires an integer `kind >= 0`, a string `content`, an array `tags` and a numeric `created_at`. It does **not** validate that `tags` elements are `string[]` — see finding 5.                                                                                                                                                                                                                |
 
 ### 2.6 Redirect Page
 
@@ -269,8 +277,19 @@ Recorded so a later round does not repeat the work.
 
 - **Sender gating.** All 20 privileged types are gated; `isExtensionPage` covers `options.html` too.
   The only ungated types are the three the content script needs.
-- **Group keys.** `groupKeyFor` includes the profile id and the host, and hostnames cannot contain
-  `|`, so neither two origins nor two profiles can ever share a prompt group.
+- **Group keys.** `groupKeyFor` includes the profile id and the origin, and `|` is a forbidden host
+  code point, so it cannot occur in a canonical origin. Neither two origins — including two ports or
+  schemes on one host — nor two profiles can ever share a prompt group.
+- **Origin scoping.** Permissions and the whitelist are keyed on `originFromUrl(sender.url)`:
+  scheme, host and non-default port, http(s) only. `http://localhost:5173` and
+  `http://localhost:8080`, or `http://` and `https://` on one host, are separate scopes, so a rule
+  granted to one is never inherited by another. Opaque origins serialize as `"null"` and would all
+  share one key; they are refused for injection and for NIP-07 calls. Rules and whitelist entries
+  from earlier versions are keyed on the bare hostname; `getPermissions()` and
+  `getNostrWhitelist()` re-key them on `https://<host>` (default port) the first time they are read
+  and write the result back once. Nothing else inherits them — http and other ports are prompted
+  again, which fails safe. Per-kind keys are kept; keys that are not a bare hostname are dropped
+  ([origin.ts](../lib/origin.ts), [permissions.ts:50-62](../lib/permissions.ts#L50-L62)).
 - **Per-kind permissions.** `methodKey` is the single source of truth for both the group key and the
   storage key, so check and store cannot diverge; `isSafeMethodKey` enforces `/^\d+$/` on the kind
   part. No kind-X-via-kind-Y bypass exists.
@@ -305,9 +324,11 @@ Recorded so a later round does not repeat the work.
 - **Injection sinks.** No `v-html`, `insertAdjacentHTML`, `eval` or `new Function` anywhere. All
   `:src` bindings are extension-internal or generated data URIs, except `ProfileAvatar` (finding 3).
 - **Frames.** `all_frames` is not set, so `sender.url` is always the top document — no sub-frame
-  origin confusion. `new URL(...).hostname` is IDNA-punycoded, so homographs show as `xn--…`.
-- **Prompt host display.** The host is shown in full (wrapping, never truncated) with a `title`, so
-  the registrable domain cannot be hidden behind an ellipsis.
+  origin confusion. `new URL(...).origin` is IDNA-punycoded, so homographs show as `xn--…`.
+- **Prompt origin display.** The origin is shown in full — scheme, host and port, wrapping, never
+  truncated, with a `title` — so neither the registrable domain nor the port can be hidden behind an
+  ellipsis. A plain `http://` scheme is shown in red next to an open-lock icon. The icon is
+  `aria-hidden`; screen readers announce the origin text, which already starts with `http://`.
 - **Options page trust model.** Extension-origin document, matched by `isExtensionPage`, and not in
   `web_accessible_resources` — a web page can neither navigate to it nor frame it.
 
@@ -325,7 +346,8 @@ Recorded so a later round does not repeat the work.
 - **Architecture:** Single background service worker, one content script on `<all_urls>`,
   popup/options/prompt/redirect UI; NIP-07 provider in main world via WAR; multi-profile secret
   store; grouped permission prompts.
-- **Strengths:** No DOM XSS; NIP-07 origin taken from `sender.url`; privileged messages gated to
+- **Strengths:** No DOM XSS; NIP-07 origin taken from `sender.url` and scoped to the full origin
+  (scheme, host, port), with opaque origins refused; privileged messages gated to
   extension pages and prompt-only messages gated to `prompt.html`; permission scope derived from the
   prompt window's own URL and applied only to what the prompt showed; prototype-pollution guards on
   permission keys; per-kind permission keys cannot diverge between check and store; NIP-42 signing

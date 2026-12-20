@@ -16,8 +16,8 @@ function makeQueue(kind: PromptHandle['kind'] = 'tab') {
   let nextRequestId = 1;
 
   const queue = new PermissionQueue({
-    checkPermission: async (host, method, eventKind, profileId) =>
-      stored.get(groupKeyFor(host, method, eventKind, profileId)) ?? null,
+    checkPermission: async (origin, method, eventKind, profileId) =>
+      stored.get(groupKeyFor(origin, method, eventKind, profileId)) ?? null,
     openPrompt: async (group) => {
       opened.push(group);
       return { kind, id: nextId++ };
@@ -43,40 +43,42 @@ describe('permission queue with tab prompts', () => {
 
   it('records the tab handle of the prompt showing a group', async () => {
     const { queue, opened } = makeQueue('tab');
-    void queue.request({ host: 'a.com', method: 'getPublicKey' });
+    void queue.request({ origin: 'https://a.com', method: 'getPublicKey' });
     await settle();
     expect(opened[0]!.prompt).toEqual({ kind: 'tab', id: 7 });
   });
 
   it('denies the whole group when the prompt tab is closed', async () => {
     const { queue, opened } = makeQueue('tab');
-    const pending = [1, 2].map(() => queue.request({ host: 'a.com', method: 'getPublicKey' }));
+    const pending = [1, 2].map(() =>
+      queue.request({ origin: 'https://a.com', method: 'getPublicKey' })
+    );
     await settle();
 
     expect(queue.handlePromptClosed({ kind: 'tab', id: opened[0]!.prompt!.id })?.key).toBe(
-      '|a.com|getPublicKey'
+      '|https://a.com|getPublicKey'
     );
     await expect(Promise.all(pending)).resolves.toEqual([false, false]);
   });
 
   it('does not confuse a window with a tab that has the same id', async () => {
     const { queue } = makeQueue('tab');
-    const pending = queue.request({ host: 'a.com', method: 'getPublicKey' });
+    const pending = queue.request({ origin: 'https://a.com', method: 'getPublicKey' });
     await settle();
 
     // Window and tab ids are separate namespaces.
     expect(queue.handlePromptClosed({ kind: 'window', id: 7 })).toBeNull();
-    expect(queue.getGroup('|a.com|getPublicKey')).toBeDefined();
-    queue.resolve('|a.com|getPublicKey', 'allow_once', [
-      ...ids(queue.getGroup('|a.com|getPublicKey')!),
+    expect(queue.getGroup('|https://a.com|getPublicKey')).toBeDefined();
+    queue.resolve('|https://a.com|getPublicKey', 'allow_once', [
+      ...ids(queue.getGroup('|https://a.com|getPublicKey')!),
     ]);
     await expect(pending).resolves.toBe(true);
   });
 
   it('ignores the close of a prompt tab that was already decided', async () => {
     const { queue, opened } = makeQueue('tab');
-    const first = queue.request({ host: 'a.com', method: 'getPublicKey' });
-    void queue.request({ host: 'b.com', method: 'getPublicKey' });
+    const first = queue.request({ origin: 'https://a.com', method: 'getPublicKey' });
+    void queue.request({ origin: 'https://b.com', method: 'getPublicKey' });
     await settle();
 
     const shown = opened[0]!;
@@ -84,7 +86,7 @@ describe('permission queue with tab prompts', () => {
     await settle(0);
     // The background closes the decided tab; that close must not deny the next group.
     expect(queue.handlePromptClosed(shown.prompt!)).toBeNull();
-    expect(queue.getGroup('|b.com|getPublicKey')).toBeDefined();
+    expect(queue.getGroup('|https://b.com|getPublicKey')).toBeDefined();
     await expect(first).resolves.toBe(true);
   });
 });
@@ -100,8 +102,8 @@ describe('permission queue onIdle', () => {
 
   it('fires once the last prompt is decided, not while another one is still to come', async () => {
     const { queue, opened, onIdle } = makeQueue();
-    void queue.request({ host: 'a.com', method: 'getPublicKey' });
-    void queue.request({ host: 'b.com', method: 'getPublicKey' });
+    void queue.request({ origin: 'https://a.com', method: 'getPublicKey' });
+    void queue.request({ origin: 'https://b.com', method: 'getPublicKey' });
     await settle();
     expect(onIdle).not.toHaveBeenCalled();
 
@@ -117,7 +119,7 @@ describe('permission queue onIdle', () => {
 
   it('fires before the decided prompt is closed, so focus returns without a flicker', async () => {
     const { queue, opened, onIdle } = makeQueue();
-    void queue.request({ host: 'a.com', method: 'getPublicKey' });
+    void queue.request({ origin: 'https://a.com', method: 'getPublicKey' });
     await settle();
 
     // Synchronous within resolve(): the background closes the tab right after.
@@ -127,7 +129,7 @@ describe('permission queue onIdle', () => {
 
   it('fires when the prompt is closed without a decision', async () => {
     const { queue, opened, onIdle } = makeQueue();
-    void queue.request({ host: 'a.com', method: 'getPublicKey' });
+    void queue.request({ origin: 'https://a.com', method: 'getPublicKey' });
     await settle();
 
     queue.handlePromptClosed(opened[0]!.prompt!);
@@ -136,8 +138,8 @@ describe('permission queue onIdle', () => {
 
   it('fires when stored rules settle the queue without any prompt', async () => {
     const { queue, opened, stored, onIdle } = makeQueue();
-    stored.set('|a.com|getPublicKey', 'allow');
-    const pending = queue.request({ host: 'a.com', method: 'getPublicKey' });
+    stored.set('|https://a.com|getPublicKey', 'allow');
+    const pending = queue.request({ origin: 'https://a.com', method: 'getPublicKey' });
     await settle();
     await expect(pending).resolves.toBe(true);
     expect(opened).toHaveLength(0);
@@ -146,10 +148,10 @@ describe('permission queue onIdle', () => {
 
   it('does not fire while new requests are still being collected', async () => {
     const { queue, opened, onIdle } = makeQueue();
-    void queue.request({ host: 'a.com', method: 'getPublicKey' });
+    void queue.request({ origin: 'https://a.com', method: 'getPublicKey' });
     await settle();
 
-    void queue.request({ host: 'b.com', method: 'getPublicKey' });
+    void queue.request({ origin: 'https://b.com', method: 'getPublicKey' });
     queue.resolve(opened[0]!.key, 'deny_once');
     await settle(0);
     expect(onIdle).not.toHaveBeenCalled();
