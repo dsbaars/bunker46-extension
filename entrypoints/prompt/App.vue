@@ -17,6 +17,7 @@ import { t, getMethodLabel } from '@/lib/i18n';
 import { tokenizeJson } from '@/lib/json-highlight';
 import { isTabSurface } from '@/lib/prompt-surface';
 import { PROMPT_KEEPALIVE_MAX_MS, startKeepalive } from '@/lib/keepalive';
+import { PromptArming } from '@/lib/prompt-arming';
 
 type GroupedRequest = { requestId: string; event: unknown };
 
@@ -34,6 +35,24 @@ const method = ref('');
 const eventKind = ref<number | null>(null);
 const decided = ref(false);
 const rawMessageExpanded = ref(false);
+
+/**
+ * Decisions count only after the prompt has been visible and focused for a moment, and not
+ * from a click or key press that began before that (lib/prompt-arming.ts).
+ */
+const armed = ref(false);
+const arming = new PromptArming({ onChange: (value) => (armed.value = value) });
+window.addEventListener('focus', () => arming.setFocused(true));
+window.addEventListener('blur', () => arming.setFocused(false));
+document.addEventListener('visibilitychange', () =>
+  arming.setVisible(document.visibilityState === 'visible')
+);
+function notePress(e: PointerEvent | KeyboardEvent): void {
+  if (e instanceof KeyboardEvent && e.key !== 'Enter' && e.key !== ' ') return;
+  arming.notePressStart();
+}
+/** "Deny" holds the initial focus, so a stray Enter declines instead of granting. */
+const denyOnceButton = ref<{ $el?: HTMLElement } | null>(null);
 
 /** All requests the prompt decides on at once: same client, same permission scope. */
 const requests = ref<GroupedRequest[]>([]);
@@ -99,6 +118,9 @@ onMounted(async () => {
 
   await nextTick();
   resizeWindowToContent();
+  denyOnceButton.value?.$el?.focus();
+  arming.setVisible(document.visibilityState === 'visible');
+  arming.setFocused(document.hasFocus());
 });
 
 /**
@@ -178,6 +200,7 @@ function toggleSkip(): void {
 
 function respond(decision: string) {
   if (decided.value) return;
+  if (!arming.mayDecide()) return;
   decided.value = true;
   // Send what was actually shown and not skipped. The background denies anything in the
   // group that is missing from this list, so a decision can never cover more than the
@@ -315,18 +338,46 @@ function respond(decision: string) {
 
     <Separator class="shrink-0" />
 
-    <!-- Decision buttons -->
-    <div class="grid grid-cols-2 gap-2 w-full shrink-0">
-      <Button variant="default" class="w-full" @click="respond('allow_always')">
+    <!-- Decision buttons. Not `disabled` while unarmed: a disabled button cannot hold focus. -->
+    <div
+      class="grid grid-cols-2 gap-2 w-full shrink-0 transition-opacity"
+      :class="{ 'opacity-60': !armed }"
+      data-testid="prompt-decisions"
+      :data-armed="armed"
+      @pointerdown.capture="notePress"
+      @keydown.capture="notePress"
+    >
+      <Button
+        variant="default"
+        class="w-full"
+        :aria-disabled="!armed"
+        @click="respond('allow_always')"
+      >
         {{ t('promptAllowAlways') }}
       </Button>
-      <Button variant="outline" class="w-full" @click="respond('allow_once')">
+      <Button
+        variant="outline"
+        class="w-full"
+        :aria-disabled="!armed"
+        @click="respond('allow_once')"
+      >
         {{ t('promptAllowOnce') }}
       </Button>
-      <Button variant="outline" class="w-full" @click="respond('deny_once')">
+      <Button
+        ref="denyOnceButton"
+        variant="outline"
+        class="w-full"
+        :aria-disabled="!armed"
+        @click="respond('deny_once')"
+      >
         {{ t('promptDenyOnce') }}
       </Button>
-      <Button variant="destructive" class="w-full" @click="respond('deny_always')">
+      <Button
+        variant="destructive"
+        class="w-full"
+        :aria-disabled="!armed"
+        @click="respond('deny_always')"
+      >
         {{ t('promptDenyAlways') }}
       </Button>
     </div>
