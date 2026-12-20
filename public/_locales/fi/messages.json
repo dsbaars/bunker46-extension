@@ -219,7 +219,13 @@
     "message": "$1 (skannaa käyttääksesi)"
   },
   "reconnectionFailedMessage": {
-    "message": "Yhteyttä ei voitu palauttaa. Bunker on ehkä peruuttanut käyttöoikeuden."
+    "message": "Allekirjoittajaan ei saatu yhteyttä. Tarkista yhteys ja releet ja yritä uudelleen."
+  },
+  "reconnect": {
+    "message": "Yhdistä uudelleen"
+  },
+  "reconnectAutoRetry": {
+    "message": "Yritetään automaattisesti uudelleen $1 s kuluttua"
   },
   "relayNip42AuthFailedTitle": {
     "message": "NIP-42-releiden todennus epäonnistui tai aikakatkaistiin."
@@ -306,7 +312,7 @@
     "message": "Yksi välittäjä-URL per rivi (tai pilkulla erotettu). Käytetään QR/URI:n luomiseen Nostrconnect-yhteyttä varten."
   },
   "settingsNostrConnectRelaysPlaceholder": {
-    "message": "wss://relay.nsec.app"
+    "message": "wss://relay.nip46.com"
   },
   "settingsSpecifyNostrConnectRelays": {
     "message": "Määritä Nostrconnect-välittäjät"
@@ -385,6 +391,9 @@
   },
   "toastPermissionRemoveFailed": {
     "message": "Luvan poistaminen epäonnistui"
+  },
+  "toastPermissionsClearedNewIdentity": {
+    "message": "Luvat tyhjennetty: tämä profiili on nyt yhdistetty eri identiteettiin."
   },
   "toastPermissionRemoved": {
     "message": "Lupa poistettu"

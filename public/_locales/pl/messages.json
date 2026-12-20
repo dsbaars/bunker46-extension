@@ -219,7 +219,13 @@
     "message": "$1 (zeskanuj, aby użyć)"
   },
   "reconnectionFailedMessage": {
-    "message": "Nie udało się przywrócić połączenia. Bunker mógł cofnąć dostęp."
+    "message": "Nie udało się połączyć z podpisującym. Sprawdź połączenie i przekaźniki, a następnie spróbuj ponownie."
+  },
+  "reconnect": {
+    "message": "Połącz ponownie"
+  },
+  "reconnectAutoRetry": {
+    "message": "Automatyczna ponowna próba za $1 s"
   },
   "relayNip42AuthFailedTitle": {
     "message": "Uwierzytelnianie NIP-42 relay nie powiodło się lub przekroczono limit czasu."
@@ -306,7 +312,7 @@
     "message": "Jeden adres URL przekaźnika na linię (lub oddzielony przecinkami). Używany podczas generowania QR/URI do połączenia przez Nostrconnect."
   },
   "settingsNostrConnectRelaysPlaceholder": {
-    "message": "wss://relay.nsec.app"
+    "message": "wss://relay.nip46.com"
   },
   "settingsSpecifyNostrConnectRelays": {
     "message": "Określ przekaźniki Nostrconnect"
@@ -385,6 +391,9 @@
   },
   "toastPermissionRemoveFailed": {
     "message": "Nie udało się usunąć uprawnienia"
+  },
+  "toastPermissionsClearedNewIdentity": {
+    "message": "Uprawnienia wyczyszczone: ten profil jest teraz połączony z inną tożsamością."
   },
   "toastPermissionRemoved": {
     "message": "Uprawnienie usunięte"

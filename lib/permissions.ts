@@ -149,3 +149,8 @@ export async function clearAllPermissions(profileId?: string): Promise<void> {
 export async function deleteProfilePermissions(profileId: string): Promise<void> {
   await chrome.storage.local.remove(storageKey(profileId));
 }
+
+/** Storage key of a profile's permissions, for writes that must land together with others. */
+export function permissionsStorageKey(profileId: string): string {
+  return storageKey(profileId);
+}

@@ -219,7 +219,13 @@
     "message": "$1 (برای استفاده اسکن کنید)"
   },
   "reconnectionFailedMessage": {
-    "message": "اتصال قابل بازیابی نبود. ممکن است bunker دسترسی را لغو کرده باشد."
+    "message": "دسترسی به امضاکننده شما ممکن نشد. اتصال و رله‌ها را بررسی کنید و دوباره تلاش کنید."
+  },
+  "reconnect": {
+    "message": "اتصال مجدد"
+  },
+  "reconnectAutoRetry": {
+    "message": "تلاش خودکار دوباره تا $1 ثانیه دیگر"
   },
   "relayNip42AuthFailedTitle": {
     "message": "احراز هویت NIP-42 رله ناموفق بود یا زمان تمام شد."
@@ -306,7 +312,7 @@
     "message": "یک URL ریلی در هر خط (یا با کاما جدا شده). هنگام تولید QR/URI برای اتصال از طریق Nostrconnect استفاده می‌شود."
   },
   "settingsNostrConnectRelaysPlaceholder": {
-    "message": "wss://relay.nsec.app"
+    "message": "wss://relay.nip46.com"
   },
   "settingsSpecifyNostrConnectRelays": {
     "message": "تعیین ریلی‌های nostrconnect"
@@ -385,6 +391,9 @@
   },
   "toastPermissionRemoveFailed": {
     "message": "حذف مجوز ناموفق بود"
+  },
+  "toastPermissionsClearedNewIdentity": {
+    "message": "مجوزها پاک شدند: این پروفایل اکنون به هویت دیگری متصل است."
   },
   "toastPermissionRemoved": {
     "message": "مجوز حذف شد"

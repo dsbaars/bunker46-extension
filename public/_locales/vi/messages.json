@@ -219,7 +219,13 @@
     "message": "$1 (quét để sử dụng)"
   },
   "reconnectionFailedMessage": {
-    "message": "Không thể khôi phục kết nối. Bunker có thể đã thu hồi quyền truy cập."
+    "message": "Không thể liên lạc với người ký của bạn. Hãy kiểm tra kết nối và các relay, rồi thử lại."
+  },
+  "reconnect": {
+    "message": "Kết nối lại"
+  },
+  "reconnectAutoRetry": {
+    "message": "Tự động thử lại sau $1 giây"
   },
   "relayNip42AuthFailedTitle": {
     "message": "Xác thực relay NIP-42 thất bại hoặc hết thời gian."
@@ -306,7 +312,7 @@
     "message": "Một URL relay mỗi dòng (hoặc cách nhau bằng dấu phẩy). Dùng khi tạo mã QR/URI để kết nối qua Nostrconnect."
   },
   "settingsNostrConnectRelaysPlaceholder": {
-    "message": "wss://relay.nsec.app"
+    "message": "wss://relay.nip46.com"
   },
   "settingsSpecifyNostrConnectRelays": {
     "message": "Chỉ định relay nostrconnect"
@@ -385,6 +391,9 @@
   },
   "toastPermissionRemoveFailed": {
     "message": "Không thể xóa quyền hạn"
+  },
+  "toastPermissionsClearedNewIdentity": {
+    "message": "Đã xóa quyền hạn: hồ sơ này hiện được kết nối với một danh tính khác."
   },
   "toastPermissionRemoved": {
     "message": "Đã xóa quyền hạn"

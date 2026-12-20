@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { ref, onMounted, onUnmounted, computed } from 'vue';
+import { ref, onMounted, onUnmounted, computed, watch } from 'vue';
 import AppHeader from './components/AppHeader.vue';
 import ProfileSwitcher from './components/ProfileSwitcher.vue';
 import ConnectionTab from './components/ConnectionTab.vue';
@@ -14,10 +14,16 @@ import { Toaster, toast } from 'vue-sonner';
 import 'vue-sonner/style.css';
 import { nip19 } from 'nostr-tools';
 import QRCode from 'qrcode';
+import { DEFAULT_NOSTRCONNECT_RELAYS } from '@/lib/constants';
+import {
+  STORAGE_KEY_NOSTRCONNECT_RELAYS,
+  getEditableNostrConnectRelays,
+} from '@/lib/nostrconnect-relays';
 import { t, getMethodLabel } from '@/lib/i18n';
 import { getPermissionDomains, filterAndPinDomains } from '@/lib/domains';
 import { originFromUrl } from '@/lib/origin';
 import { runRelayUiProbes, type RelayUiProbeStatus } from '@/lib/relay-ui-probe';
+import { autoReconnectDelay } from '@/lib/reconnect-backoff';
 import type { DomainPolicies, ProfileSummary } from './types';
 
 // ---------------------------------------------------------------------------
@@ -29,7 +35,7 @@ const connected = ref(false);
 const signerPubkey = ref('');
 const signerRelays = ref<string[]>([]);
 const baseUrl = ref('http://localhost:5173');
-const nostrConnectRelaysInput = ref('wss://relay.nsec.app');
+const nostrConnectRelaysInput = ref(DEFAULT_NOSTRCONNECT_RELAYS.join('\n'));
 const privacyMode = ref(false);
 const showNostrBadge = ref(true);
 const useBunker46 = ref(false);
@@ -76,6 +82,12 @@ const showProfileSwitcher = ref(false);
 const addingNewProfile = ref(false);
 const showRemoveProfileConfirm = ref(false);
 const reconnectionFailed = ref(false);
+/** Seconds until the next automatic reconnect attempt in the failed state; 0 when none is scheduled. */
+const autoReconnectSecondsLeft = ref(0);
+let autoReconnectTimer: ReturnType<typeof setTimeout> | null = null;
+let autoReconnectTicker: ReturnType<typeof setInterval> | null = null;
+/** Automatic attempts made since the last successful connection (selects the backoff delay). */
+let autoReconnectAttempt = 0;
 /** True while background is reconnecting after a profile switch (GET_SESSION returns reconnecting: true). */
 const reconnecting = ref(false);
 /** Relays the background is currently (or last tried to) connect through. Shown in loading / error UI. */
@@ -275,6 +287,69 @@ function startReconnectPoll(relays?: string[]) {
   }, PROFILE_SWITCH_POLL_MS);
 }
 
+function cancelAutoReconnect() {
+  if (autoReconnectTimer) clearTimeout(autoReconnectTimer);
+  if (autoReconnectTicker) clearInterval(autoReconnectTicker);
+  autoReconnectTimer = null;
+  autoReconnectTicker = null;
+  autoReconnectSecondsLeft.value = 0;
+}
+
+/**
+ * While the failed state is shown, try again on a backoff schedule. A lost connection is
+ * usually a relay or network hiccup, and without this the only visible way out used to be
+ * removing the profile or restarting the extension.
+ */
+function scheduleAutoReconnect() {
+  cancelAutoReconnect();
+  const delay = autoReconnectDelay(autoReconnectAttempt);
+  autoReconnectAttempt++;
+  const dueAt = Date.now() + delay;
+  autoReconnectSecondsLeft.value = Math.ceil(delay / 1000);
+  autoReconnectTicker = setInterval(() => {
+    autoReconnectSecondsLeft.value = Math.max(0, Math.ceil((dueAt - Date.now()) / 1000));
+  }, 1000);
+  autoReconnectTimer = setTimeout(() => {
+    void reconnectNow();
+  }, delay);
+}
+
+/**
+ * Ask the background to reconnect now (RECONNECT skips the failure cooldown), then show
+ * the same spinner and polling as after a profile switch.
+ */
+async function reconnectNow() {
+  cancelAutoReconnect();
+  try {
+    const res = (await chrome.runtime.sendMessage({ type: 'RECONNECT' })) as {
+      connected?: boolean;
+      reconnecting?: boolean;
+      reconnectingRelays?: string[];
+    };
+    if (res?.reconnecting) {
+      reconnectionFailed.value = false;
+      reconnecting.value = true;
+      connectionStateLoaded.value = false;
+      startReconnectPoll(res.reconnectingRelays);
+      return;
+    }
+  } catch {
+    /* background not ready: fall through and show whatever state it reports */
+  }
+  await loadState();
+  await loadPermissions();
+}
+
+watch(reconnectionFailed, (failed) => {
+  if (failed) scheduleAutoReconnect();
+  else cancelAutoReconnect();
+});
+
+// A working connection or another profile starts the backoff from the beginning.
+watch([connected, activeProfileIdRef], ([isConnected], [, previousProfileId]) => {
+  if (isConnected || activeProfileIdRef.value !== previousProfileId) autoReconnectAttempt = 0;
+});
+
 // ---------------------------------------------------------------------------
 // Data loading
 // ---------------------------------------------------------------------------
@@ -344,22 +419,18 @@ async function loadState() {
     const stored = await chrome.storage.local.get([
       'bunker46BaseUrl',
       'useBunker46',
-      'specifyNostrConnectRelays',
-      'nostrConnectRelays',
       'privacyMode',
       'showNostrBadge',
       'multiProfileEnabled',
     ]);
     if (stored.bunker46BaseUrl) baseUrl.value = stored.bunker46BaseUrl as string;
     if (!touchedUseBunker46.value) useBunker46.value = stored.useBunker46 === true;
+    // Read through the relay-setting migrations, which may turn the switch on for an install
+    // that saved relays before the switch existed. The list is kept while the switch is off.
+    const nostrConnect = await getEditableNostrConnectRelays();
     if (!touchedSpecifyNostrConnectRelays.value)
-      specifyNostrConnectRelays.value = stored.specifyNostrConnectRelays === true;
-    const relays = stored.nostrConnectRelays as string[] | undefined;
-    if (Array.isArray(relays) && relays.length > 0) {
-      nostrConnectRelaysInput.value = relays.join('\n');
-    } else {
-      nostrConnectRelaysInput.value = 'wss://relay.nsec.app';
-    }
+      specifyNostrConnectRelays.value = nostrConnect.specify;
+    nostrConnectRelaysInput.value = nostrConnect.relays.join('\n');
     privacyMode.value = stored.privacyMode === true;
     showNostrBadge.value = stored.showNostrBadge !== false;
     multiProfileEnabled.value = stored.multiProfileEnabled === true;
@@ -372,6 +443,24 @@ async function loadState() {
   }
   if (!startedPoll) {
     await loadProfiles();
+  }
+}
+
+/**
+ * Shows, once, that a connect cleared this profile's permissions because it connected the
+ * profile to a different identity (#13). Asked after connecting and when the popup opens,
+ * so a connect that finished while the popup was closed is still reported.
+ */
+async function notifyIfPermissionsCleared() {
+  try {
+    const res: { cleared?: boolean } = await chrome.runtime.sendMessage({
+      type: 'TAKE_PERMISSIONS_CLEARED_NOTICE',
+    });
+    if (!res?.cleared) return;
+    toast.warning(t('toastPermissionsClearedNewIdentity'), { duration: 6000 });
+    await loadPermissions();
+  } catch {
+    /* background unavailable: nothing to report */
   }
 }
 
@@ -455,6 +544,7 @@ async function connectWithBunkerUri() {
       addingNewProfile.value = false;
       await loadProfiles();
       probeRelaysUi(signerRelays.value);
+      void notifyIfPermissionsCleared();
     } else {
       errorMessage.value = res?.error || t('errorConnectionFailed');
     }
@@ -617,7 +707,7 @@ function parseRelaysInput(text: string): string[] {
 
 async function saveNostrConnectRelays() {
   const relays = parseRelaysInput(nostrConnectRelaysInput.value);
-  await chrome.storage.local.set({ nostrConnectRelays: relays });
+  await chrome.storage.local.set({ [STORAGE_KEY_NOSTRCONNECT_RELAYS]: relays });
   toast.success(t('toastSettingsSaved'));
 }
 
@@ -740,6 +830,7 @@ async function startNostrConnect() {
           nostrConnectWaiting.value = false;
           showNostrConnectModal.value = false;
           await loadState();
+          void notifyIfPermissionsCleared();
         }
       }
     }, 1500);
@@ -850,6 +941,7 @@ function openFullPage() {
 onMounted(() => {
   loadState();
   loadPermissions();
+  void notifyIfPermissionsCleared();
 });
 
 onUnmounted(() => {
@@ -861,6 +953,7 @@ onUnmounted(() => {
     clearInterval(profileSwitchPollTimer);
     profileSwitchPollTimer = null;
   }
+  cancelAutoReconnect();
 });
 </script>
 
@@ -960,6 +1053,7 @@ onUnmounted(() => {
       :bunker-uri-input="bunkerUriInput"
       :connecting-relays="connectingRelays"
       :reconnection-failed="reconnectionFailed"
+      :auto-reconnect-seconds-left="autoReconnectSecondsLeft"
       :connected="connected"
       :multi-profile-enabled="multiProfileEnabled"
       :active-profile-summary="activeProfileSummary"
@@ -978,6 +1072,7 @@ onUnmounted(() => {
         errorMessage = '';
       "
       @request-remove-profile="showRemoveProfileConfirm = true"
+      @reconnect="reconnectNow"
       @request-logout="showLogoutConfirm = true"
       @start-add-profile="
         addingNewProfile = true;

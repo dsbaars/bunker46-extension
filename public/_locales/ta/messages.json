@@ -219,7 +219,13 @@
     "message": "$1 (பயன்படுத்த ஸ்கேன் செய்யவும்)"
   },
   "reconnectionFailedMessage": {
-    "message": "இணைப்பை மீட்டெடுக்க முடியவில்லை. பங்கர் அணுகலை திரும்பப் பெற்றிருக்கலாம்."
+    "message": "உங்கள் கையொப்பமிடுபவரை அணுக முடியவில்லை. உங்கள் இணைப்பையும் ரிலேக்களையும் சரிபார்த்து, மீண்டும் முயற்சிக்கவும்."
+  },
+  "reconnect": {
+    "message": "மீண்டும் இணை"
+  },
+  "reconnectAutoRetry": {
+    "message": "$1 வினாடிகளில் தானாக மீண்டும் முயற்சிக்கும்"
   },
   "relayNip42AuthFailedTitle": {
     "message": "NIP-42 ரிலே அங்கீகாரம் தோல்வி அல்லது நேரம் முடிந்தது."
@@ -306,7 +312,7 @@
     "message": "வரிக்கு ஒரு ரிலே URL (அல்லது கமாவால் பிரிக்கப்பட்டது). Nostrconnect வழியாக இணைக்க QR/URI உருவாக்கும்போது பயன்படுத்தப்படுகிறது."
   },
   "settingsNostrConnectRelaysPlaceholder": {
-    "message": "wss://relay.nsec.app"
+    "message": "wss://relay.nip46.com"
   },
   "settingsSpecifyNostrConnectRelays": {
     "message": "nostrconnect ரிலேக்களை குறிப்பிடவும்"
@@ -385,6 +391,9 @@
   },
   "toastPermissionRemoveFailed": {
     "message": "அனுமதி நீக்கத் தோல்வி"
+  },
+  "toastPermissionsClearedNewIdentity": {
+    "message": "அனுமதிகள் அழிக்கப்பட்டன: இந்த சுயவிவரம் இப்போது வேறொரு அடையாளத்துடன் இணைக்கப்பட்டுள்ளது."
   },
   "toastPermissionRemoved": {
     "message": "அனுமதி நீக்கப்பட்டது"

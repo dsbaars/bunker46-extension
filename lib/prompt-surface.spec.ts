@@ -67,6 +67,7 @@ function fakeApi(opts: { windows?: boolean; createWindowFails?: boolean; activeT
       return { id: 42 };
     }),
     getLastFocused: vi.fn(async () => ({ left: 100, top: 50, width: 1200, height: 800 })),
+    remove: vi.fn(async (_id: number) => {}),
     onRemoved: { addListener: vi.fn((l: Listener<[number]>) => windowRemoved.push(l)) },
   };
   const api = (opts.windows ? { windows, tabs } : { tabs }) as unknown as PromptSurfaceApi;
@@ -321,5 +322,26 @@ describe('leaving a prompt tab (Firefox for Android: Back, then another tab)', (
     const f = fakeApi({ windows: true });
     new PromptSurface(f.api, vi.fn());
     expect(f.tabs.onActivated.addListener).not.toHaveBeenCalled();
+  });
+});
+
+describe('cancelling a prompt nobody decided on (disconnect, another identity)', () => {
+  it('takes down a prompt window, which does not close itself here', async () => {
+    const f = fakeApi({ windows: true });
+    const surface = new PromptSurface(f.api, vi.fn());
+    await surface.cancel({ kind: 'window', id: 42 });
+    expect(f.windows.remove).toHaveBeenCalledWith(42);
+  });
+
+  it('takes down a prompt tab, which reports it as closed', async () => {
+    const f = fakeApi({});
+    const onClosed = vi.fn();
+    const surface = new PromptSurface(f.api, onClosed);
+    const handle = await surface.open(PROMPT_URL);
+
+    await surface.cancel(handle);
+    expect(f.tabs.remove).toHaveBeenCalledWith(100);
+    expect(onClosed).toHaveBeenCalledWith({ kind: 'tab', id: 100 });
+    await expect(surface.cancel(handle)).resolves.toBeUndefined();
   });
 });

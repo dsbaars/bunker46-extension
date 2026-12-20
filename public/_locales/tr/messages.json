@@ -219,7 +219,13 @@
     "message": "$1 (kullanmak için tarayın)"
   },
   "reconnectionFailedMessage": {
-    "message": "Bağlantı geri yüklenemedi. Bunker erişimi iptal etmiş olabilir."
+    "message": "İmzalayıcınıza ulaşılamadı. Bağlantınızı ve röleleri kontrol edip tekrar deneyin."
+  },
+  "reconnect": {
+    "message": "Yeniden bağlan"
+  },
+  "reconnectAutoRetry": {
+    "message": "$1 sn içinde otomatik olarak yeniden denenecek"
   },
   "relayNip42AuthFailedTitle": {
     "message": "NIP-42 relay kimlik doğrulaması başarısız veya zaman aşımı."
@@ -306,7 +312,7 @@
     "message": "Her satıra bir aktarıcı URL'si (veya virgülle ayrılmış). Nostrconnect üzerinden bağlantı için QR/URI oluştururken kullanılır."
   },
   "settingsNostrConnectRelaysPlaceholder": {
-    "message": "wss://relay.nsec.app"
+    "message": "wss://relay.nip46.com"
   },
   "settingsSpecifyNostrConnectRelays": {
     "message": "Nostrconnect aktarıcılarını belirtin"
@@ -385,6 +391,9 @@
   },
   "toastPermissionRemoveFailed": {
     "message": "İzin kaldırılamadı"
+  },
+  "toastPermissionsClearedNewIdentity": {
+    "message": "İzinler temizlendi: bu profil artık farklı bir kimliğe bağlı."
   },
   "toastPermissionRemoved": {
     "message": "İzin kaldırıldı"

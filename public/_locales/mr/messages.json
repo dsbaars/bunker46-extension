@@ -219,7 +219,13 @@
     "message": "$1 (वापरण्यासाठी स्कॅन करा)"
   },
   "reconnectionFailedMessage": {
-    "message": "कनेक्शन पुनर्संचयित करता आले नाही. बंकरने प्रवेश रद्द केला असेल."
+    "message": "तुमच्या सायनरपर्यंत पोहोचता आले नाही. तुमचे कनेक्शन आणि रिले तपासा, मग पुन्हा प्रयत्न करा."
+  },
+  "reconnect": {
+    "message": "पुन्हा कनेक्ट करा"
+  },
+  "reconnectAutoRetry": {
+    "message": "$1 सेकंदांत आपोआप पुन्हा प्रयत्न केला जाईल"
   },
   "relayNip42AuthFailedTitle": {
     "message": "NIP-42 रिले प्रमाणीकरण अयशस्वी किंवा वेळ संपली."
@@ -306,7 +312,7 @@
     "message": "प्रति ओळ एक रिले URL (किंवा स्वल्पविरामाने विभक्त). Nostrconnect द्वारे कनेक्शनसाठी QR/URI तयार करताना वापरले जाते."
   },
   "settingsNostrConnectRelaysPlaceholder": {
-    "message": "wss://relay.nsec.app"
+    "message": "wss://relay.nip46.com"
   },
   "settingsSpecifyNostrConnectRelays": {
     "message": "nostrconnect रिले निर्दिष्ट करा"
@@ -385,6 +391,9 @@
   },
   "toastPermissionRemoveFailed": {
     "message": "परवानगी काढण्यात अयशस्वी"
+  },
+  "toastPermissionsClearedNewIdentity": {
+    "message": "परवानग्या साफ केल्या: हे प्रोफाइल आता वेगळ्या ओळखीशी जोडलेले आहे."
   },
   "toastPermissionRemoved": {
     "message": "परवानगी काढली"

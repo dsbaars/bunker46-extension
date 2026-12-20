@@ -16,7 +16,7 @@ A **NIP-07 compliant** browser extension that exposes `window.nostr` to web page
 - **Privacy mode** — When enabled (Settings), `window.nostr` is only exposed on domains you add to a whitelist, reducing fingerprinting; add or remove domains from the Permissions tab.
 - **Extension icon badge** — Optional (Settings): show the number of granted permissions for the current tab on the extension icon.
 - **Bunker46 URL** — Optional (Settings): set the base URL of your Bunker46 instance; used when you click nostrconnect links or “Get URI from Bunker46” so the extension redirects to your instance.
-- **Custom nostrconnect relays** — Optional (Settings): set custom relay URLs for the Nostrconnect QR/URI when connecting.
+- **Custom nostrconnect relays** — Optional (Settings): turn on “Specify nostrconnect relays” and set custom relay URLs for the Nostrconnect QR/URI. With the switch off, the defaults apply (`wss://relay.nip46.com`, `wss://nrs.primal.net`, `wss://bucket.coracle.social`); your list is kept for when you turn it back on.
 - **Full logout** — Disconnect asks for confirmation and then disconnects, clears all permissions, and clears the privacy whitelist (for the active profile) in one step.
 - **nostrconnect:// links** — Clicking nostrconnect links opens your configured Bunker46 instance so you can add or manage connections there.
 - **Chrome & Firefox** — Built with [WXT](https://wxt.dev); Chrome and Firefox (MV3) builds are supported.
@@ -61,6 +61,17 @@ Locale files live in `public/_locales/<code>/messages.json`. The extension uses 
 **Permission prompt** (when a site requests NIP-07 access):
 
 [![Permission prompt](docs/screenshots/prompt-permission.png)](docs/screenshots/prompt-permission.png)
+
+## Installation
+
+Install from the [Chrome Web Store](https://chromewebstore.google.com/detail/bunker46/hffbfaedhainmpaodhdgepnmmkmpahaa) or [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/bunker46/).
+
+**Chromium-based browsers without the Chrome Web Store** (e.g. Ungoogled Chromium):
+
+1. Download `bunker46-extension-<version>-chrome.zip` from the latest [GitHub release](https://github.com/dsbaars/bunker46-extension/releases/latest) and unzip it.
+2. Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and select the unzipped folder.
+
+An unpacked extension does not update itself: repeat these steps for a new release.
 
 ## Development
 

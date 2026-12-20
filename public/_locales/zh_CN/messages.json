@@ -219,7 +219,13 @@
     "message": "$1（扫描使用）"
   },
   "reconnectionFailedMessage": {
-    "message": "无法恢复连接。Bunker 可能已撤销访问权限。"
+    "message": "无法连接到您的签名器。请检查网络连接和中继，然后重试。"
+  },
+  "reconnect": {
+    "message": "重新连接"
+  },
+  "reconnectAutoRetry": {
+    "message": "$1 秒后自动重试"
   },
   "relayNip42AuthFailedTitle": {
     "message": "NIP-42 中继认证失败或超时。"
@@ -306,7 +312,7 @@
     "message": "每行一个中继 URL（或用逗号分隔）。用于生成通过 Nostrconnect 连接的二维码/URI。"
   },
   "settingsNostrConnectRelaysPlaceholder": {
-    "message": "wss://relay.nsec.app"
+    "message": "wss://relay.nip46.com"
   },
   "settingsSpecifyNostrConnectRelays": {
     "message": "指定 Nostrconnect 中继"
@@ -385,6 +391,9 @@
   },
   "toastPermissionRemoveFailed": {
     "message": "移除权限失败"
+  },
+  "toastPermissionsClearedNewIdentity": {
+    "message": "权限已清除：此配置文件现已连接到另一个身份。"
   },
   "toastPermissionRemoved": {
     "message": "权限已移除"

@@ -219,7 +219,13 @@
     "message": "‏$1 (סרוק לשימוש)"
   },
   "reconnectionFailedMessage": {
-    "message": "לא ניתן לשחזר את החיבור. ייתכן שהבנקר ביטל את הגישה."
+    "message": "לא ניתן להגיע לחותם שלך. בדוק את החיבור ואת הממסרים ונסה שוב."
+  },
+  "reconnect": {
+    "message": "התחבר מחדש"
+  },
+  "reconnectAutoRetry": {
+    "message": "ניסיון חוזר אוטומטי בעוד $1 שנ׳"
   },
   "relayNip42AuthFailedTitle": {
     "message": "אימות ממסר NIP-42 נכשל או פג הזמן."
@@ -306,7 +312,7 @@
     "message": "כתובת URL אחת של ממסר בכל שורה (או מופרדות בפסיקים). משמש בעת יצירת QR/URI להתחברות דרך Nostrconnect."
   },
   "settingsNostrConnectRelaysPlaceholder": {
-    "message": "wss://relay.nsec.app"
+    "message": "wss://relay.nip46.com"
   },
   "settingsSpecifyNostrConnectRelays": {
     "message": "ציין ממסרי nostrconnect"
@@ -385,6 +391,9 @@
   },
   "toastPermissionRemoveFailed": {
     "message": "הסרת ההרשאה נכשלה"
+  },
+  "toastPermissionsClearedNewIdentity": {
+    "message": "ההרשאות נמחקו: פרופיל זה מחובר כעת לזהות אחרת."
   },
   "toastPermissionRemoved": {
     "message": "ההרשאה הוסרה"

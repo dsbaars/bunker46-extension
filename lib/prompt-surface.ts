@@ -53,6 +53,7 @@ export interface PromptSurfaceApi {
       focused: boolean;
     }) => Promise<{ id?: number } | undefined>;
     getLastFocused?: () => Promise<WindowBounds>;
+    remove?: (windowId: number) => Promise<void>;
     onRemoved?: EventLike<[number]>;
   };
   tabs: {
@@ -158,6 +159,19 @@ export class PromptSurface {
       await this.api.tabs.remove(handle.id);
     } catch {
       this.closing.delete(handle.id); // already closed
+    }
+  }
+
+  /**
+   * Take down a prompt that was not decided, e.g. because its profile disconnected or got
+   * another identity: a window as well as a tab. Never throws.
+   */
+  async cancel(handle: PromptHandle): Promise<void> {
+    if (handle.kind === 'tab') return this.close(handle);
+    try {
+      await this.api.windows?.remove?.(handle.id);
+    } catch {
+      /* already closed */
     }
   }
 

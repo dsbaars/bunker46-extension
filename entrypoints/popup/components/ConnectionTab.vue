@@ -20,6 +20,7 @@ import {
   X,
   Unplug,
   XCircle,
+  RefreshCw,
 } from '@lucide/vue';
 import { t } from '@/lib/i18n';
 import type { RelayUiProbeStatus } from '@/lib/relay-ui-probe';
@@ -35,6 +36,8 @@ defineProps<{
   bunkerUriInput: string;
   connectingRelays: string[];
   reconnectionFailed: boolean;
+  /** Seconds until the popup retries on its own; 0 when no retry is scheduled. */
+  autoReconnectSecondsLeft: number;
   connected: boolean;
   multiProfileEnabled: boolean;
   activeProfileSummary?: ProfileSummary;
@@ -53,6 +56,7 @@ defineEmits<{
   (e: 'open-bunker46'): void;
   (e: 'cancel-add-profile'): void;
   (e: 'request-remove-profile'): void;
+  (e: 'reconnect'): void;
   (e: 'request-logout'): void;
   (e: 'start-add-profile'): void;
   (e: 'cycle-pubkey-format'): void;
@@ -189,8 +193,32 @@ defineEmits<{
                 </div>
               </div>
             </div>
-            <Button variant="destructive" class="w-full" @click="$emit('request-remove-profile')">
-              <Trash2 class="size-4" />
+            <!--
+              Reconnecting is the expected way out: a failed reconnect is usually a relay or
+              network problem. Removing the profile deletes its permissions and whitelist, so
+              it stays available but secondary (it still asks for confirmation).
+            -->
+            <div class="flex flex-col gap-1.5">
+              <Button class="w-full" data-testid="reconnect-button" @click="$emit('reconnect')">
+                <RefreshCw class="size-4" />
+                {{ t('reconnect') }}
+              </Button>
+              <p
+                v-if="autoReconnectSecondsLeft > 0"
+                class="text-center text-xs text-muted-foreground"
+                data-testid="auto-reconnect-countdown"
+              >
+                {{ t('reconnectAutoRetry', String(autoReconnectSecondsLeft)) }}
+              </p>
+            </div>
+            <Button
+              variant="ghost"
+              size="sm"
+              class="self-center text-muted-foreground hover:text-destructive"
+              data-testid="remove-profile-button"
+              @click="$emit('request-remove-profile')"
+            >
+              <Trash2 class="size-3.5" />
               {{ t('removeProfile') }}
             </Button>
           </div>

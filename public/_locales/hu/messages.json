@@ -219,7 +219,13 @@
     "message": "$1 (szkennelje be a használathoz)"
   },
   "reconnectionFailedMessage": {
-    "message": "A kapcsolat nem volt visszaállítható. Lehet, hogy a bunker visszavonta a hozzáférést."
+    "message": "Az aláíró nem érhető el. Ellenőrizze a kapcsolatot és a reléket, majd próbálja újra."
+  },
+  "reconnect": {
+    "message": "Újracsatlakozás"
+  },
+  "reconnectAutoRetry": {
+    "message": "Automatikus újrapróbálkozás $1 mp múlva"
   },
   "relayNip42AuthFailedTitle": {
     "message": "NIP-42 relé hitelesítés sikertelen vagy időtúllépés."
@@ -306,7 +312,7 @@
     "message": "Soronként egy relay URL (vagy vesszővel elválasztva). A Nostrconnecten keresztüli csatlakozáshoz szükséges QR/URI létrehozásakor használatos."
   },
   "settingsNostrConnectRelaysPlaceholder": {
-    "message": "wss://relay.nsec.app"
+    "message": "wss://relay.nip46.com"
   },
   "settingsSpecifyNostrConnectRelays": {
     "message": "Nostrconnect relay-ek megadása"
@@ -385,6 +391,9 @@
   },
   "toastPermissionRemoveFailed": {
     "message": "Az engedély eltávolítása sikertelen"
+  },
+  "toastPermissionsClearedNewIdentity": {
+    "message": "Engedélyek törölve: ez a profil most egy másik identitáshoz kapcsolódik."
   },
   "toastPermissionRemoved": {
     "message": "Engedély eltávolítva"

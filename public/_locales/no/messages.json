@@ -219,7 +219,13 @@
     "message": "$1 (skann for å bruke)"
   },
   "reconnectionFailedMessage": {
-    "message": "Tilkoblingen kunne ikke gjenopprettes. Bunkeren kan ha tilbakekalt tilgangen."
+    "message": "Signereren kunne ikke nås. Sjekk tilkoblingen og reléene, og prøv igjen."
+  },
+  "reconnect": {
+    "message": "Koble til igjen"
+  },
+  "reconnectAutoRetry": {
+    "message": "Prøver automatisk igjen om $1 s"
   },
   "relayNip42AuthFailedTitle": {
     "message": "NIP-42 relay-autentisering mislyktes eller fikk tidsavbrudd."
@@ -306,7 +312,7 @@
     "message": "Én relé-URL per linje (eller kommaseparert). Brukes ved generering av QR/URI for tilkobling via Nostrconnect."
   },
   "settingsNostrConnectRelaysPlaceholder": {
-    "message": "wss://relay.nsec.app"
+    "message": "wss://relay.nip46.com"
   },
   "settingsSpecifyNostrConnectRelays": {
     "message": "Angi Nostrconnect-reléer"
@@ -385,6 +391,9 @@
   },
   "toastPermissionRemoveFailed": {
     "message": "Kunne ikke fjerne tillatelse"
+  },
+  "toastPermissionsClearedNewIdentity": {
+    "message": "Tillatelser fjernet: denne profilen er nå koblet til en annen identitet."
   },
   "toastPermissionRemoved": {
     "message": "Tillatelse fjernet"

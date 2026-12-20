@@ -219,7 +219,13 @@
     "message": "$1 (nuskaitykite naudojimui)"
   },
   "reconnectionFailedMessage": {
-    "message": "Ryšio nepavyko atkurti. Bunker gali būti atšaukęs prieigą."
+    "message": "Nepavyko pasiekti jūsų pasirašytojo. Patikrinkite ryšį ir retransliatorius, tada bandykite dar kartą."
+  },
+  "reconnect": {
+    "message": "Prisijungti iš naujo"
+  },
+  "reconnectAutoRetry": {
+    "message": "Automatiškai bandoma iš naujo po $1 s"
   },
   "relayNip42AuthFailedTitle": {
     "message": "NIP-42 rele autentifikacija nepavyko arba baigėsi laikas."
@@ -306,7 +312,7 @@
     "message": "Vienas tarpininko URL eilutėje (arba atskirti kableliais). Naudojama generuojant QR/URI prisijungimui per Nostrconnect."
   },
   "settingsNostrConnectRelaysPlaceholder": {
-    "message": "wss://relay.nsec.app"
+    "message": "wss://relay.nip46.com"
   },
   "settingsSpecifyNostrConnectRelays": {
     "message": "Nurodyti Nostrconnect tarpininkus"
@@ -385,6 +391,9 @@
   },
   "toastPermissionRemoveFailed": {
     "message": "Nepavyko pašalinti leidimo"
+  },
+  "toastPermissionsClearedNewIdentity": {
+    "message": "Leidimai išvalyti: šis profilis dabar prijungtas prie kitos tapatybės."
   },
   "toastPermissionRemoved": {
     "message": "Leidimas pašalintas"

@@ -219,7 +219,13 @@
     "message": "$1 (skenirajte za uporabo)"
   },
   "reconnectionFailedMessage": {
-    "message": "Povezave ni bilo mogoče obnoviti. Bunker je morda preklical dostop."
+    "message": "Vašega podpisnika ni mogoče doseči. Preverite povezavo in releje, nato poskusite znova."
+  },
+  "reconnect": {
+    "message": "Znova poveži"
+  },
+  "reconnectAutoRetry": {
+    "message": "Samodejni ponovni poskus čez $1 s"
   },
   "relayNip42AuthFailedTitle": {
     "message": "NIP-42 overitev releja ni uspela ali je potekel čas."
@@ -306,7 +312,7 @@
     "message": "En URL posrednika na vrstico (ali ločeni z vejico). Uporablja se pri ustvarjanju QR/URI za povezovanje prek Nostrconnect."
   },
   "settingsNostrConnectRelaysPlaceholder": {
-    "message": "wss://relay.nsec.app"
+    "message": "wss://relay.nip46.com"
   },
   "settingsSpecifyNostrConnectRelays": {
     "message": "Določi Nostrconnect posrednike"
@@ -385,6 +391,9 @@
   },
   "toastPermissionRemoveFailed": {
     "message": "Odstranitev dovoljenja ni uspela"
+  },
+  "toastPermissionsClearedNewIdentity": {
+    "message": "Dovoljenja počiščena: ta profil je zdaj povezan z drugo identiteto."
   },
   "toastPermissionRemoved": {
     "message": "Dovoljenje odstranjeno"

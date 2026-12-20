@@ -219,7 +219,13 @@
     "message": "$1 (استعمال کے لیے اسکین کریں)"
   },
   "reconnectionFailedMessage": {
-    "message": "کنکشن بحال نہیں ہو سکا۔ بنکر نے رسائی منسوخ کر دی ہوگی۔"
+    "message": "آپ کے سائنر تک رسائی نہیں ہو سکی۔ اپنا کنکشن اور ریلے چیک کریں، پھر دوبارہ کوشش کریں۔"
+  },
+  "reconnect": {
+    "message": "دوبارہ کنیکٹ کریں"
+  },
+  "reconnectAutoRetry": {
+    "message": "$1 سیکنڈ میں خودکار طور پر دوبارہ کوشش ہوگی"
   },
   "relayNip42AuthFailedTitle": {
     "message": "NIP-42 ریلے کی تصدیق ناکام یا وقت ختم۔"
@@ -306,7 +312,7 @@
     "message": "فی لائن ایک ریلے URL (یا کوما سے الگ)۔ Nostrconnect کے ذریعے کنیکشن کے لیے QR/URI بناتے وقت استعمال ہوتا ہے۔"
   },
   "settingsNostrConnectRelaysPlaceholder": {
-    "message": "wss://relay.nsec.app"
+    "message": "wss://relay.nip46.com"
   },
   "settingsSpecifyNostrConnectRelays": {
     "message": "nostrconnect ریلیز مخصوص کریں"
@@ -385,6 +391,9 @@
   },
   "toastPermissionRemoveFailed": {
     "message": "اجازت ہٹانے میں ناکامی"
+  },
+  "toastPermissionsClearedNewIdentity": {
+    "message": "اجازتیں صاف کر دی گئیں: یہ پروفائل اب کسی دوسری شناخت سے منسلک ہے۔"
   },
   "toastPermissionRemoved": {
     "message": "اجازت ہٹا دی گئی"

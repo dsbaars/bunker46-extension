@@ -219,7 +219,13 @@
     "message": "$1 (escanear para usar)"
   },
   "reconnectionFailedMessage": {
-    "message": "A conexão não pôde ser restaurada. O bunker pode ter revogado o acesso."
+    "message": "Não foi possível contactar o seu assinador. Verifique a conexão e os relays e tente novamente."
+  },
+  "reconnect": {
+    "message": "Reconectar"
+  },
+  "reconnectAutoRetry": {
+    "message": "Nova tentativa automática em $1 s"
   },
   "relayNip42AuthFailedTitle": {
     "message": "Autenticação NIP-42 do relay falhou ou expirou."
@@ -306,7 +312,7 @@
     "message": "Uma URL de relay por linha (ou separadas por vírgula). Usadas ao gerar o QR/URI para conexão via Nostrconnect."
   },
   "settingsNostrConnectRelaysPlaceholder": {
-    "message": "wss://relay.nsec.app"
+    "message": "wss://relay.nip46.com"
   },
   "settingsSpecifyNostrConnectRelays": {
     "message": "Especificar relays Nostrconnect"
@@ -385,6 +391,9 @@
   },
   "toastPermissionRemoveFailed": {
     "message": "Falha ao remover permissão"
+  },
+  "toastPermissionsClearedNewIdentity": {
+    "message": "Permissões apagadas: este perfil agora está conectado a outra identidade."
   },
   "toastPermissionRemoved": {
     "message": "Permissão removida"

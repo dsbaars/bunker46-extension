@@ -219,7 +219,13 @@
     "message": "$1 (naskenujte na použitie)"
   },
   "reconnectionFailedMessage": {
-    "message": "Pripojenie sa nepodarilo obnoviť. Bunker mohol odvolať prístup."
+    "message": "Váš podpisovač nie je dostupný. Skontrolujte pripojenie a relé a skúste to znova."
+  },
+  "reconnect": {
+    "message": "Znova pripojiť"
+  },
+  "reconnectAutoRetry": {
+    "message": "Automatický ďalší pokus o $1 s"
   },
   "relayNip42AuthFailedTitle": {
     "message": "NIP-42 overenie relay zlyhalo alebo vypršal čas."
@@ -306,7 +312,7 @@
     "message": "Jedna URL prenosového uzla na riadok (alebo oddelené čiarkou). Používa sa pri generovaní QR/URI na pripojenie cez Nostrconnect."
   },
   "settingsNostrConnectRelaysPlaceholder": {
-    "message": "wss://relay.nsec.app"
+    "message": "wss://relay.nip46.com"
   },
   "settingsSpecifyNostrConnectRelays": {
     "message": "Zadať Nostrconnect prenosové uzly"
@@ -385,6 +391,9 @@
   },
   "toastPermissionRemoveFailed": {
     "message": "Odstránenie oprávnenia zlyhalo"
+  },
+  "toastPermissionsClearedNewIdentity": {
+    "message": "Oprávnenia vymazané: tento profil je teraz pripojený k inej identite."
   },
   "toastPermissionRemoved": {
     "message": "Oprávnenie odstránené"
