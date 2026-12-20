@@ -36,7 +36,7 @@ import {
   clearNostrWhitelist,
   deleteProfileWhitelist,
 } from '@/lib/privacy-mode';
-import { originFromSender, originFromUrl } from '@/lib/origin';
+import { isInsecureOrigin, originFromSender, originFromUrl } from '@/lib/origin';
 import type { NIP07SignEventInput } from '@/lib/nip07/types';
 import { checkCryptoParams } from '@/lib/nip07/crypto-params';
 import { INVALID_EVENT_ERROR, isValidKind, toEventTemplate } from '@/lib/nip07/event-template';
@@ -1126,7 +1126,9 @@ async function enforcePermission(
   /** The profile's identity when the request was made; a prompt decision is tied to it. */
   signerPubkey: string | undefined,
   /** False once Disconnect, Log out or a profile switch ended the session it was made in. */
-  stillCurrent: () => boolean
+  stillCurrent: () => boolean,
+  /** Made from a private window: no "always" rule is used or stored for it. */
+  incognito = false
 ): Promise<{ allowed: boolean; error?: string }> {
   const method = NIP07_METHOD_MAP[msgType];
   if (!method) return { allowed: true };
@@ -1140,9 +1142,17 @@ async function enforcePermission(
     kind = rawKind;
   }
 
+  // Private windows share stored rules with normal ones, so none apply there; on plain http
+  // (other than loopback) a remembered allow would serve whoever is on the network path.
+  const policy = {
+    rememberAllow: !incognito && !isInsecureOrigin(origin),
+    rememberDeny: !incognito,
+  };
   const decision = await checkPermission(origin, method, kind, profileId ?? undefined);
-  if (decision === 'allow') return { allowed: true };
-  if (decision === 'deny') return { allowed: false, error: 'Permission denied' };
+  if (decision === 'allow' && policy.rememberAllow) return { allowed: true };
+  if (decision === 'deny' && policy.rememberDeny) {
+    return { allowed: false, error: 'Permission denied' };
+  }
 
   // A Log out cancels the prompts it finds; a request that reaches the queue afterwards
   // would open a new one, and its "Allow always" would outlive the logout.
@@ -1158,8 +1168,11 @@ async function enforcePermission(
     method,
     eventKind: kind,
     rawEvent: method === 'signEvent' ? params?.[0] : undefined,
+    peer: method.startsWith('nip') && typeof params?.[0] === 'string' ? params[0] : undefined,
     profileId: profileId ?? undefined,
     signerPubkey,
+    incognito,
+    policy,
   });
   return allowed ? { allowed: true } : { allowed: false, error: 'Permission denied' };
 }
@@ -1243,7 +1256,7 @@ chrome.runtime.onMessage.addListener(
       url?: string;
       /** The sending document's real origin; differs from url's for an opaque origin. */
       origin?: string;
-      tab?: { id?: number };
+      tab?: { id?: number; incognito?: boolean };
       frameId?: number;
       documentId?: string;
     },
@@ -1301,10 +1314,12 @@ chrome.runtime.onMessage.addListener(
         // `signEvent` key is the fallback for *every* kind and exists only for installs
         // that predate per-kind permissions.
         const isBareSignEvent = group.method === 'signEvent' && group.eventKind === undefined;
-        if (
-          (msg.decision === 'allow_always' || msg.decision === 'deny_always') &&
-          !isBareSignEvent
-        ) {
+        // The prompt hides an "always" the group's policy rules out; a forged one is taken
+        // as "once" rather than stored.
+        const remember =
+          (msg.decision === 'allow_always' && group.policy.rememberAllow) ||
+          (msg.decision === 'deny_always' && group.policy.rememberDeny);
+        if (remember && !isBareSignEvent) {
           // Only while the profile still has the identity the prompt was opened under: a
           // prompt can outlive a Disconnect and a connect to another identity, and its rule
           // would then apply to that one (#13). Otherwise nothing is stored and the whole
@@ -1424,6 +1439,10 @@ chrome.runtime.onMessage.addListener(
         // Closes the current signer and makes any connect still in flight inert, so it
         // cannot install the previous profile's signer under this one (A -> B -> A).
         await signerSlot.reset();
+        // Prompts of the previous profile would decide for an identity no longer in use.
+        if (activeProfileId && activeProfileId !== targetId) {
+          permissionQueue.cancelProfile(activeProfileId);
+        }
 
         activeProfileId = targetId;
         activeProfile = profiles[targetId];
@@ -1627,11 +1646,19 @@ chrome.runtime.onMessage.addListener(
         const groupKey = promptGroupKeyFromSender(sender);
         const group = groupKey ? permissionQueue.getGroup(groupKey) : undefined;
         if (!group) return { requests: [] };
+        const profile = group.profileId ? (await getProfiles())[group.profileId] : undefined;
         return {
           requests: group.requests.map((r) => ({
             requestId: r.requestId,
             event: r.rawEvent ?? null,
+            peer: r.peer ?? null,
           })),
+          // Who is asked: the page cannot change this, unlike anything in the request.
+          identity: group.signerPubkey
+            ? { name: profile?.name ?? null, pubkey: group.signerPubkey }
+            : null,
+          allowAlways: group.policy.rememberAllow,
+          denyAlways: group.policy.rememberDeny,
         };
       }
 
@@ -1729,10 +1756,11 @@ chrome.runtime.onMessage.addListener(
         const permResult = await enforcePermission(
           origin,
           msg.type,
-          signEventInput ? [signEventInput] : msg.params,
+          signEventInput ? [signEventInput] : (cryptoArgs ?? msg.params),
           reqProfileId,
           reqSession.signerPubkey,
-          () => activeProfileId === reqProfileId && signerSlot.generation === reqGeneration
+          () => activeProfileId === reqProfileId && signerSlot.generation === reqGeneration,
+          sender.tab?.incognito === true
         );
         if (!permResult.allowed) {
           return { error: permResult.error ?? 'Permission denied' };

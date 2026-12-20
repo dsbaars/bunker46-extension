@@ -6,42 +6,60 @@ import type { Page } from '@playwright/test';
  * flow needs a connected NIP-46 signer, so the group contents are injected here.
  * Grouping and queueing semantics are covered by lib/permission-queue.spec.ts.
  */
-type StubRequest = { requestId: string; event: unknown };
+type StubRequest = { requestId: string; event: unknown; peer?: string };
+type GroupExtras = {
+  identity?: { name: string | null; pubkey: string };
+  allowAlways?: boolean;
+  denyAlways?: boolean;
+};
 
 async function openPrompt(
   page: Page,
   extensionId: string,
-  opts: { method: string; eventKind?: number; origin?: string; requests: StubRequest[] }
+  opts: {
+    method: string;
+    eventKind?: number;
+    origin?: string;
+    requests: StubRequest[];
+    extras?: GroupExtras;
+  }
 ): Promise<void> {
-  await page.addInitScript((requests: StubRequest[]) => {
-    const w = window as unknown as {
-      __sent: unknown[];
-      __listeners: ((msg: unknown) => void)[];
-      __closeCalls: number;
-      __keepaliveReply: unknown;
-      close: () => void;
-    };
-    w.__sent = [];
-    w.__listeners = [];
-    w.__closeCalls = 0;
-    w.__keepaliveReply = {};
-    // Keep the window alive after a decision so the test can inspect what was sent.
-    w.close = () => {
-      w.__closeCalls++;
-    };
-    const runtime = chrome.runtime as unknown as {
-      sendMessage: (msg: unknown) => Promise<unknown>;
-      onMessage: { addListener: (fn: (msg: unknown) => void) => void; removeListener: () => void };
-    };
-    runtime.sendMessage = async (msg: unknown) => {
-      w.__sent.push(msg);
-      if ((msg as { type: string }).type === 'GET_PERMISSION_GROUP') return { requests };
-      if ((msg as { type: string }).type === 'PROMPT_KEEPALIVE') return w.__keepaliveReply;
-      return {};
-    };
-    runtime.onMessage.addListener = (fn) => w.__listeners.push(fn);
-    runtime.onMessage.removeListener = () => {};
-  }, opts.requests);
+  await page.addInitScript(
+    ({ requests, extras }: { requests: StubRequest[]; extras: GroupExtras }) => {
+      const w = window as unknown as {
+        __sent: unknown[];
+        __listeners: ((msg: unknown) => void)[];
+        __closeCalls: number;
+        __keepaliveReply: unknown;
+        close: () => void;
+      };
+      w.__sent = [];
+      w.__listeners = [];
+      w.__closeCalls = 0;
+      w.__keepaliveReply = {};
+      // Keep the window alive after a decision so the test can inspect what was sent.
+      w.close = () => {
+        w.__closeCalls++;
+      };
+      const runtime = chrome.runtime as unknown as {
+        sendMessage: (msg: unknown) => Promise<unknown>;
+        onMessage: {
+          addListener: (fn: (msg: unknown) => void) => void;
+          removeListener: () => void;
+        };
+      };
+      runtime.sendMessage = async (msg: unknown) => {
+        w.__sent.push(msg);
+        if ((msg as { type: string }).type === 'GET_PERMISSION_GROUP')
+          return { requests, ...extras };
+        if ((msg as { type: string }).type === 'PROMPT_KEEPALIVE') return w.__keepaliveReply;
+        return {};
+      };
+      runtime.onMessage.addListener = (fn) => w.__listeners.push(fn);
+      runtime.onMessage.removeListener = () => {};
+    },
+    { requests: opts.requests, extras: opts.extras ?? {} }
+  );
 
   const origin = opts.origin ?? 'https://client.test';
   const scope =
@@ -125,7 +143,8 @@ test('the pager steps through the events of a group', async ({ page, extensionId
   await expect(page.getByText('Request 1 of 3')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Previous request' })).toBeDisabled();
 
-  await page.getByRole('button', { name: 'View raw message' }).click();
+  // The event is shown without unfolding it.
+  await expect(page.getByRole('button', { name: 'Hide raw message' })).toBeVisible();
   await expect(page.getByText(/"request 1"/)).toBeVisible();
 
   await page.getByRole('button', { name: 'Next request' }).click();
@@ -367,4 +386,56 @@ test('a kind that acts on every app is flagged', async ({ page, extensionId }) =
   );
   // What would be deleted is on the prompt itself.
   await expect(page.getByTestId('prompt-kind-details')).toContainText('e' + 'ab'.repeat(32));
+});
+
+test('the prompt shows which identity it decides for', async ({ page, extensionId }) => {
+  await openPrompt(page, extensionId, {
+    method: 'getPublicKey',
+    requests: [{ requestId: 'r', event: null }],
+    extras: { identity: { name: 'Alice', pubkey: 'ab'.repeat(32) } },
+  });
+  const identity = page.getByTestId('prompt-identity');
+  await expect(identity).toContainText('Alice');
+  await expect(identity).toContainText('npub1');
+});
+
+test('no "Always" where it cannot be remembered', async ({ page, extensionId }) => {
+  await openPrompt(page, extensionId, {
+    method: 'getPublicKey',
+    origin: 'http://example.com',
+    requests: [{ requestId: 'r', event: null }],
+    extras: { allowAlways: false, denyAlways: true },
+  });
+  await expect(page.getByRole('button', { name: 'Allow Once', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Allow Always', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Deny Always', exact: true })).toBeVisible();
+});
+
+test('NIP-44 prompts list the other parties', async ({ page, extensionId }) => {
+  await openPrompt(page, extensionId, {
+    method: 'nip44_decrypt',
+    requests: [
+      { requestId: 'a', event: null, peer: 'ab'.repeat(32) },
+      { requestId: 'b', event: null, peer: 'ab'.repeat(32) },
+      { requestId: 'c', event: null, peer: 'cd'.repeat(32) },
+    ],
+  });
+  const peers = page.getByTestId('prompt-peers');
+  await expect(peers.locator('li')).toHaveCount(2);
+  await expect(peers).toContainText('×2');
+});
+
+test('a signEvent group lists every request and shows the event', async ({ page, extensionId }) => {
+  await openPrompt(page, extensionId, {
+    method: 'signEvent',
+    eventKind: 22242,
+    requests: signRequests(3),
+  });
+  const members = page.getByTestId('prompt-members');
+  await expect(members.locator('li')).toHaveCount(3);
+  await expect(members).toContainText('request 3');
+  await members.locator('li').nth(2).click();
+  await expect(page.getByText('Request 3 of 3')).toBeVisible();
+  // Shown without unfolding anything.
+  await expect(page.getByText(/"request 3"/)).toBeVisible();
 });

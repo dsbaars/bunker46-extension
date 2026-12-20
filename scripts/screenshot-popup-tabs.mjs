@@ -32,15 +32,18 @@ const PROMPT_ORIGIN = 'https://example.com';
  * Screenshot the prompt for one signEvent request of `event.kind`. The background's reply to
  * GET_PERMISSION_GROUP is stubbed in the page; everything else is the real prompt.
  */
-async function shootPrompt(context, extensionOrigin, { file, event, expandRaw = false }) {
+async function shootPrompt(context, extensionOrigin, { file, event, collapseRaw = false }) {
   const page = await context.newPage();
   await page.addInitScript(
-    (requests) => {
+    (group) => {
       window.close = () => {};
       chrome.runtime.sendMessage = async (msg) =>
-        msg?.type === 'GET_PERMISSION_GROUP' ? { requests } : {};
+        msg?.type === 'GET_PERMISSION_GROUP' ? group : {};
     },
-    [{ requestId: 'screenshot', event }]
+    {
+      requests: [{ requestId: 'screenshot', event }],
+      identity: { name: DEMO.name, pubkey: DEMO.pubkey },
+    }
   );
   await page.setViewportSize({ width: POPUP_WIDTH, height: 640 });
   const qs = new URLSearchParams({
@@ -52,7 +55,7 @@ async function shootPrompt(context, extensionOrigin, { file, event, expandRaw = 
   await page.goto(`${extensionOrigin}/prompt.html?${qs.toString()}`);
   // Buttons are dimmed until the prompt has been on screen for a moment.
   await page.locator('[data-testid="prompt-decisions"][data-armed="true"]').waitFor();
-  if (expandRaw) await page.getByRole('button', { name: 'View raw message' }).click();
+  if (collapseRaw) await page.getByRole('button', { name: 'Hide raw message' }).click();
   // No hover state, and no focus ring on the initially focused "Deny" button.
   await page.mouse.move(0, 0);
   await page.evaluate(() => document.activeElement?.blur());
@@ -160,7 +163,6 @@ async function main() {
       tags: [['client', 'bunker46-extension']],
       created_at: now,
     },
-    expandRaw: true,
   });
   // A relay login (NIP-42): the warning and the relay it is valid for.
   await shootPrompt(context, extensionOrigin, {
@@ -174,6 +176,7 @@ async function main() {
       ],
       created_at: now,
     },
+    collapseRaw: true,
   });
 
   if (promptOnly) {
