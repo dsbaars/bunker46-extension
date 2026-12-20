@@ -34,10 +34,10 @@ describe('permissions', () => {
 
   it('removePermission removes one method', async () => {
     await setPermission(ORIGIN, 'getPublicKey', 'allow');
-    await setPermission(ORIGIN, 'signEvent', 'allow');
+    await setPermission(ORIGIN, 'signEvent', 'allow', 1);
     await removePermission(ORIGIN, 'getPublicKey');
     expect(await checkPermission(ORIGIN, 'getPublicKey')).toBe(null);
-    expect(await checkPermission(ORIGIN, 'signEvent')).toBe('allow');
+    expect(await checkPermission(ORIGIN, 'signEvent', 1)).toBe('allow');
   });
 
   it('removePermission removes origin when last method removed', async () => {
@@ -72,20 +72,32 @@ describe('permissions', () => {
     expect(Object.keys(policies)).toEqual([ORIGIN]);
   });
 
-  it('signEvent per-kind: kind-specific overrides generic', async () => {
-    await setPermission(ORIGIN, 'signEvent', 'allow'); // all kinds
-    expect(await checkPermission(ORIGIN, 'signEvent')).toBe('allow');
-    expect(await checkPermission(ORIGIN, 'signEvent', 1)).toBe('allow');
-    expect(await checkPermission(ORIGIN, 'signEvent', 7)).toBe('allow');
+  it('signEvent: a bare (every kind) allow is neither stored nor honoured', async () => {
+    await setPermission(ORIGIN, 'signEvent', 'allow');
+    expect(await checkPermission(ORIGIN, 'signEvent', 1)).toBe(null);
+    expect(await getPermissions()).toEqual({});
 
-    await setPermission(ORIGIN, 'signEvent', 'deny', 0); // deny kind 0 only
-    expect(await checkPermission(ORIGIN, 'signEvent', 0)).toBe('deny');
-    expect(await checkPermission(ORIGIN, 'signEvent', 1)).toBe('allow');
-    expect(await checkPermission(ORIGIN, 'signEvent')).toBe('allow');
+    // Written by an early version: dropped on read, so every kind is prompted again.
+    await chrome.storage.local.set({
+      domain_policies: { [ORIGIN]: { signEvent: { decision: 'allow', created_at: 1 } } },
+    });
+    expect(await checkPermission(ORIGIN, 'signEvent', 1)).toBe(null);
+    expect((await chrome.storage.local.get('domain_policies')).domain_policies).toEqual({});
+  });
 
-    await setPermission(ORIGIN, 'signEvent', 'allow', 7); // allow kind 7
+  it('signEvent: a bare deny still covers every kind, and a per-kind rule wins', async () => {
+    await setPermission(ORIGIN, 'signEvent', 'deny');
+    expect(await checkPermission(ORIGIN, 'signEvent', 1)).toBe('deny');
+    await setPermission(ORIGIN, 'signEvent', 'allow', 7);
     expect(await checkPermission(ORIGIN, 'signEvent', 7)).toBe('allow');
-    expect(await checkPermission(ORIGIN, 'signEvent', 1)).toBe('allow');
+    expect(await checkPermission(ORIGIN, 'signEvent', 1)).toBe('deny');
+  });
+
+  it('signEvent: kinds outside 0..65535 are never stored or matched', async () => {
+    await setPermission(ORIGIN, 'signEvent', 'allow', 65536);
+    await setPermission(ORIGIN, 'signEvent', 'allow', 1e21);
+    expect(await getPermissions()).toEqual({});
+    expect(await checkPermission(ORIGIN, 'signEvent', 65536)).toBe(null);
   });
 
   it('signEvent per-kind: revoke by composite key', async () => {

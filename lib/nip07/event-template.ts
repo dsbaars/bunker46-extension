@@ -1,0 +1,36 @@
+/**
+ * The event a page asks window.nostr.signEvent to sign, reduced to what NIP-01 lets the
+ * signer fill in around: kind, created_at, content and tags.
+ *
+ * The page's own object is never passed on. Extra keys (pubkey, id, sig, or a lookalike
+ * "content" key with a zero-width character) would otherwise be shown in the prompt and
+ * forwarded to the bunker. One normalized object is what the permission check, the prompt and
+ * the signer all see.
+ */
+import type { NIP07SignEventInput } from './types';
+
+/** NIP-01: kinds are integers between 0 and 65535. */
+export const MAX_KIND = 65535;
+
+export const INVALID_EVENT_ERROR =
+  'Invalid event: must have kind (integer 0-65535), content (string), tags (array of string arrays) and created_at (non-negative integer)';
+
+export function isValidKind(kind: unknown): kind is number {
+  return Number.isSafeInteger(kind) && (kind as number) >= 0 && (kind as number) <= MAX_KIND;
+}
+
+/** The normalized template for `input`, or null when it is not a valid NIP-07 event. */
+export function toEventTemplate(input: unknown): NIP07SignEventInput | null {
+  if (!input || typeof input !== 'object') return null;
+  const e = input as Record<string, unknown>;
+  if (!isValidKind(e.kind)) return null;
+  if (!Number.isSafeInteger(e.created_at) || (e.created_at as number) < 0) return null;
+  if (typeof e.content !== 'string') return null;
+  if (!Array.isArray(e.tags)) return null;
+  const tags: string[][] = [];
+  for (const tag of e.tags) {
+    if (!Array.isArray(tag) || !tag.every((v) => typeof v === 'string')) return null;
+    tags.push([...tag]);
+  }
+  return { kind: e.kind, created_at: e.created_at as number, content: e.content, tags };
+}

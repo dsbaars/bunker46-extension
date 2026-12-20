@@ -39,6 +39,7 @@ import {
 import { originFromSender, originFromUrl } from '@/lib/origin';
 import type { NIP07SignEventInput } from '@/lib/nip07/types';
 import { checkCryptoParams } from '@/lib/nip07/crypto-params';
+import { INVALID_EVENT_ERROR, isValidKind, toEventTemplate } from '@/lib/nip07/event-template';
 import { isValidNostrConnectUri } from '@/lib/nostrconnect';
 import {
   migrateToProfiles,
@@ -84,22 +85,6 @@ const NIP07_METHOD_MAP: Record<string, string> = {
   NIP44_ENCRYPT: 'nip44_encrypt',
   NIP44_DECRYPT: 'nip44_decrypt',
 };
-
-function validateSignEventInput(event: unknown): event is NIP07SignEventInput {
-  if (!event || typeof event !== 'object') return false;
-  const e = event as Record<string, unknown>;
-  return (
-    // Must be a non-negative integer: the kind selects the permission scope, and a
-    // missing or fractional kind falls back to the blanket `signEvent` rule that
-    // covers every kind.
-    typeof e.kind === 'number' &&
-    Number.isInteger(e.kind) &&
-    e.kind >= 0 &&
-    typeof e.content === 'string' &&
-    Array.isArray(e.tags) &&
-    typeof e.created_at === 'number'
-  );
-}
 
 // ---------------------------------------------------------------------------
 // In-memory state
@@ -1147,9 +1132,7 @@ async function enforcePermission(
     // The kind selects the permission scope. Without a valid one the request would be
     // scoped to the blanket `signEvent` rule, and the prompt would not name a kind.
     const rawKind = (params?.[0] as { kind?: unknown } | undefined)?.kind;
-    if (typeof rawKind !== 'number' || !Number.isInteger(rawKind) || rawKind < 0) {
-      return { allowed: false, error: 'Invalid event: kind must be a non-negative integer' };
-    }
+    if (!isValidKind(rawKind)) return { allowed: false, error: INVALID_EVENT_ERROR };
     kind = rawKind;
   }
 
@@ -1708,18 +1691,13 @@ chrome.runtime.onMessage.addListener(
         const reqProfileId = activeProfileId;
         const reqGeneration = signerSlot.generation;
 
-        // Validate before the permission decision, not after: an event without a valid
-        // `kind` would otherwise be scoped to the blanket `signEvent` rule.
+        // Validate before the permission decision, not after. From here on only the
+        // normalized template is used: for the permission scope, in the prompt and for the
+        // signer. The page's own object, with whatever extra keys it carries, goes nowhere.
         let signEventInput: NIP07SignEventInput | null = null;
         if (msg.type === 'NIP07_SIGN_EVENT') {
-          const rawEvent = msg.params?.[0];
-          if (!validateSignEventInput(rawEvent)) {
-            return {
-              error:
-                'Invalid event: must have kind (non-negative integer), content (string), tags (array), created_at (number)',
-            };
-          }
-          signEventInput = rawEvent;
+          signEventInput = toEventTemplate(msg.params?.[0]);
+          if (!signEventInput) return { error: INVALID_EVENT_ERROR };
         }
         let cryptoArgs: [string, string] | null = null;
         if (CRYPTO_MESSAGE_TYPES.has(msg.type)) {
@@ -1735,7 +1713,7 @@ chrome.runtime.onMessage.addListener(
         const permResult = await enforcePermission(
           origin,
           msg.type,
-          msg.params,
+          signEventInput ? [signEventInput] : msg.params,
           reqProfileId,
           reqSession.signerPubkey,
           () => activeProfileId === reqProfileId && signerSlot.generation === reqGeneration

@@ -72,7 +72,7 @@ describe('installFirefoxProvider', () => {
     const { nostr, call, PageError } = setup();
     await expect(nostr.signEvent(null)).rejects.toBeInstanceOf(PageError);
     await expect(nostr.signEvent({ ...event, kind: '1' })).rejects.toThrow(
-      'Event must have kind (number)'
+      'Event must have kind (integer 0-65535)'
     );
     expect(call).not.toHaveBeenCalled();
   });
@@ -93,7 +93,13 @@ describe('checkEvent', () => {
     expect(checkEvent({ ...event, tags: {} })).toBe(
       'Event must have tags (array of string arrays)'
     );
-    expect(checkEvent({ ...event, created_at: '1' })).toBe('Event must have created_at (number)');
+    expect(checkEvent({ ...event, created_at: '1' })).toBe(
+      'Event must have created_at (non-negative integer)'
+    );
+    expect(checkEvent({ ...event, kind: 65536 })).toBe('Event must have kind (integer 0-65535)');
+    expect(checkEvent({ ...event, tags: [['t', 1]] })).toBe(
+      'Event must have tags (array of string arrays)'
+    );
   });
 });
 
