@@ -22,6 +22,7 @@ import { tokenizeJson } from '@/lib/json-highlight';
 import { isTabSurface } from '@/lib/prompt-surface';
 import { PROMPT_KEEPALIVE_MAX_MS, startKeepalive } from '@/lib/keepalive';
 import { PromptArming } from '@/lib/prompt-arming';
+import { memberSummaries } from '@/lib/member-summary';
 import { kindDetails, kindInfo } from '@/lib/kinds';
 import { revealInvisible } from '@/lib/reveal-invisible';
 import { isFutureDated } from '@/lib/nip07/event-template';
@@ -172,17 +173,16 @@ const peers = computed(() => {
   return [...counts].map(([pubkey, count]) => ({ npub: shortNpub(pubkey), count }));
 });
 
-/** One line per request of a group, so nothing in it goes unseen. */
-function memberSummary(r: GroupedRequest): string {
-  const event = r.event as { content?: unknown; kind?: unknown } | null;
-  if (event && eventKind.value !== null) {
-    const detail = kindDetails(eventKind.value, event).rows[0];
-    if (detail) return revealInvisible(`${detail.name} ${detail.value}`);
-  }
-  const content = typeof event?.content === 'string' ? event.content : '';
-  const flat = revealInvisible(content.replace(/\s+/g, ' ').trim());
-  return flat.length > 60 ? `${flat.slice(0, 60)}…` : flat || '—';
-}
+/**
+ * One line per request of a group, so nothing in it goes unseen: what tells it apart from the
+ * others (lib/member-summary.ts).
+ */
+const memberLines = computed(() =>
+  memberSummaries(
+    eventKind.value,
+    requests.value.map((r) => r.event)
+  )
+);
 
 const rawEventJson = computed(() => {
   if (currentEvent.value == null) return '';
@@ -560,7 +560,7 @@ function closeNotApplied(): void {
           }"
           @click="pageIndex = i"
         >
-          {{ i + 1 }}. {{ memberSummary(r) }}
+          {{ i + 1 }}. {{ memberLines[i] }}
         </button>
       </li>
     </ol>
