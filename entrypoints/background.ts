@@ -10,6 +10,7 @@ import {
 import { bytesToHex } from '@/lib/hex';
 import { KIND0_FALLBACK_RELAYS, NIP46_APP_NAME, PURPLE_PAGES_RELAY } from '@/lib/constants';
 import { getNostrConnectRelays } from '@/lib/nostrconnect-relays';
+import { relayPoliciesFromEvent, type RelayPolicies } from '@/lib/nip65';
 import {
   checkPermission,
   setPermission,
@@ -326,48 +327,55 @@ async function clearAllBadges(): Promise<void> {
 const NIP65_KIND_RELAY_LIST = 10002;
 const NIP65_FETCH_TIMEOUT_MS = 8_000;
 
-type RelayEntry = [string, { read: boolean; write: boolean }];
+/** NIP-65 lists for getRelays(), per profile and identity, so a page cannot open a pool per call. */
+const NIP65_CACHE_MS = 5 * 60_000;
+const nip65Cache = new Map<string, { at: number; value: Promise<RelayPolicies> }>();
 
-async function fetchNip65RelayList(
+/**
+ * The user's NIP-65 relay list for getRelays(): from the session relays (authenticated with the
+ * NIP-46 client key, as the bunker connection is) and purplepag.es (no AUTH; kind 10002 is
+ * public, and the kind-0 lookup already asks it). Empty when there is none: the session relays
+ * are where the bunker is reached, not where the user reads and writes. Cached briefly, and
+ * concurrent calls share one fetch.
+ */
+function fetchNip65RelayPolicies(
+  cacheKey: string,
   pubkey: string,
-  relays: string[],
+  sessionRelays: string[],
   nip46ClientSecret: Uint8Array
-): Promise<RelayEntry[] | null> {
-  if (!relays.length) return null;
-  // Session relays only — they are the ones the bunker connection already authenticates to.
-  const pool = new Nip42ResilientPool(nip46ClientSecret, relays, { maxWaitForConnection: 10_000 });
-  try {
-    const event = await withTimeout(
-      pool.get(
-        relays,
-        { kinds: [NIP65_KIND_RELAY_LIST], authors: [pubkey] },
-        { maxWait: NIP65_FETCH_TIMEOUT_MS }
-      ),
-      NIP65_FETCH_TIMEOUT_MS + 2_000,
-      'NIP-65 relay list fetch timed out'
-    );
-    pool.close(relays);
-    if (!event?.tags?.length) return null;
-    const byUrl = new Map<string, { read: boolean; write: boolean }>();
-    for (const tag of event.tags) {
-      if (tag[0] !== 'r' || typeof tag[1] !== 'string') continue;
-      const url = tag[1].trim();
-      if (!url) continue;
-      const marker = typeof tag[2] === 'string' ? tag[2].toLowerCase() : undefined;
-      const read = marker === undefined || marker === 'read';
-      const write = marker === undefined || marker === 'write';
-      const existing = byUrl.get(url);
-      byUrl.set(url, {
-        read: existing ? existing.read || read : read,
-        write: existing ? existing.write || write : write,
-      });
+): Promise<RelayPolicies> {
+  const cached = nip65Cache.get(cacheKey);
+  if (cached && Date.now() - cached.at < NIP65_CACHE_MS) return cached.value;
+  const entry: { at: number; value: Promise<RelayPolicies> } = {
+    at: Date.now(),
+    value: Promise.resolve({}),
+  };
+  entry.value = (async () => {
+    const relays = normalizedRelayUrls([...sessionRelays, PURPLE_PAGES_RELAY]);
+    const pool = new Nip42ResilientPool(nip46ClientSecret, sessionRelays, {
+      maxWaitForConnection: 4_000,
+    });
+    try {
+      const event = await withTimeout(
+        pool.get(
+          relays,
+          { kinds: [NIP65_KIND_RELAY_LIST], authors: [pubkey] },
+          { maxWait: NIP65_FETCH_TIMEOUT_MS }
+        ),
+        NIP65_FETCH_TIMEOUT_MS + 2_000,
+        'NIP-65 relay list fetch timed out'
+      );
+      return event?.pubkey === pubkey ? relayPoliciesFromEvent(event) : {};
+    } catch {
+      // Not remembered: the next call tries again.
+      if (nip65Cache.get(cacheKey) === entry) nip65Cache.delete(cacheKey);
+      return {};
+    } finally {
+      pool.close(relays);
     }
-    if (byUrl.size === 0) return null;
-    return Array.from(byUrl.entries(), ([u, rw]) => [u, rw] as RelayEntry);
-  } catch {
-    pool.close(relays);
-    return null;
-  }
+  })();
+  nip65Cache.set(cacheKey, entry);
+  return entry.value;
 }
 
 function withTimeout<T>(promise: Promise<T>, ms: number, message: string): Promise<T> {
@@ -1811,20 +1819,15 @@ chrome.runtime.onMessage.addListener(
           }
 
           if (msg.type === 'NIP07_GET_RELAYS') {
-            const pubkey = await reqSigner.getPublicKey();
-            const nip65 =
-              reqSession.relays.length > 0
-                ? await fetchNip65RelayList(
-                    pubkey,
-                    reqSession.relays,
-                    getClientSecretBytes(reqProfile)
-                  )
-                : null;
-            const list: RelayEntry[] =
-              nip65 && nip65.length > 0
-                ? nip65
-                : reqSession.relays.map((r) => [r, { read: true, write: true }] as RelayEntry);
-            return { result: list };
+            // NIP-07: { [url]: { read, write } }.
+            return {
+              result: await fetchNip65RelayPolicies(
+                `${reqProfileId}|${reqSession.signerPubkey}`,
+                reqSession.signerPubkey,
+                reqSession.relays,
+                getClientSecretBytes(reqProfile)
+              ),
+            };
           }
 
           if (cryptoArgs) {
