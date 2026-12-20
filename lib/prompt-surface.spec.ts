@@ -9,8 +9,7 @@ import {
   type PromptSurfaceApi,
 } from '@/lib/prompt-surface';
 
-const PROMPT_URL =
-  'chrome-extension://abc/prompt.html?groupKey=p%7Chttps%3A%2F%2Fa.com%7CgetPublicKey';
+const PROMPT_URL = 'chrome-extension://abc/prompt.html?id=3f1c2a';
 
 type Listener<A extends unknown[]> = (...args: A) => void;
 
@@ -95,7 +94,7 @@ const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 describe('prompt surface helpers', () => {
   it('marks a URL as a tab surface and keeps its other parameters', () => {
     const url = new URL(withTabSurface(PROMPT_URL));
-    expect(url.searchParams.get('groupKey')).toBe('p|https://a.com|getPublicKey');
+    expect(url.searchParams.get('id')).toBe('3f1c2a');
     expect(isTabSurface(url.search)).toBe(true);
     expect(isTabSurface(new URL(PROMPT_URL).search)).toBe(false);
   });

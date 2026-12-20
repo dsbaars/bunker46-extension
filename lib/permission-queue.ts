@@ -102,6 +102,13 @@ export type PermissionGroup = {
   requests: QueuedRequest[];
   /** Prompt (window, or tab where there is no windows API) showing this group, or null while queued. */
   prompt: PromptHandle | null;
+  /**
+   * Random id of the prompt shown for this group, the only thing in the prompt's URL. The
+   * background finds the group by it, so a prompt left from an earlier group or an earlier
+   * background never matches a newer group with the same scope, and the URL (kept in the
+   * browser's history) names no site.
+   */
+  promptId?: string;
 };
 
 export type PermissionQueueDeps = {
@@ -123,6 +130,7 @@ export type PermissionQueueDeps = {
    */
   onIdle?: () => void;
   createRequestId?: () => string;
+  createPromptId?: () => string;
   /** Window in which requests are collected before the prompt opens (ms). */
   collectMs?: number;
 };
@@ -153,6 +161,7 @@ export class PermissionQueue {
   private readonly deps: PermissionQueueDeps;
   private readonly collectMs: number;
   private readonly createRequestId: () => string;
+  private readonly createPromptId: () => string;
   /** Insertion-ordered, so groups are prompted first-in-first-out. */
   private readonly groups = new Map<string, PermissionGroup>();
   /** The frozen group currently on screen. Never accepts new requests. */
@@ -164,6 +173,7 @@ export class PermissionQueue {
     this.deps = deps;
     this.collectMs = deps.collectMs ?? PERMISSION_COLLECT_MS;
     this.createRequestId = deps.createRequestId ?? defaultRequestId;
+    this.createPromptId = deps.createPromptId ?? (() => crypto.randomUUID());
   }
 
   /** Queue a request; resolves once the user (or a stored rule) decides on its group. */
@@ -234,9 +244,26 @@ export class PermissionQueue {
     return promise;
   }
 
-  /** The group a prompt window is showing. Pending groups are not visible to the prompt. */
+  /** The group on screen, by its key. Pending groups are not visible to the prompt. */
   getGroup(key: string): PermissionGroup | undefined {
     return this.active?.key === key ? this.active : undefined;
+  }
+
+  /** The group the prompt with `promptId` shows, while that prompt is the one on screen. */
+  getPromptGroup(promptId: string): PermissionGroup | undefined {
+    return this.active?.promptId !== undefined && this.active.promptId === promptId
+      ? this.active
+      : undefined;
+  }
+
+  /** resolve(), for the prompt with `promptId` only. Null once that prompt is not on screen. */
+  resolvePrompt(
+    promptId: string,
+    decision: PromptDecision,
+    approvedRequestIds: readonly string[] = []
+  ): PermissionGroup | null {
+    const group = this.getPromptGroup(promptId);
+    return group ? this.resolve(group.key, decision, approvedRequestIds) : null;
   }
 
   /**
@@ -366,6 +393,7 @@ export class PermissionQueue {
         }
 
         let prompt: PromptHandle;
+        group.promptId = this.createPromptId();
         try {
           prompt = await this.deps.openPrompt(group);
         } catch {

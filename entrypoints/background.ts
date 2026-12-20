@@ -1250,18 +1250,15 @@ const promptSurface = new PromptSurface(
   }
 );
 
-/** Opens the prompt for a group of requests. Resolves with its window or tab handle. */
+/**
+ * Opens the prompt for a group of requests. Resolves with its window or tab handle. The URL
+ * carries only the group's random prompt id: the browser keeps it in history and session
+ * restore, also for requests from private windows. The prompt asks for everything else.
+ */
 async function openPermissionPrompt(group: PermissionGroup): Promise<PromptHandle> {
-  const qs = new URLSearchParams({
-    groupKey: group.key,
-    origin: group.origin,
-    method: group.method,
-  });
-  if (group.eventKind !== undefined) qs.set('eventKind', String(group.eventKind));
-
-  const promptUrl = chrome.runtime.getURL(`prompt.html?${qs.toString()}`);
-
-  return promptSurface.open(promptUrl);
+  if (!group.promptId) throw new Error('Prompt without an id');
+  const qs = new URLSearchParams({ id: group.promptId });
+  return promptSurface.open(chrome.runtime.getURL(`prompt.html?${qs.toString()}`));
 }
 
 /**
@@ -1406,11 +1403,11 @@ function isPromptPage(sender: { url?: string }): boolean {
   return sender.url.startsWith(chrome.runtime.getURL('prompt.html'));
 }
 
-/** Permission group a prompt window belongs to, read from its own URL (not from the message). */
-function promptGroupKeyFromSender(sender: { url?: string }): string | null {
-  if (!sender?.url) return null;
+/** The prompt id of a prompt page, read from its own URL (not from the message). */
+function promptIdFromSender(sender: { url?: string }): string | null {
+  if (!isPromptPage(sender)) return null;
   try {
-    return new URL(sender.url).searchParams.get('groupKey');
+    return new URL(sender.url!).searchParams.get('id') || null;
   } catch {
     return null;
   }
@@ -1474,8 +1471,8 @@ chrome.runtime.onMessage.addListener(
         // background that opened it (Firefox for Android pauses the whole app in the
         // background, and the event page is stopped once it resumes): it then shows a request
         // nobody waits for any more. Such a prompt is taken down, never answered.
-        const groupKey = promptGroupKeyFromSender(sender);
-        const active = groupKey !== null && permissionQueue.getGroup(groupKey) !== undefined;
+        const promptId = promptIdFromSender(sender);
+        const active = promptId !== null && permissionQueue.getPromptGroup(promptId) !== undefined;
         const tabId = sender.tab?.id;
         if (!active && tabId !== undefined && isTabSurface(new URL(sender.url!).search)) {
           void promptSurface.cancel({ kind: 'tab', id: tabId });
@@ -1485,10 +1482,10 @@ chrome.runtime.onMessage.addListener(
 
       // --- Prompt window responses ---
       if (msg.type === 'PERMISSION_RESPONSE' && isPromptDecision(msg.decision)) {
-        // The group key comes from the prompt window's own URL, not from the message body.
-        const groupKey = promptGroupKeyFromSender(sender);
-        if (!groupKey) return {};
-        const group = permissionQueue.getGroup(groupKey);
+        // The prompt id comes from the prompt window's own URL, not from the message body.
+        const promptId = promptIdFromSender(sender);
+        if (!promptId) return {};
+        const group = permissionQueue.getPromptGroup(promptId);
         if (!group) return {};
 
         // The requests the prompt actually showed and the user did not skip. Anything
@@ -1527,14 +1524,14 @@ chrome.runtime.onMessage.addListener(
               )
           );
           if (!stored) {
-            permissionQueue.resolve(groupKey, 'deny_once', []);
+            permissionQueue.resolvePrompt(promptId, 'deny_once', []);
             if (group.prompt) void promptSurface.close(group.prompt);
             return {};
           }
           void updateBadgeForTabsWithOrigin(group.origin);
         }
 
-        permissionQueue.resolve(groupKey, msg.decision, approved);
+        permissionQueue.resolvePrompt(promptId, msg.decision, approved);
         // A prompt window closes itself; a prompt tab (no windows API) is closed here.
         if (group.prompt) void promptSurface.close(group.prompt);
         return {};
@@ -1909,11 +1906,14 @@ chrome.runtime.onMessage.addListener(
       }
 
       if (msg.type === 'GET_PERMISSION_GROUP') {
-        const groupKey = promptGroupKeyFromSender(sender);
-        const group = groupKey ? permissionQueue.getGroup(groupKey) : undefined;
+        const promptId = promptIdFromSender(sender);
+        const group = promptId ? permissionQueue.getPromptGroup(promptId) : undefined;
         if (!group) return { requests: [] };
         const profile = group.profileId ? (await getProfiles())[group.profileId] : undefined;
         return {
+          origin: group.origin,
+          method: group.method,
+          eventKind: group.eventKind ?? null,
           requests: group.requests.map((r) => ({
             requestId: r.requestId,
             event: r.rawEvent ?? null,
