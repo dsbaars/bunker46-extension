@@ -32,12 +32,14 @@ async function openPrompt(
         __listeners: ((msg: unknown) => void)[];
         __closeCalls: number;
         __keepaliveReply: unknown;
+        __responseReply: unknown;
         close: () => void;
       };
       w.__sent = [];
       w.__listeners = [];
       w.__closeCalls = 0;
       w.__keepaliveReply = {};
+      w.__responseReply = { applied: true };
       // Keep the window alive after a decision so the test can inspect what was sent.
       w.close = () => {
         w.__closeCalls++;
@@ -54,6 +56,7 @@ async function openPrompt(
         if ((msg as { type: string }).type === 'GET_PERMISSION_GROUP')
           return { ...group, ...extras };
         if ((msg as { type: string }).type === 'PROMPT_KEEPALIVE') return w.__keepaliveReply;
+        if ((msg as { type: string }).type === 'PERMISSION_RESPONSE') return w.__responseReply;
         return {};
       };
       runtime.onMessage.addListener = (fn) => w.__listeners.push(fn);
@@ -268,6 +271,33 @@ test('a prompt whose group the background no longer has closes without answering
     await page.evaluate(() => (window as unknown as { __closeCalls: number }).__closeCalls)
   ).toBe(1);
   expect((await sentDecision(page)).decision).toBeUndefined();
+});
+
+test('a decision nothing waits for any more is reported, not silently dropped', async ({
+  page,
+  extensionId,
+}) => {
+  // E.g. the event page stopped after the prompt's keepalive ran out, and a new one has no
+  // such group: a "Deny Always" must not look as if it had been stored.
+  await openPrompt(page, extensionId, { method: 'getPublicKey', requests: signRequests(1) });
+  await page.evaluate(() => {
+    (window as unknown as { __responseReply: unknown }).__responseReply = { applied: false };
+  });
+  await expect(page.getByTestId('prompt-decisions')).toHaveAttribute('data-armed', 'true');
+  await page.getByRole('button', { name: 'Deny Always', exact: true }).click();
+
+  await expect(page.getByTestId('prompt-not-applied')).toContainText(
+    'This request is no longer pending, so your choice was not saved.'
+  );
+  await expect(page.getByTestId('prompt-decisions')).toHaveCount(0);
+  await page.waitForTimeout(300);
+  expect(
+    await page.evaluate(() => (window as unknown as { __closeCalls: number }).__closeCalls)
+  ).toBe(0);
+  await page.getByRole('button', { name: 'Close', exact: true }).click();
+  expect(
+    await page.evaluate(() => (window as unknown as { __closeCalls: number }).__closeCalls)
+  ).toBe(1);
 });
 
 test('decisions only count once the prompt has been on screen for a moment', async ({

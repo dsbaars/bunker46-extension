@@ -263,6 +263,9 @@
   "privateWindowRequest": {
     "message": "Gizli pencereden istendi"
   },
+  "promptNoLongerPending": {
+    "message": "Bu istek artık beklemede değil, bu yüzden seçiminiz kaydedilmedi. Site yeniden sorabilir."
+  },
   "qrCodeAlt": {
     "message": "QR kodu"
   },

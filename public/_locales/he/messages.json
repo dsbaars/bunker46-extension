@@ -263,6 +263,9 @@
   "privateWindowRequest": {
     "message": "התבקש מחלון פרטי"
   },
+  "promptNoLongerPending": {
+    "message": "הבקשה הזו כבר לא ממתינה, ולכן הבחירה שלך לא נשמרה. האתר יכול לבקש שוב."
+  },
   "qrCodeAlt": {
     "message": "קוד QR"
   },

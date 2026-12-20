@@ -263,6 +263,9 @@
   "privateWindowRequest": {
     "message": "プライベートウィンドウからのリクエスト"
   },
+  "promptNoLongerPending": {
+    "message": "このリクエストはすでに保留中ではないため、選択内容は保存されませんでした。サイトは再度リクエストできます。"
+  },
   "qrCodeAlt": {
     "message": "QR コード"
   },

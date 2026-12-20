@@ -263,6 +263,9 @@
   "privateWindowRequest": {
     "message": "Aangevraagd vanuit een privévenster"
   },
+  "promptNoLongerPending": {
+    "message": "Dit verzoek staat niet meer open, dus uw keuze is niet opgeslagen. De site kan het opnieuw vragen."
+  },
   "qrCodeAlt": {
     "message": "QR-code"
   },

@@ -263,6 +263,9 @@
   "privateWindowRequest": {
     "message": "Taotletud privaatsest aknast"
   },
+  "promptNoLongerPending": {
+    "message": "See taotlus ei oota enam vastust, seega sinu valikut ei salvestatud. Sait võib uuesti küsida."
+  },
   "qrCodeAlt": {
     "message": "QR-kood"
   },

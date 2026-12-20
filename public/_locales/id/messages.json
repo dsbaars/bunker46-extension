@@ -263,6 +263,9 @@
   "privateWindowRequest": {
     "message": "Diminta dari jendela pribadi"
   },
+  "promptNoLongerPending": {
+    "message": "Permintaan ini sudah tidak menunggu lagi, jadi pilihan Anda tidak disimpan. Situs dapat meminta lagi."
+  },
   "qrCodeAlt": {
     "message": "Kode QR"
   },

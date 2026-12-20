@@ -1483,10 +1483,13 @@ chrome.runtime.onMessage.addListener(
       // --- Prompt window responses ---
       if (msg.type === 'PERMISSION_RESPONSE' && isPromptDecision(msg.decision)) {
         // The prompt id comes from the prompt window's own URL, not from the message body.
+        // `applied: false` tells the prompt that nothing waits for this decision any more (the
+        // background restarted, or the request went away), so it says so instead of closing
+        // as if the choice, a "Deny Always" say, had been taken.
         const promptId = promptIdFromSender(sender);
-        if (!promptId) return {};
+        if (!promptId) return { applied: false };
         const group = permissionQueue.getPromptGroup(promptId);
-        if (!group) return {};
+        if (!group) return { applied: false };
 
         // The requests the prompt actually showed and the user did not skip. Anything
         // else in the group is denied, so a stale or half-loaded prompt fails closed.
@@ -1526,15 +1529,15 @@ chrome.runtime.onMessage.addListener(
           if (!stored) {
             permissionQueue.resolvePrompt(promptId, 'deny_once', []);
             if (group.prompt) void promptSurface.close(group.prompt);
-            return {};
+            return { applied: true };
           }
           void updateBadgeForTabsWithOrigin(group.origin);
         }
 
-        permissionQueue.resolvePrompt(promptId, msg.decision, approved);
+        const applied = permissionQueue.resolvePrompt(promptId, msg.decision, approved) !== null;
         // A prompt window closes itself; a prompt tab (no windows API) is closed here.
-        if (group.prompt) void promptSurface.close(group.prompt);
-        return {};
+        if (applied && group.prompt) void promptSurface.close(group.prompt);
+        return { applied };
       }
 
       // --- Session / profile management ---

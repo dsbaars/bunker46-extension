@@ -263,6 +263,9 @@
   "privateWindowRequest": {
     "message": "Solicitado desde una ventana privada"
   },
+  "promptNoLongerPending": {
+    "message": "Esta solicitud ya no está pendiente, así que tu elección no se guardó. El sitio puede volver a preguntar."
+  },
   "qrCodeAlt": {
     "message": "Código QR"
   },

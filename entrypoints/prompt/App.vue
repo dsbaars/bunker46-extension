@@ -42,6 +42,8 @@ const originRest = computed(() => origin.value.slice(originScheme.value.length))
 const method = ref('');
 const eventKind = ref<number | null>(null);
 const decided = ref(false);
+/** The decision reached a background with nothing waiting for it: it was not taken. */
+const notApplied = ref(false);
 /** signEvent: the event is shown unless the user folds it away. */
 const rawMessageExpanded = ref(true);
 
@@ -295,25 +297,39 @@ function toggleSkip(): void {
     : [...skipped.value, current.requestId];
 }
 
-function respond(decision: string) {
+async function respond(decision: string): Promise<void> {
   if (decided.value) return;
   if (!arming.mayDecide()) return;
   decided.value = true;
+  stopKeepalive();
   // Send what was actually shown and not skipped. The background denies anything in the
   // group that is missing from this list, so a decision can never cover more than the
   // user saw.
   const approved = requests.value
     .map((r) => r.requestId)
     .filter((id) => !skipped.value.includes(id));
-  chrome.runtime.sendMessage({
-    type: 'PERMISSION_RESPONSE',
-    decision,
-    approved,
-  });
-  stopKeepalive();
+  let reply: { applied?: boolean } | undefined;
+  try {
+    reply = await chrome.runtime.sendMessage({ type: 'PERMISSION_RESPONSE', decision, approved });
+  } catch {
+    reply = { applied: false };
+  }
+  if (reply?.applied === false) {
+    // Nothing waits for this prompt any more: say that the choice was not saved rather than
+    // close as if it had been.
+    notApplied.value = true;
+    return;
+  }
   // A tab is closed by the background once it has the decision; closing it from here is
   // only a fallback, and may be refused for a tab the page did not open itself.
   setTimeout(() => window.close(), inTab ? 1500 : 100);
+}
+
+/** Close a prompt whose decision was not taken. A tab is closed by the background. */
+function closeNotApplied(): void {
+  window.close();
+  if (inTab)
+    void Promise.resolve(chrome.runtime.sendMessage({ type: 'PROMPT_KEEPALIVE' })).catch(() => {});
 }
 </script>
 
@@ -562,8 +578,18 @@ function respond(decision: string) {
 
     <Separator class="shrink-0" />
 
+    <!-- The decision reached a background with nothing waiting for it. -->
+    <div v-if="notApplied" class="flex flex-col gap-2 w-full" data-testid="prompt-not-applied">
+      <p class="flex items-start gap-1.5 text-xs text-amber-500" role="status">
+        <TriangleExclamationPoint class="size-3.5 shrink-0 mt-0.5" aria-hidden="true" />
+        {{ t('promptNoLongerPending') }}
+      </p>
+      <Button variant="outline" class="w-full" @click="closeNotApplied">{{ t('close') }}</Button>
+    </div>
+
     <!-- Decision buttons. Not `disabled` while unarmed: a disabled button cannot hold focus. -->
     <div
+      v-else
       class="grid grid-cols-2 gap-2 w-full shrink-0 transition-opacity"
       :class="{ 'opacity-60': !armed }"
       data-testid="prompt-decisions"

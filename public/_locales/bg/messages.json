@@ -263,6 +263,9 @@
   "privateWindowRequest": {
     "message": "Заявено от частен прозорец"
   },
+  "promptNoLongerPending": {
+    "message": "Тази заявка вече не чака отговор, затова изборът ви не беше запазен. Сайтът може да попита отново."
+  },
   "qrCodeAlt": {
     "message": "QR код"
   },

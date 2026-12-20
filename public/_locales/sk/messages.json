@@ -263,6 +263,9 @@
   "privateWindowRequest": {
     "message": "Vyžiadané zo súkromného okna"
   },
+  "promptNoLongerPending": {
+    "message": "Táto požiadavka už nečaká na vybavenie, preto vaša voľba nebola uložená. Stránka sa môže opýtať znova."
+  },
   "qrCodeAlt": {
     "message": "QR kód"
   },

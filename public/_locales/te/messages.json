@@ -263,6 +263,9 @@
   "privateWindowRequest": {
     "message": "ప్రైవేట్ విండో నుండి అభ్యర్థించబడింది"
   },
+  "promptNoLongerPending": {
+    "message": "ఈ అభ్యర్థన ఇక పెండింగ్‌లో లేదు, కాబట్టి మీ ఎంపిక సేవ్ కాలేదు. సైట్ మళ్లీ అడగవచ్చు."
+  },
   "qrCodeAlt": {
     "message": "QR కోడ్"
   },

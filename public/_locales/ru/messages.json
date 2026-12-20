@@ -263,6 +263,9 @@
   "privateWindowRequest": {
     "message": "Запрошено из приватного окна"
   },
+  "promptNoLongerPending": {
+    "message": "Этот запрос больше не ожидает ответа, поэтому ваш выбор не сохранён. Сайт может запросить снова."
+  },
   "qrCodeAlt": {
     "message": "QR-код"
   },

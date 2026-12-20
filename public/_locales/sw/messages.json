@@ -263,6 +263,9 @@
   "privateWindowRequest": {
     "message": "Imeombwa kutoka dirisha la faragha"
   },
+  "promptNoLongerPending": {
+    "message": "Ombi hili halisubiri tena, kwa hiyo chaguo lako halikuhifadhiwa. Tovuti inaweza kuuliza tena."
+  },
   "qrCodeAlt": {
     "message": "Msimbo wa QR"
   },

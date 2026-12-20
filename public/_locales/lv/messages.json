@@ -263,6 +263,9 @@
   "privateWindowRequest": {
     "message": "Pieprasīts no privāta loga"
   },
+  "promptNoLongerPending": {
+    "message": "Šis pieprasījums vairs negaida atbildi, tāpēc jūsu izvēle netika saglabāta. Vietne var jautāt vēlreiz."
+  },
   "qrCodeAlt": {
     "message": "QR kods"
   },

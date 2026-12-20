@@ -263,6 +263,9 @@
   "privateWindowRequest": {
     "message": "طُلب من نافذة خاصة"
   },
+  "promptNoLongerPending": {
+    "message": "لم يعد هذا الطلب قيد الانتظار، لذلك لم يُحفظ اختيارك. يمكن للموقع أن يطلب مرة أخرى."
+  },
   "qrCodeAlt": {
     "message": "رمز QR"
   },

@@ -263,6 +263,9 @@
   "privateWindowRequest": {
     "message": "Forespurt fra et privat vindu"
   },
+  "promptNoLongerPending": {
+    "message": "Denne forespørselen venter ikke lenger, så valget ditt ble ikke lagret. Nettstedet kan spørre igjen."
+  },
   "qrCodeAlt": {
     "message": "QR-kode"
   },
