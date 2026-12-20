@@ -305,6 +305,23 @@ describe('NIP-46 connect over NIP-42 relays (issue #8)', () => {
     expect(withoutClose(relay.inbound)).toEqual(['REQ', 'AUTH', 'REQ', 'EVENT']);
   });
 
+  // nostr-tools does not bound the wait for a CLOSED, so it can come late in the first
+  // phase; the handshake it starts must not be cut off by that phase's 15 s bound.
+  for (const closedMs of [11_000, 14_500]) {
+    it(`waits out the NIP-42 handshake after a CLOSED at ${closedMs / 1000} s`, async () => {
+      vi.useFakeTimers();
+      const { connected, relay, elapsedMs } = await connectOver('read-auth', {
+        delays: { closedMs, authOkMs: 4300 },
+        fakeTimers: true,
+        limitMs: 25_000,
+      });
+      expect(relay.dropped).toBe(0);
+      expect(connected).toBe(true);
+      expect(elapsedMs).toBeGreaterThan(closedMs + 4300);
+      expect(withoutClose(relay.inbound)).toEqual(['REQ', 'AUTH', 'REQ', 'EVENT']);
+    });
+  }
+
   it('still connects over an eager-auth relay', async () => {
     const { connected, relay } = await connectOver('eager-auth');
     expect(connected).toBe(true);
@@ -399,6 +416,25 @@ describe('ResilientPool waiting for its subscriptions before publishing', () => 
     const withMaxWait = await resolvesAfter(8000);
     expect(withMaxWait).toBeGreaterThanOrEqual(8000);
     expect(withMaxWait).toBeLessThan(8200);
+    pool.destroy();
+  });
+
+  it("lets a publish's maxWait cut the NIP-42 wait short", async () => {
+    vi.useFakeTimers();
+    const relay = useRelay('read-auth', { closedMs: 800, authOkMs: 4300 });
+    const pool = new Nip42ResilientPool(generateSecretKey(), [RELAY_URL]);
+    const sub = pool.subscribe([RELAY_URL], { kinds: [NIP46_KIND] }, { onevent: () => {} });
+    const start = Date.now();
+    let publishedAt = 0;
+    void Promise.allSettled(pool.publish([RELAY_URL], signed(), { maxWait: 2000 })).then(
+      () => (publishedAt = Date.now() - start)
+    );
+    while (!publishedAt && Date.now() - start < 20_000) await vi.advanceTimersByTimeAsync(50);
+    // Sent at the maxWait, while AUTH (OK due at ~5.1 s) was still under way.
+    expect(relay.eventArrivals[0]! - start).toBeGreaterThanOrEqual(2000);
+    expect(relay.eventArrivals[0]! - start).toBeLessThan(2500);
+    await vi.advanceTimersByTimeAsync(10_000);
+    await sub.close();
     pool.destroy();
   });
 

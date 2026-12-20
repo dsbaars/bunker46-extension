@@ -42,9 +42,11 @@ export interface ResilientPoolOptions extends Omit<
   onPartialSuccess?: (successfulRelays: string[], failedRelays: string[]) => void;
 
   /**
-   * Longest a subscription that is not live yet holds back publishes on its relay (see
-   * ResilientPool.publish); after that it no longer counts as pending. A publish's own
-   * `maxWait` can shorten its wait, not lengthen it.
+   * Longest a new subscription can hold back publishes on its relay while waiting for the
+   * relay's EOSE or CLOSED (see ResilientPool.publish); after that it no longer counts as
+   * pending. Once a CLOSED auth-required starts NIP-42 auth, the wait restarts and lasts
+   * until the handshake settles (bounded by nostr-tools, with this value as a backstop).
+   * A publish's own `maxWait` can cut either short.
    * Default: DEFAULT_SUBSCRIPTION_READY_TIMEOUT_MS
    */
   subscriptionReadyTimeout?: number;
@@ -54,13 +56,22 @@ export interface ResilientPoolOptions extends Omit<
  * Default for ResilientPoolOptions.subscriptionReadyTimeout.
  *
  * Normally a subscription is live after one round trip (EOSE) and nobody waits longer. The
- * budget is for the NIP-42 path, which is sequential — CLOSED auth-required → AUTH → OK →
- * REQ → EOSE — and on which nostr-tools allows 4.4 s for the AUTH OK alone, so a valid
- * handshake can take well over 5 s. 15 s covers that, yet leaves half of the 30 s that
- * nostr-tools' BunkerSigner gives a request (and the extension gives a connect) for the
- * remote signer, which may be waiting for its user to approve.
+ * bound is for relays that answer late or not at all: nostr-tools itself does not bound the
+ * wait for a CLOSED, so without it a silent relay would hold back publishes for good. Past
+ * the CLOSED, the NIP-42 handshake (AUTH → OK → REQ → EOSE) is bounded by nostr-tools'
+ * timeouts (4.4 s for the AUTH OK, 4.4 s or maxWait for the EOSE) and this budget is only a
+ * backstop. 15 s leaves room for the remote signer within the 30 s that nostr-tools'
+ * BunkerSigner gives a request (and the extension gives a connect).
  */
 export const DEFAULT_SUBSCRIPTION_READY_TIMEOUT_MS = 15_000;
+
+/** A subscription a publish may have to wait for; see ResilientPool.publish. */
+type PendingSubscription = {
+  /** Live, or never will be: release the publishes waiting for it. Idempotent. */
+  settle: () => void;
+  /** Start the wait over, for at least `ms` (NIP-42 auth has begun). */
+  restart: (ms: number) => void;
+};
 
 function safeNormalizeURL(url: string): string {
   try {
@@ -103,8 +114,8 @@ export class ResilientPool extends AbstractSimplePool {
       options?.subscriptionReadyTimeout ?? DEFAULT_SUBSCRIPTION_READY_TIMEOUT_MS;
   }
 
-  /** Registers a pending subscription on `url`; the returned function marks it live (idempotent). */
-  private trackPendingSubscription(url: string): () => void {
+  /** Registers a pending subscription on `url`, bounded by subscriptionReadyTimeout. */
+  private trackPendingSubscription(url: string): PendingSubscription {
     let resolve!: () => void;
     const live = new Promise<void>((r) => {
       resolve = r;
@@ -117,6 +128,7 @@ export class ResilientPool extends AbstractSimplePool {
     set.add(live);
 
     let settled = false;
+    let giveUp: ReturnType<typeof setTimeout> | undefined;
     const settle = () => {
       if (settled) return;
       settled = true;
@@ -127,30 +139,37 @@ export class ResilientPool extends AbstractSimplePool {
       resolve();
     };
     // A subscription that never settles must not hold back later publishes for good.
-    const giveUp = setTimeout(settle, this.subscriptionReadyTimeout);
-    (giveUp as { unref?: () => void }).unref?.();
-    return settle;
+    const arm = (ms: number) => {
+      clearTimeout(giveUp);
+      giveUp = setTimeout(settle, ms);
+      (giveUp as { unref?: () => void }).unref?.();
+    };
+    arm(this.subscriptionReadyTimeout);
+    return {
+      settle,
+      restart: (ms) => {
+        if (!settled) arm(Math.max(ms, this.subscriptionReadyTimeout));
+      },
+    };
   }
 
   /**
-   * Resolves once every subscription pending on `url` *at call time* has settled, or after
-   * the cap (the publish's maxWait, at most subscriptionReadyTimeout). Never rejects. Call it
-   * synchronously, before any await, so that it covers exactly the subscriptions opened
-   * before the publish.
+   * Resolves once every subscription pending on `url` *at call time* has settled — each one
+   * bounds itself, see trackPendingSubscription — or after the publish's own maxWait. Never
+   * rejects. Call it synchronously, before any await, so that it covers exactly the
+   * subscriptions opened before the publish.
    */
   private waitForPendingSubscriptions(url: string, maxWait?: number): Promise<void> {
     const pending = this.pendingSubscriptions.get(url);
     if (!pending?.size) return Promise.resolve();
 
-    const cap =
-      maxWait && maxWait > 0
-        ? Math.min(this.subscriptionReadyTimeout, maxWait)
-        : this.subscriptionReadyTimeout;
+    const allSettled = Promise.all([...pending]).then(() => undefined);
+    if (!maxWait || maxWait <= 0) return allSettled;
     let timer: ReturnType<typeof setTimeout> | undefined;
     return Promise.race([
-      Promise.all([...pending]).then(() => undefined),
+      allSettled,
       new Promise<void>((resolve) => {
-        timer = setTimeout(resolve, cap);
+        timer = setTimeout(resolve, maxWait);
       }),
     ]).finally(() => clearTimeout(timer));
   }
@@ -244,21 +263,19 @@ export class ResilientPool extends AbstractSimplePool {
 
     // Registered synchronously: nostr-tools' BunkerSigner publishes its first request in
     // the same tick it subscribes, and that publish must see these as pending.
-    const markLive = groupedRequests.map(({ url }) =>
+    const pending = groupedRequests.map(({ url }) =>
       this.trackPendingSubscription(safeNormalizeURL(url))
     );
     // Set once a relay CLOSED the first subscription with auth-required and we authenticate:
     // that subscription is dead, the re-subscription counts.
     const awaitingAuth: boolean[] = [];
     let closedByCaller = false;
-    // Callers' EOSE timeouts, kept here instead of in nostr-tools (see below).
-    const callerEoseTimers: (ReturnType<typeof setTimeout> | undefined)[] = [];
 
     // Use allSettled to connect to relays
     const allOpened = Promise.allSettled(
       groupedRequests.map(async ({ url, filters }, i) => {
         if (this.allowConnectingToRelay?.(url, ['read', filters]) === false) {
-          markLive[i]!();
+          pending[i]!.settle();
           failedRelays.push(url);
           throw new Error('connection skipped by allowConnectingToRelay');
         }
@@ -273,7 +290,7 @@ export class ResilientPool extends AbstractSimplePool {
             abort: params.abort,
           });
         } catch (err) {
-          markLive[i]!();
+          pending[i]!.settle();
           this.onRelayConnectionFailure?.(url);
           failedRelays.push(url);
           throw err;
@@ -283,23 +300,30 @@ export class ResilientPool extends AbstractSimplePool {
         successfulRelays.push(url);
         connectedIndexes.add(i);
 
-        // nostr-tools stops waiting for EOSE after a subscription's `eoseTimeout` and then
-        // calls the very same oneose as a relay EOSE, so a timed-out subscription would look
-        // live. Its timer is therefore set past the readiness budget — within the budget,
-        // oneose can only mean the relay sent EOSE — and the timeout callers rely on (maxWait,
-        // else the relay's baseEoseTimeout, as before) is kept here, where it only reaches
-        // handleEose and never marks the subscription live.
+        // A publish waits for this subscription in two phases (see ResilientPool.publish).
+        //
+        // 1. Until the relay answers the REQ with EOSE or CLOSED, bounded by the budget in
+        //    trackPendingSubscription. nostr-tools stops waiting for EOSE after `eoseTimeout`
+        //    and then calls the very same oneose as a relay EOSE, so a timed-out subscription
+        //    would look live, and a late CLOSED auth-required could still follow. Its timer is
+        //    therefore set past the budget — within it, oneose can only mean the relay sent
+        //    EOSE — and the timeout callers rely on (maxWait, else the relay's
+        //    baseEoseTimeout, as before) is kept here, where it only reaches handleEose.
+        // 2. After a CLOSED auth-required, until the handshake settles: AUTH fails (nostr-tools
+        //    gives the OK publishTimeout), or the re-subscription gets EOSE or closes. The
+        //    re-subscription keeps nostr-tools' own EOSE timer, as before, so this phase ends
+        //    by itself; the restarted budget is only a backstop and is long enough not to cut
+        //    a handshake nostr-tools would complete.
         const callerEoseTimeout = params.maxWait || relay.baseEoseTimeout;
         const internalEoseTimeout =
           Math.max(callerEoseTimeout, this.subscriptionReadyTimeout) + 1000;
-        const armCallerEoseTimer = () => {
-          clearTimeout(callerEoseTimers[i]);
-          callerEoseTimers[i] = setTimeout(() => handleEose(i), callerEoseTimeout);
-        };
-        /** The subscription is live, or will never be: stop timing it and release publishes. */
+        const authPhaseBound = relay.publishTimeout + callerEoseTimeout + 1000;
+        // Phase 1's timeout as callers see it (started in the same tick as the REQ).
+        const callerEoseTimer = setTimeout(() => handleEose(i), callerEoseTimeout);
+        /** The subscription is live, or never will be: stop timing it, release publishes. */
         const settle = () => {
-          clearTimeout(callerEoseTimers[i]);
-          markLive[i]!();
+          clearTimeout(callerEoseTimer);
+          pending[i]!.settle();
         };
 
         const subscription = relay.subscribe(filters, {
@@ -312,9 +336,10 @@ export class ResilientPool extends AbstractSimplePool {
           },
           onclose: (reason: string) => {
             if (reason.startsWith('auth-required: ') && params.onauth && !closedByCaller) {
-              // Keep publishes waiting through AUTH and the re-subscription's EOSE.
+              // Phase 2: keep publishes waiting through AUTH and the re-subscription's EOSE.
               awaitingAuth[i] = true;
-              clearTimeout(callerEoseTimers[i]);
+              clearTimeout(callerEoseTimer);
+              pending[i]!.restart(authPhaseBound);
               relay
                 .auth(params.onauth)
                 .then(() => {
@@ -324,6 +349,7 @@ export class ResilientPool extends AbstractSimplePool {
                   }
                   const resubscription = relay.subscribe(filters, {
                     ...params,
+                    // Live on EOSE or on nostr-tools' EOSE timeout: either ends the handshake.
                     oneose: () => {
                       settle();
                       handleEose(i);
@@ -333,10 +359,9 @@ export class ResilientPool extends AbstractSimplePool {
                       handleClose(i, reason);
                     },
                     alreadyHaveEvent: localAlreadyHaveEventHandler,
-                    eoseTimeout: internalEoseTimeout,
+                    eoseTimeout: params.maxWait,
                     abort: params.abort,
                   });
-                  armCallerEoseTimer();
                   // Closed together with the rest when the caller closes.
                   subs.push(resubscription);
                 })
@@ -353,7 +378,6 @@ export class ResilientPool extends AbstractSimplePool {
           eoseTimeout: internalEoseTimeout,
           abort: params.abort,
         });
-        armCallerEoseTimer();
 
         subs.push(subscription);
         return { relay, subscription, url };
@@ -406,12 +430,17 @@ export class ResilientPool extends AbstractSimplePool {
    * Override publish to tolerate partial failures.
    * Returns promises that resolve if at least minSuccessfulRelays succeed.
    *
-   * Before sending, a publish waits (capped) until the subscriptions this pool already
-   * opened on that relay are live. A request/response protocol such as NIP-46 subscribes
-   * for the reply and publishes the request right away; on a relay that accepts the EVENT
-   * but CLOSEs the REQ with `auth-required:` (NIP-42 auth for reads only), the reply would
-   * otherwise arrive while no subscription exists — and ephemeral kind 24133 events are
-   * not stored, so it would be lost for good.
+   * Before sending, a publish waits until the subscriptions this pool already opened on
+   * that relay are live. A request/response protocol such as NIP-46 subscribes for the reply
+   * and publishes the request right away; on a relay that accepts the EVENT but CLOSEs the
+   * REQ with `auth-required:` (NIP-42 auth for reads only), the reply would otherwise arrive
+   * while no subscription exists — and ephemeral kind 24133 events are not stored, so it
+   * would be lost for good.
+   *
+   * The wait ends at the relay's EOSE, which is one round trip for a relay that answers
+   * normally. Otherwise it lasts at most subscriptionReadyTimeout for the relay's EOSE or
+   * CLOSED, and, after a CLOSED auth-required, until the NIP-42 handshake settles (see
+   * subscribeMap). `params.maxWait` cuts it short.
    */
   override publish(
     relays: string[],
