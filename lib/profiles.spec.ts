@@ -10,6 +10,7 @@ import {
   generateNewClientSecret,
   getClientSecretBytes,
   stripBunkerUriSecret,
+  parseStoredBunkerPointer,
   stripStoredBunkerSecrets,
   createProfilesLock,
   updateProfiles,
@@ -151,6 +152,34 @@ describe('profiles', () => {
       expect(profiles).not.toHaveProperty('x'); // no new profile from legacy
       const stored = await fakeBrowser.storage.local.get('nip46_session');
       expect(stored.nip46_session).toBeDefined(); // legacy left intact (migration skipped)
+    });
+  });
+
+  describe('parseStoredBunkerPointer', () => {
+    const pk = 'ab'.repeat(32);
+    it('reads pubkey and relays from a bunker:// URI', () => {
+      expect(
+        parseStoredBunkerPointer(
+          `bunker://${pk}?relay=wss%3A%2F%2Fr1.example&relay=wss%3A%2F%2Fr2.example`
+        )
+      ).toEqual({ pubkey: pk, relays: ['wss://r1.example', 'wss://r2.example'] });
+      expect(
+        parseStoredBunkerPointer(`bunker://${pk.toUpperCase()}?relay=wss://r.example`)
+      ).toEqual({ pubkey: pk, relays: ['wss://r.example'] });
+    });
+
+    it('never treats a NIP-05 address or other input as a pointer', () => {
+      for (const uri of [
+        undefined,
+        '',
+        'alice@provider.example',
+        'provider.example',
+        `bunker://${pk}`,
+        `bunker://${pk.slice(2)}?relay=wss://r.example`,
+        `nostrconnect://${pk}?relay=wss://r.example`,
+      ]) {
+        expect(parseStoredBunkerPointer(uri)).toBeNull();
+      }
     });
   });
 
