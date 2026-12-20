@@ -295,8 +295,8 @@ Recorded so a later round does not repeat the work.
   part. No kind-X-via-kind-Y bypass exists.
 - **Prompt group lifetime.** The group is frozen when its prompt opens, so it cannot grow under the
   user's cursor; the decision applies only to the request IDs the prompt reports as approved, and
-  anything else fails closed. `handleWindowClosed` denies the whole group; a late `onRemoved` after
-  `resolve()` is a no-op. Only one prompt is on screen at a time.
+  anything else fails closed. `handlePromptClosed` (prompt window or tab closed) denies the whole
+  group; a late `onRemoved` after `resolve()` is a no-op. Only one prompt is on screen at a time.
 - **NIP-42 signing.** `Nip42ResilientPool` signs AUTH only for relays passed as authorized, and the
   reactive `auth-required:` signer is offered only when every relay in a call is authorized. A
   hostile relay cannot obtain a signature over chosen content in any case: `makeAuthEvent` fixes
