@@ -299,8 +299,11 @@
   "settingsBunkerUrlHint": {
     "message": "உங்கள் Bunker46 நிகழ்வின் அடிப்படை URL"
   },
+  "toastBunkerUrlInvalid": {
+    "message": "https:// URL ஐ உள்ளிடவும் (http:// localhost-க்கு மட்டும்)."
+  },
   "settingsBunkerUrlPlaceholder": {
-    "message": "http://localhost:5173"
+    "message": "https://bunker46.example.com"
   },
   "settingsMultiProfile": {
     "message": "பல சுயவிவரங்கள்"

@@ -299,8 +299,11 @@
   "settingsBunkerUrlHint": {
     "message": "כתובת URL הבסיסית של מופע Bunker46 שלך"
   },
+  "toastBunkerUrlInvalid": {
+    "message": "הזן כתובת URL עם https:// (http:// רק עבור localhost)."
+  },
   "settingsBunkerUrlPlaceholder": {
-    "message": "http://localhost:5173"
+    "message": "https://bunker46.example.com"
   },
   "settingsMultiProfile": {
     "message": "פרופילים מרובים"

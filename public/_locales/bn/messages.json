@@ -299,8 +299,11 @@
   "settingsBunkerUrlHint": {
     "message": "আপনার Bunker46 ইন্সট্যান্সের বেস URL"
   },
+  "toastBunkerUrlInvalid": {
+    "message": "একটি https:// URL লিখুন (http:// শুধু localhost-এর জন্য)।"
+  },
   "settingsBunkerUrlPlaceholder": {
-    "message": "http://localhost:5173"
+    "message": "https://bunker46.example.com"
   },
   "settingsMultiProfile": {
     "message": "একাধিক প্রোফাইল"

@@ -299,8 +299,11 @@
   "settingsBunkerUrlHint": {
     "message": "Bunker46 インスタンスのベース URL"
   },
+  "toastBunkerUrlInvalid": {
+    "message": "https:// の URL を入力してください（http:// は localhost のみ）。"
+  },
   "settingsBunkerUrlPlaceholder": {
-    "message": "http://localhost:5173"
+    "message": "https://bunker46.example.com"
   },
   "settingsMultiProfile": {
     "message": "複数のプロフィール"

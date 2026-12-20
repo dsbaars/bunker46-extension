@@ -299,8 +299,11 @@
   "settingsBunkerUrlHint": {
     "message": "您的 Bunker46 執行個體的基礎 URL"
   },
+  "toastBunkerUrlInvalid": {
+    "message": "請輸入 https:// 網址（http:// 僅限 localhost）。"
+  },
   "settingsBunkerUrlPlaceholder": {
-    "message": "http://localhost:5173"
+    "message": "https://bunker46.example.com"
   },
   "settingsMultiProfile": {
     "message": "多個設定檔"

@@ -299,8 +299,11 @@
   "settingsBunkerUrlHint": {
     "message": "Grunnslóð Bunker46 tilviks þíns"
   },
+  "toastBunkerUrlInvalid": {
+    "message": "Sláðu inn https:// vefslóð (http:// aðeins fyrir localhost)."
+  },
   "settingsBunkerUrlPlaceholder": {
-    "message": "http://localhost:5173"
+    "message": "https://bunker46.example.com"
   },
   "settingsMultiProfile": {
     "message": "Margir prófílar"

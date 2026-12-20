@@ -24,6 +24,7 @@ import { getPermissionDomains, filterAndPinDomains } from '@/lib/domains';
 import { originFromUrl } from '@/lib/origin';
 import { runRelayUiProbes, type RelayUiProbeStatus } from '@/lib/relay-ui-probe';
 import { autoReconnectDelay } from '@/lib/reconnect-backoff';
+import { normalizeBunker46BaseUrl } from '@/lib/bunker46-url';
 import type { DomainPolicies, ProfileSummary } from './types';
 
 // ---------------------------------------------------------------------------
@@ -34,7 +35,8 @@ const activeTab = ref<'connection' | 'permissions' | 'settings'>('connection');
 const connected = ref(false);
 const signerPubkey = ref('');
 const signerRelays = ref<string[]>([]);
-const baseUrl = ref('http://localhost:5173');
+/** No default: nostrconnect links are only handed to an instance the user set. */
+const baseUrl = ref('');
 const nostrConnectRelaysInput = ref(DEFAULT_NOSTRCONNECT_RELAYS.join('\n'));
 const privacyMode = ref(false);
 const showNostrBadge = ref(true);
@@ -708,7 +710,13 @@ async function saveRenameProfile() {
 // ---------------------------------------------------------------------------
 
 async function saveBaseUrl() {
-  await chrome.storage.local.set({ bunker46BaseUrl: baseUrl.value });
+  const normalized = normalizeBunker46BaseUrl(baseUrl.value);
+  if (!normalized) {
+    toast.error(t('toastBunkerUrlInvalid'));
+    return;
+  }
+  baseUrl.value = normalized;
+  await chrome.storage.local.set({ bunker46BaseUrl: normalized });
   toast.success(t('toastSettingsSaved'));
 }
 
@@ -874,8 +882,12 @@ async function copyNostrConnectUri() {
 }
 
 function openBunker46() {
-  const url = baseUrl.value.replace(/\/+$/, '') + '/connections';
-  chrome.tabs.create({ url });
+  const base = normalizeBunker46BaseUrl(baseUrl.value);
+  if (!base) {
+    toast.error(t('toastBunkerUrlInvalid'));
+    return;
+  }
+  chrome.tabs.create({ url: `${base}/connections` });
 }
 
 // ---------------------------------------------------------------------------

@@ -299,8 +299,11 @@
   "settingsBunkerUrlHint": {
     "message": "الرابط الأساسي لنسختك من Bunker46"
   },
+  "toastBunkerUrlInvalid": {
+    "message": "أدخل عنوان URL يبدأ بـ https:// (http:// فقط لـ localhost)."
+  },
   "settingsBunkerUrlPlaceholder": {
-    "message": "http://localhost:5173"
+    "message": "https://bunker46.example.com"
   },
   "settingsMultiProfile": {
     "message": "ملفات شخصية متعددة"

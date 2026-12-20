@@ -299,8 +299,11 @@
   "settingsBunkerUrlHint": {
     "message": "URL base da sua instância do Bunker46"
   },
+  "toastBunkerUrlInvalid": {
+    "message": "Introduza um URL https:// (http:// apenas para localhost)."
+  },
   "settingsBunkerUrlPlaceholder": {
-    "message": "http://localhost:5173"
+    "message": "https://bunker46.example.com"
   },
   "settingsMultiProfile": {
     "message": "Múltiplos perfis"

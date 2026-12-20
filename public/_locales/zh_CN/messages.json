@@ -299,8 +299,11 @@
   "settingsBunkerUrlHint": {
     "message": "您的 Bunker46 实例的基础 URL"
   },
+  "toastBunkerUrlInvalid": {
+    "message": "请输入 https:// 网址（http:// 仅限 localhost）。"
+  },
   "settingsBunkerUrlPlaceholder": {
-    "message": "http://localhost:5173"
+    "message": "https://bunker46.example.com"
   },
   "settingsMultiProfile": {
     "message": "多个配置文件"

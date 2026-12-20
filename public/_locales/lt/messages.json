@@ -299,8 +299,11 @@
   "settingsBunkerUrlHint": {
     "message": "Jūsų Bunker46 egzemplioriaus bazinis URL"
   },
+  "toastBunkerUrlInvalid": {
+    "message": "Įveskite https:// URL (http:// tik localhost)."
+  },
   "settingsBunkerUrlPlaceholder": {
-    "message": "http://localhost:5173"
+    "message": "https://bunker46.example.com"
   },
   "settingsMultiProfile": {
     "message": "Keli profiliai"

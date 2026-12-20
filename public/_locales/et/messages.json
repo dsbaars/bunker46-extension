@@ -299,8 +299,11 @@
   "settingsBunkerUrlHint": {
     "message": "Sinu Bunker46 eksemplari baas-URL"
   },
+  "toastBunkerUrlInvalid": {
+    "message": "Sisesta https://-URL (http:// ainult localhosti jaoks)."
+  },
   "settingsBunkerUrlPlaceholder": {
-    "message": "http://localhost:5173"
+    "message": "https://bunker46.example.com"
   },
   "settingsMultiProfile": {
     "message": "Mitu profiili"

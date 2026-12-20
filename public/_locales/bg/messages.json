@@ -299,8 +299,11 @@
   "settingsBunkerUrlHint": {
     "message": "Базовият URL на вашия Bunker46 екземпляр"
   },
+  "toastBunkerUrlInvalid": {
+    "message": "Въведете URL адрес с https:// (http:// само за localhost)."
+  },
   "settingsBunkerUrlPlaceholder": {
-    "message": "http://localhost:5173"
+    "message": "https://bunker46.example.com"
   },
   "settingsMultiProfile": {
     "message": "Множество профили"

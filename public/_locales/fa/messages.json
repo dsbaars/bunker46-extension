@@ -299,8 +299,11 @@
   "settingsBunkerUrlHint": {
     "message": "URL پایه نمونه Bunker46 شما"
   },
+  "toastBunkerUrlInvalid": {
+    "message": "یک نشانی URL با https:// وارد کنید (http:// فقط برای localhost)."
+  },
   "settingsBunkerUrlPlaceholder": {
-    "message": "http://localhost:5173"
+    "message": "https://bunker46.example.com"
   },
   "settingsMultiProfile": {
     "message": "پروفایل‌های چندگانه"

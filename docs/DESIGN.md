@@ -28,9 +28,6 @@ bunker46-extension/
 ├── entrypoints/
 │   ├── background.ts            # NIP-46 client, session, permissions, message handler
 │   ├── content.ts               # Injects window.nostr bridge, intercepts nostrconnect links
-│   ├── redirect/
-│   │   ├── index.html           # "Opening in Bunker46…" stub
-│   │   └── main.ts              # Reads ?uri=, gets bunker46BaseUrl, redirects to Bunker46
 │   ├── popup/
 │   │   ├── index.html
 │   │   ├── main.ts
@@ -74,12 +71,8 @@ A "Get URI from Bunker46" button opens the configured Bunker46 instance's connec
 
 Sites that use [NIP-46 Connect](https://github.com/nostr-protocol/nips/blob/master/46.md) (e.g. "Connect with Nostr") often navigate to a `nostrconnect://` URI. Browsers do not let extensions register as protocol handlers for custom schemes, so the extension cannot intercept programmatic navigation. It **can** intercept **link clicks** on `<a href="nostrconnect://...">`.
 
-- **Content script:** Listens for clicks in the capture phase. If the click target is a link whose `href` starts with `nostrconnect:`, it prevents the default action and opens the extension redirect page with the full URI in the query:  
-  `chrome.runtime.getURL('redirect.html') + '?uri=' + encodeURIComponent(nostrconnectUri)` (new tab).
-- **Redirect page** (`redirect/index.html` + `main.ts`):
-  - Reads `uri` (or `nostrconnect`) from the query.
-  - Loads `bunker46BaseUrl` from `chrome.storage.local` (default `http://localhost:5173`).
-  - Redirects the browser to `{bunker46BaseUrl}/connections?import={encodeURIComponent(uri)}`.
+- **Content script:** Listens for real (trusted) clicks in the capture phase, only on pages that may see the extension and only while "Use Bunker46" is on with a Bunker46 URL set. A link whose `href` is a valid `nostrconnect://` URI (a 64-hex client pubkey, only ws(s) relays, and a `name` that does not claim to be Bunker46) is taken over; anything else keeps its normal behaviour. It sends `OPEN_NOSTRCONNECT_URI` to the background.
+- **Background:** Validates the URI again and opens `{bunker46BaseUrl}/connections?import={encodeURIComponent(uri)}` in a new tab, at most once per tab every few seconds. The base URL must be https (http only on localhost); there is no default, so nothing is handed over until the user sets one.
 
 So when a user **clicks** a nostrconnect link, they are sent to Bunker46’s connections/import flow with the URI. Programmatic `window.location = "nostrconnect://..."` is not interceptable; the user can still use "Get URI from Bunker46" and complete the flow in Bunker46 if the app only triggers navigation.
 

@@ -299,8 +299,11 @@
   "settingsBunkerUrlHint": {
     "message": "URL cơ sở của phiên bản Bunker46 của bạn"
   },
+  "toastBunkerUrlInvalid": {
+    "message": "Nhập URL https:// (http:// chỉ dành cho localhost)."
+  },
   "settingsBunkerUrlPlaceholder": {
-    "message": "http://localhost:5173"
+    "message": "https://bunker46.example.com"
   },
   "settingsMultiProfile": {
     "message": "Nhiều hồ sơ"

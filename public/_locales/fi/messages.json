@@ -299,8 +299,11 @@
   "settingsBunkerUrlHint": {
     "message": "Bunker46-instanssisi perus-URL"
   },
+  "toastBunkerUrlInvalid": {
+    "message": "Anna https://-URL-osoite (http:// vain localhostille)."
+  },
   "settingsBunkerUrlPlaceholder": {
-    "message": "http://localhost:5173"
+    "message": "https://bunker46.example.com"
   },
   "settingsMultiProfile": {
     "message": "Useita profiileja"

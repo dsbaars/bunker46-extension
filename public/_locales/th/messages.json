@@ -299,8 +299,11 @@
   "settingsBunkerUrlHint": {
     "message": "URL พื้นฐานของอินสแตนซ์ Bunker46 ของคุณ"
   },
+  "toastBunkerUrlInvalid": {
+    "message": "ป้อน URL ที่ขึ้นต้นด้วย https:// (http:// สำหรับ localhost เท่านั้น)"
+  },
   "settingsBunkerUrlPlaceholder": {
-    "message": "http://localhost:5173"
+    "message": "https://bunker46.example.com"
   },
   "settingsMultiProfile": {
     "message": "หลายโปรไฟล์"
