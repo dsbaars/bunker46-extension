@@ -264,9 +264,24 @@ chrome.tabs.onRemoved.addListener((tabId: number) => lastHandoffAt.delete(tabId)
  * for the answer any more, so it is denied and its prompt goes away (lib/permission-queue.ts).
  */
 chrome.tabs.onRemoved.addListener((tabId: number) => permissionQueue.cancelTab(tabId));
-chrome.tabs.onUpdated.addListener((tabId: number, changeInfo: { status?: string }) => {
+const cancelOnNavigation = (tabId: number, changeInfo: { status?: string }) => {
   if (changeInfo.status === 'loading') permissionQueue.cancelTab(tabId);
-});
+};
+if (import.meta.env.FIREFOX) {
+  // Only status changes wake the event page. Unfiltered, every title or favicon change in any
+  // tab woke it (and with it a reconnect to the bunker), so any page could keep it running by
+  // changing document.title. Chrome has no filter argument for this event.
+  const onUpdated = chrome.tabs.onUpdated as unknown as {
+    addListener: (listener: typeof cancelOnNavigation, filter?: { properties: string[] }) => void;
+  };
+  try {
+    onUpdated.addListener(cancelOnNavigation, { properties: ['status'] });
+  } catch {
+    onUpdated.addListener(cancelOnNavigation);
+  }
+} else {
+  chrome.tabs.onUpdated.addListener(cancelOnNavigation);
+}
 
 // ---------------------------------------------------------------------------
 // Profile state management
