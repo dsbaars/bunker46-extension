@@ -36,7 +36,7 @@ import {
   clearNostrWhitelist,
   deleteProfileWhitelist,
 } from '@/lib/privacy-mode';
-import { originFromUrl } from '@/lib/origin';
+import { originFromSender, originFromUrl } from '@/lib/origin';
 import type { NIP07SignEventInput } from '@/lib/nip07/types';
 import { isValidNostrConnectUri } from '@/lib/nostrconnect';
 import {
@@ -1037,8 +1037,39 @@ async function openPermissionPrompt(group: PermissionGroup): Promise<PromptHandl
   return promptSurface.open(promptUrl);
 }
 
+/**
+ * Chrome: run public/nostr-provider.js in the main world of exactly the document that asked.
+ * It used to be a web-accessible resource that the content script loaded by URL, which let
+ * any page probe for the extension (privacy mode included) and read its URL from stacks.
+ * documentIds pins the target, so a tab that navigated meanwhile gets nothing.
+ */
+async function injectPageProvider(sender: {
+  tab?: { id?: number };
+  frameId?: number;
+  documentId?: string;
+}): Promise<boolean> {
+  const tabId = sender.tab?.id;
+  if (tabId === undefined) return false;
+  const target = sender.documentId
+    ? { tabId, documentIds: [sender.documentId] }
+    : { tabId, frameIds: [sender.frameId ?? 0] };
+  try {
+    await chrome.scripting.executeScript({
+      target,
+      world: 'MAIN',
+      files: ['nostr-provider.js'],
+      injectImmediately: true,
+    });
+    return true;
+  } catch (e) {
+    console.warn(BUNKER_LOG_PREFIX, 'could not inject the NIP-07 provider', e);
+    return false;
+  }
+}
+
 async function enforcePermission(
-  senderUrl: string | undefined,
+  /** The sender's origin as originFromSender() returned it. */
+  origin: string,
   msgType: string,
   params: unknown[] | undefined,
   profileId: string | null,
@@ -1047,13 +1078,6 @@ async function enforcePermission(
 ): Promise<{ allowed: boolean; error?: string }> {
   const method = NIP07_METHOD_MAP[msgType];
   if (!method) return { allowed: true };
-
-  if (!senderUrl) return { allowed: false, error: 'Unknown origin' };
-
-  // Rules are scoped to the full origin: another port or plain http on the same host is a
-  // different client. Opaque origins ("null") are refused — they would all share one scope.
-  const origin = originFromUrl(senderUrl);
-  if (!origin) return { allowed: false, error: 'Invalid origin' };
 
   let kind: number | undefined;
   if (method === 'signEvent') {
@@ -1153,7 +1177,14 @@ chrome.runtime.onMessage.addListener(
       name?: string;
       relays?: string[];
     },
-    sender: { url?: string; tab?: { id?: number } },
+    sender: {
+      url?: string;
+      /** The sending document's real origin; differs from url's for an opaque origin. */
+      origin?: string;
+      tab?: { id?: number };
+      frameId?: number;
+      documentId?: string;
+    },
     sendResponse: (response: unknown) => void
   ) => {
     (async () => {
@@ -1443,22 +1474,27 @@ chrome.runtime.onMessage.addListener(
 
       if (msg.type === 'SHOULD_INJECT_NOSTR') {
         // The origin comes from the browser (the frame that sent this), not from the message.
-        const origin = originFromUrl(sender.url);
-        if (!origin) return { inject: false };
+        const origin = originFromSender(sender);
+        if (!origin) return { inject: false, nostrconnect: false };
         // Ensure profile is loaded (service worker may have restarted)
         if (activeProfileId === null) await loadActiveProfileFromStorage();
         const profileId = activeProfileId ?? undefined;
-        const [inject, policies, showBadge] = await Promise.all([
+        const [exposed, policies, showBadge, settings] = await Promise.all([
           shouldExposeNostrForOrigin(origin, profileId),
           getPermissions(profileId),
           getShowNostrBadge(),
+          chrome.storage.local.get('useBunker46'),
         ]);
+        // Chrome: the provider goes into this document before the answer does. Firefox
+        // defines window.nostr from the content script instead.
+        const inject = exposed && (import.meta.env.FIREFOX || (await injectPageProvider(sender)));
         const count = showBadge && inject ? countAllowedPermissions(policies, origin) : 0;
         const tabId = sender.tab?.id;
         if (tabId !== undefined) {
           setBadgeForTab(tabId, count);
         }
-        return { inject };
+        // The nostrconnect: handoff only where the page may see the extension at all.
+        return { inject, nostrconnect: exposed && settings.useBunker46 === true };
       }
 
       if (msg.type === 'ADD_TO_NOSTR_WHITELIST' && typeof msg.origin === 'string') {
@@ -1550,7 +1586,17 @@ chrome.runtime.onMessage.addListener(
       // --- NIP-07 from content script ---
       const nip07Method = NIP07_METHOD_MAP[msg.type];
       if (nip07Method) {
+        // Rules are scoped to the full origin: another port or plain http on the same host
+        // is a different client. Opaque origins, including CSP-sandboxed documents behind an
+        // http(s) URL, are refused: they would all share one scope.
+        const origin = originFromSender(sender);
+        if (!origin) return { error: 'Invalid origin' };
         await loadActiveProfileFromStorage();
+        // Privacy mode and the whitelist can change after the page loaded; the page keeps
+        // its provider, so check again on every call.
+        if (!(await shouldExposeNostrForOrigin(origin, activeProfileId ?? undefined))) {
+          return { error: 'Permission denied' };
+        }
         // Runs before the permission check, so it is shared with any reconnect already in
         // flight and held back for a while after a failure: a page, approved or not, must
         // not be able to turn its requests into connect attempts.
@@ -1591,7 +1637,7 @@ chrome.runtime.onMessage.addListener(
         }
 
         const permResult = await enforcePermission(
-          sender.url,
+          origin,
           msg.type,
           msg.params,
           reqProfileId,

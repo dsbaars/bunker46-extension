@@ -31,6 +31,21 @@ export function originFromUrl(url: unknown): string | null {
   return origin;
 }
 
+/**
+ * The origin a message sender acts as, or null when it must not act as any.
+ *
+ * The URL alone is not enough. A document served with `Content-Security-Policy: sandbox` has
+ * an http(s) URL but an opaque origin, so it must not get that URL origin's approvals,
+ * whitelist entry or prompt label. The browser reports the real origin as `sender.origin`
+ * (Chrome; Firefox may omit it), and a mismatch is refused.
+ */
+export function originFromSender(sender: { url?: string; origin?: string }): string | null {
+  const origin = originFromUrl(sender.url);
+  if (!origin) return null;
+  if (sender.origin !== undefined && sender.origin !== origin) return null;
+  return origin;
+}
+
 /** True when `key` is exactly a canonical http(s) origin, as originFromUrl() returns it. */
 export function isOriginKey(key: unknown): key is string {
   if (typeof key !== 'string' || RESERVED_KEYS.has(key)) return false;

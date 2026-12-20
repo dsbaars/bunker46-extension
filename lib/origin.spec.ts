@@ -1,11 +1,33 @@
 import { describe, it, expect } from 'vitest';
 import {
   originFromUrl,
+  originFromSender,
   isOriginKey,
   legacyHostToOrigin,
   migrateHostKeyedMap,
   migrateHostList,
 } from './origin';
+
+describe('originFromSender', () => {
+  it('takes the origin from the URL when the browser agrees or says nothing', () => {
+    expect(originFromSender({ url: 'https://client.example/app' })).toBe('https://client.example');
+    expect(
+      originFromSender({ url: 'https://client.example/app', origin: 'https://client.example' })
+    ).toBe('https://client.example');
+  });
+
+  it('refuses a document whose real origin is opaque or different (CSP sandbox)', () => {
+    expect(originFromSender({ url: 'https://client.example/upload', origin: 'null' })).toBeNull();
+    expect(
+      originFromSender({ url: 'https://client.example/', origin: 'https://other.example' })
+    ).toBeNull();
+  });
+
+  it('refuses what originFromUrl refuses', () => {
+    expect(originFromSender({})).toBeNull();
+    expect(originFromSender({ url: 'file:///etc/hosts', origin: 'null' })).toBeNull();
+  });
+});
 
 describe('originFromUrl', () => {
   it('keeps scheme, host and non-default port, and drops everything else', () => {
