@@ -18,16 +18,16 @@ defineProps<{
   filteredPermissionDomains: string[];
   permissions: DomainPolicies;
   nostrWhitelist: string[];
-  isWhitelistOnly: (host: string) => boolean;
+  isWhitelistOnly: (origin: string) => boolean;
   getMethodLabel: (method: string) => string;
 }>();
 
 defineEmits<{
   (e: 'update:permission-search-query', value: string): void;
   (e: 'add-current-tab-to-whitelist'): void;
-  (e: 'remove-from-whitelist', host: string): void;
-  (e: 'revoke-domain', host: string): void;
-  (e: 'revoke-permission', host: string, method: string): void;
+  (e: 'remove-from-whitelist', origin: string): void;
+  (e: 'revoke-domain', origin: string): void;
+  (e: 'revoke-permission', origin: string, method: string): void;
 }>();
 </script>
 
@@ -89,32 +89,32 @@ defineEmits<{
         <p class="text-sm font-medium text-muted-foreground">{{ t('noDomainsMatch') }}</p>
       </div>
 
-      <Card v-for="host in filteredPermissionDomains" :key="host">
+      <Card v-for="origin in filteredPermissionDomains" :key="origin">
         <CardHeader class="pb-2">
           <div class="flex items-center justify-between">
             <div class="flex items-center gap-2 min-w-0">
               <Globe class="size-3.5 text-muted-foreground shrink-0" />
-              <span class="text-sm font-medium truncate" :title="host">{{ host }}</span>
+              <span class="text-sm font-medium truncate" :title="origin">{{ origin }}</span>
             </div>
             <Button
-              v-if="permissions[host] && Object.keys(permissions[host]).length > 0"
+              v-if="permissions[origin] && Object.keys(permissions[origin]).length > 0"
               variant="ghost"
               size="icon"
               class="size-7 shrink-0 text-muted-foreground hover:text-destructive"
               :title="t('revokeAllPermissionsTitle')"
-              @click="$emit('revoke-domain', host)"
+              @click="$emit('revoke-domain', origin)"
             >
               <Trash2 class="size-3.5" />
             </Button>
           </div>
         </CardHeader>
         <CardContent class="pt-0">
-          <div v-if="isWhitelistOnly(host)" class="py-1.5 text-xs text-muted-foreground">
+          <div v-if="isWhitelistOnly(origin)" class="py-1.5 text-xs text-muted-foreground">
             {{ t('whitelistedNoPermissions') }}
           </div>
           <div v-else class="flex flex-col gap-1.5">
             <div
-              v-for="(entry, method) in permissions[host]"
+              v-for="(entry, method) in permissions[origin]"
               :key="method"
               class="flex items-center justify-between py-1"
             >
@@ -131,7 +131,7 @@ defineEmits<{
                 <button
                   class="text-muted-foreground hover:text-destructive transition-colors cursor-pointer"
                   :title="t('revokeTitle')"
-                  @click="$emit('revoke-permission', host, method as string)"
+                  @click="$emit('revoke-permission', origin, method as string)"
                 >
                   <Trash2 class="size-3" />
                 </button>
@@ -139,12 +139,12 @@ defineEmits<{
             </div>
           </div>
           <Button
-            v-if="nostrWhitelist.includes(host.toLowerCase())"
+            v-if="nostrWhitelist.includes(origin)"
             variant="outline"
             size="sm"
             class="mt-2 w-full text-xs border-destructive/50 text-destructive hover:bg-destructive/10 hover:border-destructive h-7"
             :title="t('removeFromWhitelist')"
-            @click="$emit('remove-from-whitelist', host)"
+            @click="$emit('remove-from-whitelist', origin)"
           >
             <Trash2 class="size-3" />
             {{ t('removeFromWhitelist') }}

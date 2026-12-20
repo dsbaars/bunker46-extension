@@ -5,7 +5,8 @@ import Badge from '@/components/ui/Badge.vue';
 import Separator from '@/components/ui/Separator.vue';
 import {
   ShieldAlert,
-  Globe,
+  Lock,
+  LockOpen,
   FileSignature,
   ChevronDown,
   ChevronUp,
@@ -17,7 +18,16 @@ import { tokenizeJson } from '@/lib/json-highlight';
 
 type GroupedRequest = { requestId: string; event: unknown };
 
-const host = ref('');
+/** Requesting origin (`https://example.com`, `http://localhost:5173`): the scope of the rule. */
+const origin = ref('');
+/** Plain http: the page and anything on the network path can be someone else. */
+const isInsecureOrigin = computed(() => origin.value.startsWith('http://'));
+/** "https://" / "http://", shown apart so the scheme cannot be overlooked. */
+const originScheme = computed(() => {
+  const match = /^[a-z]+:\/\//.exec(origin.value);
+  return match ? match[0] : '';
+});
+const originRest = computed(() => origin.value.slice(originScheme.value.length));
 const method = ref('');
 const eventKind = ref<number | null>(null);
 const decided = ref(false);
@@ -77,7 +87,7 @@ onMounted(async () => {
   // The background reads this window's groupKey from its own URL; the prompt never
   // sends it back.
   const params = new URLSearchParams(window.location.search);
-  host.value = params.get('host') ?? 'unknown';
+  origin.value = params.get('origin') ?? 'unknown';
   method.value = params.get('method') ?? 'unknown';
 
   const kindParam = params.get('eventKind');
@@ -154,15 +164,28 @@ function respond(decision: string) {
       <div
         class="flex items-center gap-2 px-3 py-2.5 rounded-lg bg-card border border-border w-full justify-center min-h-0"
       >
-        <Globe class="size-4 text-muted-foreground shrink-0" />
+        <LockOpen
+          v-if="isInsecureOrigin"
+          class="size-4 text-destructive shrink-0"
+          aria-hidden="true"
+          data-testid="prompt-origin-insecure"
+        />
+        <Lock v-else class="size-4 text-muted-foreground shrink-0" aria-hidden="true" />
         <!--
           Never truncate: everything that identifies a host lives in its suffix, so an
-          ellipsis at the end hides the registrable domain. Long hosts wrap and the
-          window grows instead.
+          ellipsis at the end hides the registrable domain. Long origins wrap and the
+          window grows instead. The full origin is shown: a rule applies to this scheme,
+          host and port only.
         -->
-        <span class="text-sm font-medium min-w-0 break-all text-center" :title="host">{{
-          host
-        }}</span>
+        <span
+          class="text-sm font-medium min-w-0 break-all text-center"
+          :title="origin"
+          data-testid="prompt-origin"
+          ><span
+            :class="isInsecureOrigin ? 'text-destructive font-semibold' : 'text-muted-foreground'"
+            >{{ originScheme }}</span
+          >{{ originRest }}</span
+        >
       </div>
 
       <p class="text-xs text-muted-foreground text-center">{{ t('promptWantsAccess') }}</p>
