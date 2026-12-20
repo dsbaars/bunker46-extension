@@ -525,7 +525,8 @@ const KIND0_FETCH_TIMEOUT_MS = 8_000;
 /**
  * Fetch kind 0 (metadata) for the signer pubkey from session relays,
  * {@link PURPLE_PAGES_RELAY}, then {@link KIND0_FALLBACK_RELAYS} (deduped).
- * The pool queries in parallel; the first matching event wins.
+ * The pool queries them in parallel and waits until every relay that connected has answered
+ * (EOSE, or its 4.4 s timeout); pool.get then keeps the newest matching event.
  * Updates the profile's name and picture in storage. Fire-and-forget.
  */
 async function fetchKind0ForProfile(

@@ -15,8 +15,8 @@ export const PURPLE_PAGES_RELAY = 'wss://purplepag.es';
 
 /**
  * Fallback relays for kind 0 when session / purplepag miss or are slow. Queried in parallel
- * with them; the first match wins. relay.damus.io was dropped: its operator abandoned it and
- * it connects only intermittently.
+ * with them; the newest matching event wins. relay.damus.io was dropped: its operator
+ * abandoned it and it connects only intermittently.
  */
 export const KIND0_FALLBACK_RELAYS = [
   'wss://relay.primal.net',
