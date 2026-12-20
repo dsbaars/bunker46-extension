@@ -86,6 +86,10 @@ export function runRelayUiProbes(
         onStatus(url, status);
         try {
           if (ws.readyState === WebSocket.OPEN) ws.close(1000, 'probe');
+          // Still connecting: close it once it opens, or it stays open for good.
+          else if (ws.readyState === WebSocket.CONNECTING) {
+            ws.addEventListener('open', () => ws.close(1000, 'probe'), { once: true });
+          }
         } catch {
           /* ignore */
         }

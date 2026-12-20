@@ -11,6 +11,7 @@ import { bytesToHex } from '@/lib/hex';
 import { KIND0_FALLBACK_RELAYS, NIP46_APP_NAME, PURPLE_PAGES_RELAY } from '@/lib/constants';
 import { getNostrConnectRelays } from '@/lib/nostrconnect-relays';
 import { relayPoliciesFromEvent, type RelayPolicies } from '@/lib/nip65';
+import { allowedRelayUrls } from '@/lib/relay-url';
 import {
   checkPermission,
   setPermission,
@@ -567,8 +568,10 @@ async function fetchKind0ForProfile(
   // Queried across session + public directory relays, but only the session relays may
   // receive a NIP-42 signature: kind 0 is public, and the hardcoded relays are ones the
   // user never chose.
+  // Well inside the lookup's own deadline: one relay that never answers the connection must
+  // not run the clock out on every other relay's result.
   const pool = new Nip42ResilientPool(getClientSecretBytes(profile), relays, {
-    maxWaitForConnection: 10_000,
+    maxWaitForConnection: 4_000,
   });
   try {
     const event = await withTimeout(
@@ -728,8 +731,9 @@ async function connectFromSession(
       bp = { ...pinned, secret: null };
     } else if (session.bunkerUri) {
       const resolved = await parseBunkerInput(session.bunkerUri);
-      if (!resolved?.pubkey || !resolved.relays?.length) return null;
-      bp = { pubkey: resolved.pubkey, relays: resolved.relays, secret: null };
+      const resolvedRelays = allowedRelayUrls(resolved?.relays ?? []);
+      if (!resolved?.pubkey || !resolvedRelays.length) return null;
+      bp = { pubkey: resolved.pubkey, relays: resolvedRelays, secret: null };
       unpinnedInput = session.bunkerUri;
     } else {
       bp = {
@@ -841,9 +845,19 @@ async function connectWithBunkerUri(
   let signer: BunkerSigner | null = null;
   let pool: Nip42ResilientPool | null = null;
   try {
-    const bp = await parseBunkerInput(uri);
-    if (!bp) return { success: false, error: 'Invalid bunker URI' };
-    if (!bp.relays?.length) return { success: false, error: 'No relays in bunker URI' };
+    const parsed = await parseBunkerInput(uri);
+    if (!parsed) return { success: false, error: 'Invalid bunker URI' };
+    // A pasted URI (or the NIP-05 document behind it) decides where the extension connects:
+    // only wss://, or ws:// on this machine (lib/relay-url.ts).
+    const bp = { ...parsed, relays: allowedRelayUrls(parsed.relays ?? []) };
+    if (!bp.relays.length) {
+      return {
+        success: false,
+        error: parsed.relays?.length
+          ? 'No usable relays in bunker URI: wss:// is required (ws:// only for localhost)'
+          : 'No relays in bunker URI',
+      };
+    }
     relaysForError = bp.relays;
 
     console.info(BUNKER_LOG_PREFIX, 'connectWithBunkerUri: start', {
@@ -994,7 +1008,12 @@ function startNostrConnectConnection(opts?: { asNewProfile?: boolean }): Promise
 
     const clientPubkey = getPublicKey(clientSecretBytesVal);
 
-    const { relays } = await getNostrConnectRelays();
+    const relays = allowedRelayUrls((await getNostrConnectRelays()).relays);
+    if (!relays.length) {
+      throw new Error(
+        'No usable nostrconnect relays: wss:// is required (ws:// only for localhost)'
+      );
+    }
 
     // Built after the relay list is known: only these relays may receive a NIP-42 signature.
     const pool = new Nip42ResilientPool(clientSecretBytesVal, relays, {
