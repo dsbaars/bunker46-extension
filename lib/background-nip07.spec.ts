@@ -270,3 +270,18 @@ describe('connecting for a page', () => {
     expect(H.dialled).toEqual([[RELAY]]);
   });
 });
+
+describe('connecting a bunker', () => {
+  it('refuses a remote signer whose public key is not 64 lower-case hex', async () => {
+    Object.assign(store, { profiles: {}, activeProfileId: null });
+    const bg = await freshBackground();
+    await bg.start();
+    for (const answer of [USER.toUpperCase(), `npub1${'q'.repeat(58)}`, '']) {
+      H.identities.set(BUNKER, answer);
+      const res = await bg.popup({ type: 'CONNECT_BUNKER_URI', uri: BUNKER_URI });
+      expect(res).toMatchObject({ success: false });
+      expect(String(res.error)).toContain('did not answer with a valid public key');
+    }
+    expect(store.profiles).toEqual({});
+  });
+});
