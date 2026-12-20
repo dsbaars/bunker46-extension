@@ -14,8 +14,8 @@ import { relayPoliciesFromEvent, type RelayPolicies } from '@/lib/nip65';
 import { allowedRelayUrls } from '@/lib/relay-url';
 import { switchRelaysChecked } from '@/lib/nip46-switch-relays';
 import { newestEventWithin } from '@/lib/newest-event';
-import { revealInvisible } from '@/lib/reveal-invisible';
 import { cleanProfileName } from '@/lib/profile-name';
+import { formatBunkerConnectionError, fromRemoteSigner } from '@/lib/bunker-error';
 import { fetchAvatarDataUrl } from '@/lib/avatar';
 import { normalizeBunker46BaseUrl } from '@/lib/bunker46-url';
 import {
@@ -697,39 +697,6 @@ function normalizedRelayUrls(relays: string[]): string[] {
   return [...new Set(relays.map((r) => normalizeURL(r)))];
 }
 
-/**
- * nostr-tools BunkerSigner publishes the connect RPC via Promise.any(relay publishes).
- * If every relay rejects publish, the runtime throws AggregateError("All promises were rejected").
- */
-function formatBunkerConnectionError(e: unknown, relays: string[]): string {
-  const urls = normalizedRelayUrls(relays);
-  if (typeof AggregateError !== 'undefined' && e instanceof AggregateError) {
-    const inner = Array.isArray(e.errors) ? e.errors : [];
-    if (inner.length > 0) {
-      const lines = inner.map((err, i) => {
-        const host = (urls[i] ?? `#${i + 1}`).replace(/^wss:\/\//i, '').replace(/^ws:\/\//i, '');
-        return `${host} said "${relayText(err instanceof Error ? err.message : String(err))}"`;
-      });
-      return (
-        `Signer did not acknowledge the connect request on any relay ` +
-        `(each relay rejected the publish). ${lines.join(' · ')}`
-      );
-    }
-  }
-  if (e instanceof Error) return relayText(e.message, 200);
-  return typeof e === 'string' ? relayText(e, 200) : 'Connection failed';
-}
-
-/**
- * Text a relay or the bunker chose, as the popup may show it: invisible and control
- * characters made visible, and cut short, so it cannot pass for the extension's own words.
- */
-function relayText(text: string, max = 80): string {
-  // eslint-disable-next-line no-control-regex
-  const visible = revealInvisible(text.replace(/[\u0000-\u001f\u007f-\u009f]/g, ' ')).trim();
-  return visible.length > max ? `${visible.slice(0, max)}…` : visible;
-}
-
 function logBunkerFailure(phase: string, e: unknown, relays: string[]): void {
   const urls = normalizedRelayUrls(relays);
   console.error(BUNKER_LOG_PREFIX, phase, {
@@ -964,13 +931,13 @@ async function connectFromSession(
     pool = new Nip42ResilientPool(secret, bp.relays, { maxWaitForConnection: 10_000 });
     signer = BunkerSigner.fromBunker(secret, bp, { pool });
     await withTimeout(
-      withRelayProbe(signer.connect(), bp.relays),
+      withRelayProbe(fromRemoteSigner(signer.connect()), bp.relays),
       BUNKER_CONNECT_TIMEOUT_MS,
       'Reconnection timed out.'
     );
     // The approvals and the identity check of #13 are bound to session.signerPubkey. A
     // signer that now answers for another identity must not be installed under that label.
-    if ((await signer.getPublicKey()) !== session.signerPubkey) {
+    if ((await fromRemoteSigner(signer.getPublicKey())) !== session.signerPubkey) {
       throw new Error(
         unpinnedInput !== null
           ? 'The remote signer behind this NIP-05 address reports a different identity now. Connect again to trust it.'
@@ -1105,13 +1072,13 @@ async function connectWithBunkerUri(
 
     console.info(BUNKER_LOG_PREFIX, 'connectWithBunkerUri: awaiting signer.connect()…');
     await withTimeout(
-      withRelayProbe(signer.connect(), bp.relays),
+      withRelayProbe(fromRemoteSigner(signer.connect()), bp.relays),
       BUNKER_CONNECT_TIMEOUT_MS,
       'Connection timed out. The bunker may be slow or unreachable—check relays and try again.'
     );
     console.info(BUNKER_LOG_PREFIX, 'connectWithBunkerUri: connect RPC ok, fetching public key…');
 
-    const signerPubkey = await signer.getPublicKey();
+    const signerPubkey = await fromRemoteSigner(signer.getPublicKey());
     if (!isUserPubkey(signerPubkey)) throw new Error(INVALID_SIGNER_PUBKEY_ERROR);
     // Store the pointer that was connected to, never the input: a NIP-05 address would be
     // resolved again at every reconnect and let its domain choose another remote signer.
