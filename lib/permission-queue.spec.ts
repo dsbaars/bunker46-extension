@@ -1,5 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
+  MAX_PENDING_GROUPS_PER_ORIGIN,
+  MAX_PENDING_REQUESTS_PER_ORIGIN,
   PermissionQueue,
   groupKeyFor,
   isPromptDecision,
@@ -387,5 +389,80 @@ describe('permission queue', () => {
     void queue.request({ origin: 'https://example.com', method: 'nip44_decrypt', peer: 'ab' });
     await settle();
     expect(opened[0]!.requests[0]!.peer).toBe('ab');
+  });
+
+  it('drops the requests of a tab that closed or loaded a new page', async () => {
+    const { queue, opened } = makeQueue();
+    const fromTab1 = queue.request({
+      origin: 'https://a.example',
+      method: 'getPublicKey',
+      tabId: 1,
+    });
+    const fromTab2 = queue.request({
+      origin: 'https://a.example',
+      method: 'getPublicKey',
+      tabId: 2,
+    });
+    const queuedFromTab1 = queue.request({
+      origin: 'https://b.example',
+      method: 'getPublicKey',
+      tabId: 1,
+    });
+    await settle();
+    expect(opened).toHaveLength(1);
+
+    queue.cancelTab(1);
+    await expect(fromTab1).resolves.toBe(false);
+    await expect(queuedFromTab1).resolves.toBe(false);
+    // The prompt on screen keeps the request whose page is still there.
+    expect(opened[0]!.requests.map((r) => r.tabId)).toEqual([2]);
+    queue.resolve(opened[0]!.key, 'allow_once', allIds(opened[0]!));
+    await expect(fromTab2).resolves.toBe(true);
+    await settle();
+    // b.example's group was emptied and never prompts.
+    expect(opened).toHaveLength(1);
+  });
+
+  it('takes the prompt down when all of its requests came from a closed tab', async () => {
+    const closePrompt = vi.fn();
+    const queue = new PermissionQueue({
+      checkPermission: async () => null,
+      openPrompt: async () => ({ kind: 'window' as const, id: 7 }),
+      closePrompt,
+      collectMs: 200,
+    });
+    const pending = queue.request({
+      origin: 'https://a.example',
+      method: 'getPublicKey',
+      tabId: 3,
+    });
+    await settle();
+    queue.cancelTab(3);
+    await expect(pending).resolves.toBe(false);
+    expect(closePrompt).toHaveBeenCalledWith({ kind: 'window', id: 7 });
+  });
+
+  it('caps what one origin can have waiting', async () => {
+    const { queue } = makeQueue();
+    // One group on screen, then fill the waiting groups for this origin.
+    void queue.request({ origin: 'https://a.example', method: 'getPublicKey' });
+    await settle();
+    const kinds = Array.from({ length: MAX_PENDING_GROUPS_PER_ORIGIN }, (_, i) => i + 1);
+    for (const kind of kinds) {
+      void queue.request({ origin: 'https://a.example', method: 'signEvent', eventKind: kind });
+    }
+    await expect(
+      queue.request({ origin: 'https://a.example', method: 'signEvent', eventKind: 999 })
+    ).resolves.toBe(false);
+    // Another origin is not affected.
+    const other = queue.request({ origin: 'https://b.example', method: 'getPublicKey' });
+    expect(await Promise.race([other, Promise.resolve('waiting')])).toBe('waiting');
+
+    for (let i = 0; i < MAX_PENDING_REQUESTS_PER_ORIGIN; i++) {
+      void queue.request({ origin: 'https://c.example', method: 'getPublicKey' });
+    }
+    await expect(
+      queue.request({ origin: 'https://c.example', method: 'getPublicKey' })
+    ).resolves.toBe(false);
   });
 });

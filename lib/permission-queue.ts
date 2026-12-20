@@ -40,8 +40,18 @@ export type QueuedRequest = {
   rawEvent?: unknown;
   /** NIP-04/NIP-44: the other party's pubkey, shown in the prompt. */
   peer?: string;
+  /** The tab the request came from: it is dropped when that tab closes or loads a new page. */
+  tabId?: number;
   resolve: (allowed: boolean) => void;
 };
+
+/**
+ * A page may have this many requests waiting (not on screen) at once, in at most this many
+ * groups; anything beyond is denied at once. Without a cap a page could queue one prompt per
+ * kind, and keep them coming after it is gone.
+ */
+export const MAX_PENDING_REQUESTS_PER_ORIGIN = 20;
+export const MAX_PENDING_GROUPS_PER_ORIGIN = 5;
 
 /**
  * Which "always" decisions a group may store and honour. In a private window nothing is
@@ -144,6 +154,7 @@ export class PermissionQueue {
     signerPubkey?: string;
     incognito?: boolean;
     policy?: GroupPolicy;
+    tabId?: number;
   }): Promise<boolean> {
     const key = groupKeyFor(
       input.origin,
@@ -155,6 +166,14 @@ export class PermissionQueue {
     // Only pending groups are joinable — never `this.active`, which the user is
     // looking at right now.
     let group = this.groups.get(key);
+    const pending = [...this.groups.values()].filter((g) => g.origin === input.origin);
+    const pendingRequests = pending.reduce((n, g) => n + g.requests.length, 0);
+    if (
+      pendingRequests >= MAX_PENDING_REQUESTS_PER_ORIGIN ||
+      (!group && pending.length >= MAX_PENDING_GROUPS_PER_ORIGIN)
+    ) {
+      return Promise.resolve(false);
+    }
     if (!group) {
       group = {
         key,
@@ -174,7 +193,13 @@ export class PermissionQueue {
     const requestId = this.createRequestId();
     const target = group;
     const promise = new Promise<boolean>((resolve) => {
-      target.requests.push({ requestId, rawEvent: input.rawEvent, peer: input.peer, resolve });
+      target.requests.push({
+        requestId,
+        rawEvent: input.rawEvent,
+        peer: input.peer,
+        tabId: input.tabId,
+        resolve,
+      });
     });
 
     this.schedulePump();
@@ -231,6 +256,30 @@ export class PermissionQueue {
       void this.pump();
     }
     return cancelled;
+  }
+
+  /**
+   * Deny every request from `tabId`: the tab closed or loaded a new page, so nobody waits for
+   * the answer. Groups left empty are dropped, and the prompt on screen is taken down when all
+   * of its requests came from that tab.
+   */
+  cancelTab(tabId: number): void {
+    const drop = (group: PermissionGroup): boolean => {
+      const gone = group.requests.filter((r) => r.tabId === tabId);
+      if (!gone.length) return false;
+      for (const r of gone) r.resolve(false);
+      group.requests = group.requests.filter((r) => r.tabId !== tabId);
+      return group.requests.length === 0;
+    };
+    for (const group of [...this.groups.values()]) {
+      if (drop(group)) this.groups.delete(group.key);
+    }
+    const active = this.active;
+    if (active && drop(active)) {
+      this.active = null;
+      if (active.prompt !== null) void this.closePromptQuietly(active.prompt);
+      void this.pump();
+    }
   }
 
   private async closePromptQuietly(prompt: PromptHandle): Promise<void> {

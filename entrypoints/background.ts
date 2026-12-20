@@ -151,6 +151,15 @@ const permissionQueue = new PermissionQueue({
   onIdle: () => void promptSurface.returnFocus(),
 });
 
+/**
+ * A request is for the page that made it. When its tab closes or loads a new page nobody waits
+ * for the answer any more, so it is denied and its prompt goes away (lib/permission-queue.ts).
+ */
+chrome.tabs.onRemoved.addListener((tabId: number) => permissionQueue.cancelTab(tabId));
+chrome.tabs.onUpdated.addListener((tabId: number, changeInfo: { status?: string }) => {
+  if (changeInfo.status === 'loading') permissionQueue.cancelTab(tabId);
+});
+
 // ---------------------------------------------------------------------------
 // Profile state management
 // ---------------------------------------------------------------------------
@@ -1128,7 +1137,9 @@ async function enforcePermission(
   /** False once Disconnect, Log out or a profile switch ended the session it was made in. */
   stillCurrent: () => boolean,
   /** Made from a private window: no "always" rule is used or stored for it. */
-  incognito = false
+  incognito = false,
+  /** The requesting tab: the request is dropped when it closes or loads a new page. */
+  tabId?: number
 ): Promise<{ allowed: boolean; error?: string }> {
   const method = NIP07_METHOD_MAP[msgType];
   if (!method) return { allowed: true };
@@ -1173,6 +1184,7 @@ async function enforcePermission(
     signerPubkey,
     incognito,
     policy,
+    tabId,
   });
   return allowed ? { allowed: true } : { allowed: false, error: 'Permission denied' };
 }
@@ -1760,7 +1772,8 @@ chrome.runtime.onMessage.addListener(
           reqProfileId,
           reqSession.signerPubkey,
           () => activeProfileId === reqProfileId && signerSlot.generation === reqGeneration,
-          sender.tab?.incognito === true
+          sender.tab?.incognito === true,
+          sender.tab?.id
         );
         if (!permResult.allowed) {
           return { error: permResult.error ?? 'Permission denied' };
