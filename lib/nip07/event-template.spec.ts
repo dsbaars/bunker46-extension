@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { FUTURE_SKEW_SECONDS, isFutureDated, isValidKind, toEventTemplate } from './event-template';
+import {
+  FUTURE_SKEW_SECONDS,
+  MAX_CREATED_AT,
+  isFutureDated,
+  isValidKind,
+  toEventTemplate,
+} from './event-template';
 
 const valid = { kind: 1, created_at: 1700000000, content: 'hi', tags: [['t', 'x']] };
 
@@ -30,6 +36,9 @@ describe('toEventTemplate', () => {
       { ...valid, kind: 1.5 },
       { ...valid, created_at: 1.5 },
       { ...valid, created_at: -1 },
+      // Beyond what a JavaScript Date can hold: the prompt could not show it.
+      { ...valid, created_at: MAX_CREATED_AT + 1 },
+      { ...valid, created_at: 9e12 },
       { ...valid, content: 1 },
       { ...valid, tags: {} },
       { ...valid, tags: [['t', 1]] },
@@ -57,5 +66,13 @@ describe('isFutureDated', () => {
     expect(isFutureDated(now + FUTURE_SKEW_SECONDS + 1, now)).toBe(true);
     expect(isFutureDated(4102444800, now)).toBe(true);
     expect(isFutureDated(0, now)).toBe(false);
+  });
+});
+
+describe('MAX_CREATED_AT', () => {
+  it('is the latest date a Date can hold, and accepted', () => {
+    expect(Number.isNaN(new Date(MAX_CREATED_AT * 1000).getTime())).toBe(false);
+    expect(Number.isNaN(new Date((MAX_CREATED_AT + 1) * 1000).getTime())).toBe(true);
+    expect(toEventTemplate({ ...valid, created_at: MAX_CREATED_AT })).not.toBeNull();
   });
 });

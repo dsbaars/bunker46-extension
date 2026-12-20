@@ -525,6 +525,15 @@ test('an event dated in the future is flagged with its date', async ({ page, ext
   await expect(warning).toContainText('2100');
 });
 
+test('a date no formatter can show does not blank the prompt', async ({ page, extensionId }) => {
+  await openPrompt(page, extensionId, {
+    method: 'signEvent',
+    eventKind: 0,
+    requests: [{ requestId: 'r1', event: { kind: 0, content: '{}', tags: [], created_at: 9e12 } }],
+  });
+  await expect(page.getByTestId('prompt-decisions').getByRole('button')).toHaveCount(4);
+});
+
 test('decrypting your own data is labelled as such', async ({ page, extensionId }) => {
   await openPrompt(page, extensionId, {
     method: 'nip44_decrypt:self',

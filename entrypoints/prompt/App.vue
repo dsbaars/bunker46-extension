@@ -148,10 +148,16 @@ const futureDate = computed(() => {
     }
   }
   if (!latest) return null;
-  return new Intl.DateTimeFormat(chrome.i18n?.getUILanguage?.() ?? undefined, {
-    dateStyle: 'long',
-    timeStyle: 'short',
-  }).format(new Date(latest * 1000));
+  // The background refuses dates a Date cannot hold; should one get here anyway, show the raw
+  // timestamp rather than let the formatter's error blank the whole prompt.
+  try {
+    return new Intl.DateTimeFormat(chrome.i18n?.getUILanguage?.() ?? undefined, {
+      dateStyle: 'long',
+      timeStyle: 'short',
+    }).format(new Date(latest * 1000));
+  } catch {
+    return String(latest);
+  }
 });
 
 /** Decrypting what the user encrypted for themselves: its own scope (lib/permissions.ts). */

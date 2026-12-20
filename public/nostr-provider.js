@@ -100,8 +100,9 @@
       })
     )
       return 'Event must have tags (array of string arrays)';
-    if (!isUint(event.created_at, Number.MAX_SAFE_INTEGER))
-      return 'Event must have created_at (non-negative integer)';
+    // MAX_CREATED_AT in lib/nip07/event-template.ts: the range a JavaScript Date can hold.
+    if (!isUint(event.created_at, 8640000000000))
+      return 'Event must have created_at (non-negative integer, Unix seconds)';
     return null;
   }
 
