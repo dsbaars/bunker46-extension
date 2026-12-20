@@ -24,7 +24,7 @@ async function seed(page: Page) {
           },
         },
         activeProfileId: 'P',
-        domain_policies_P: { [site]: { getPublicKey: rule, signEvent: rule } },
+        domain_policies_P: { [site]: { getPublicKey: rule, 'signEvent:1': rule } },
         privacyModeWhitelist_P: [site],
       }),
     { site: SITE, rule: allow }
@@ -61,7 +61,7 @@ test('Revoke lands when its message wakes the background', async ({ page, extens
 
   const reply = await page.evaluate(
     (origin) =>
-      chrome.runtime.sendMessage({ type: 'REMOVE_PERMISSION', origin, method: 'signEvent' }),
+      chrome.runtime.sendMessage({ type: 'REMOVE_PERMISSION', origin, method: 'signEvent:1' }),
     SITE
   );
   expect(reply).toEqual({});
@@ -97,7 +97,7 @@ test('a change is applied to the profile the page shows, not the active one', as
           Q: { id: 'Q', name: 'Q', clientSecretHex: 'ef'.repeat(32) },
         },
         activeProfileId: 'Q',
-        domain_policies_Q: { [site]: { signEvent: rule } },
+        domain_policies_Q: { [site]: { 'signEvent:1': rule } },
       }),
     { site: SITE, rule: allow }
   );
@@ -113,7 +113,7 @@ test('a change is applied to the profile the page shows, not the active one', as
     chrome.storage.local.get(['domain_policies_P', 'domain_policies_Q'])
   );
   expect(stored.domain_policies_P).toEqual({});
-  expect(stored.domain_policies_Q).toEqual({ [SITE]: { signEvent: allow } });
+  expect(stored.domain_policies_Q).toEqual({ [SITE]: { 'signEvent:1': allow } });
 
   const refused = await page.evaluate(() =>
     chrome.runtime.sendMessage({

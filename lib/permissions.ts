@@ -1,4 +1,5 @@
 import { NIP07_METHODS } from '@/lib/nip07/types';
+import { isValidKind } from '@/lib/nip07/event-template';
 import { isOriginKey, migrateHostKeyedMap } from '@/lib/origin';
 
 const VALID_METHODS = new Set<string>(Object.values(NIP07_METHODS));
@@ -26,15 +27,37 @@ function isSafeMethod(method: string): boolean {
   return typeof method === 'string' && method.length > 0 && VALID_METHODS.has(method);
 }
 
-/** Storage key for signEvent can be "signEvent" (all kinds) or "signEvent:<kind>" (per-kind). */
+/**
+ * Storage key for signEvent is "signEvent:<kind>" (per kind, 0-65535). A bare "signEvent"
+ * (every kind) is only kept as a deny; see BARE_SIGN_EVENT.
+ */
 function isSafeMethodKey(key: string): boolean {
   if (typeof key !== 'string' || !key.length) return false;
   if (VALID_METHODS.has(key)) return true;
   if (key.startsWith('signEvent:')) {
     const kindPart = key.slice('signEvent:'.length);
-    return /^\d+$/.test(kindPart) && kindPart.length <= 10;
+    return /^\d{1,5}$/.test(kindPart) && isValidKind(Number(kindPart));
   }
   return false;
+}
+
+/**
+ * Early versions stored "signEvent" for every kind at once. Allowing that is no longer
+ * honoured or written: the prompt never asks for it, and it labelled itself only "Sign
+ * Event" while covering logins and deletions alike. A bare deny still applies.
+ */
+const BARE_SIGN_EVENT = 'signEvent';
+
+/** Drop bare signEvent allow rules; true when anything was dropped. */
+function dropBareSignEventAllows(map: DomainPolicies): boolean {
+  let changed = false;
+  for (const origin of Object.keys(map)) {
+    if (map[origin]?.[BARE_SIGN_EVENT]?.decision !== 'allow') continue;
+    delete map[origin]![BARE_SIGN_EVENT];
+    if (Object.keys(map[origin]!).length === 0) delete map[origin];
+    changed = true;
+  }
+  return changed;
 }
 
 /**
@@ -57,7 +80,8 @@ export async function getPermissions(profileId?: string): Promise<DomainPolicies
   const stored = raw[key];
   if (!stored || typeof stored !== 'object' || Array.isArray(stored)) return {};
   const { map, changed } = migrateHostKeyedMap(stored as DomainPolicies);
-  if (changed) await chrome.storage.local.set({ [key]: map });
+  const dropped = dropBareSignEventAllows(map);
+  if (changed || dropped) await chrome.storage.local.set({ [key]: map });
   return map;
 }
 
@@ -78,18 +102,18 @@ export async function checkPermission(
 ): Promise<PermissionDecision | null> {
   if (!isOriginKey(origin)) return null;
   if (method !== 'signEvent' && !isSafeMethod(method)) return null;
-  if (method === 'signEvent' && kind !== undefined && (typeof kind !== 'number' || kind < 0))
-    return null;
+  if (method === 'signEvent' && kind !== undefined && !isValidKind(kind)) return null;
 
   const policies = await getPermissions(profileId);
   const originPolicies = policies[origin];
   if (!originPolicies) return null;
 
-  if (method === 'signEvent' && kind !== undefined) {
-    const kindKey = `signEvent:${kind}`;
-    const kindDecision = originPolicies[kindKey]?.decision;
-    if (kindDecision !== undefined && kindDecision !== null) return kindDecision;
-    return originPolicies['signEvent']?.decision ?? null;
+  if (method === 'signEvent') {
+    if (kind !== undefined) {
+      const kindDecision = originPolicies[`signEvent:${kind}`]?.decision;
+      if (kindDecision !== undefined && kindDecision !== null) return kindDecision;
+    }
+    return originPolicies[BARE_SIGN_EVENT]?.decision === 'deny' ? 'deny' : null;
   }
 
   return originPolicies[method]?.decision ?? null;
@@ -109,6 +133,7 @@ export async function setPermission(
   if (!isOriginKey(origin)) return;
   const key = methodKey(method, kind);
   if (!isSafeMethodKey(key)) return;
+  if (key === BARE_SIGN_EVENT && decision === 'allow') return;
 
   const policies = await getPermissions(profileId);
   if (!policies[origin]) policies[origin] = {};

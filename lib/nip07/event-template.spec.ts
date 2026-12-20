@@ -1,0 +1,50 @@
+import { describe, expect, it } from 'vitest';
+import { isValidKind, toEventTemplate } from './event-template';
+
+const valid = { kind: 1, created_at: 1700000000, content: 'hi', tags: [['t', 'x']] };
+
+describe('toEventTemplate', () => {
+  it('keeps exactly kind, created_at, content and tags', () => {
+    const input = {
+      ...valid,
+      pubkey: 'ab'.repeat(32),
+      id: 'cd'.repeat(32),
+      sig: 'ef'.repeat(64),
+      ['con\u200Btent']: 'lookalike',
+    };
+    expect(toEventTemplate(input)).toEqual(valid);
+  });
+
+  it('copies the tags, so the page cannot change them afterwards', () => {
+    const tags = [['t', 'x']];
+    const template = toEventTemplate({ ...valid, tags })!;
+    tags[0]![1] = 'changed';
+    expect(template.tags).toEqual([['t', 'x']]);
+  });
+
+  it('refuses kinds outside NIP-01 and malformed fields', () => {
+    for (const bad of [
+      { ...valid, kind: 65536 },
+      { ...valid, kind: 1e21 },
+      { ...valid, kind: -1 },
+      { ...valid, kind: 1.5 },
+      { ...valid, created_at: 1.5 },
+      { ...valid, created_at: -1 },
+      { ...valid, content: 1 },
+      { ...valid, tags: {} },
+      { ...valid, tags: [['t', 1]] },
+      { ...valid, tags: ['t'] },
+      null,
+      'event',
+    ]) {
+      expect(toEventTemplate(bad)).toBeNull();
+    }
+  });
+});
+
+describe('isValidKind', () => {
+  it('accepts 0..65535 only', () => {
+    expect([0, 1, 65535].every(isValidKind)).toBe(true);
+    expect([-1, 65536, 1.5, NaN, '1', 2 ** 53].some(isValidKind)).toBe(false);
+  });
+});

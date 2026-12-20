@@ -80,12 +80,28 @@
     });
   }
 
+  function isUint(n, max) {
+    return typeof n === 'number' && Number.isSafeInteger(n) && n >= 0 && n <= max;
+  }
+  // Same checks and messages as lib/nip07/firefox-provider.ts; the background checks again.
   function checkEvent(event) {
     if (!event || typeof event !== 'object') return 'Event must be an object';
-    if (typeof event.kind !== 'number') return 'Event must have kind (number)';
+    if (!isUint(event.kind, 65535)) return 'Event must have kind (integer 0-65535)';
     if (typeof event.content !== 'string') return 'Event must have content (string)';
-    if (!Array.isArray(event.tags)) return 'Event must have tags (array of string arrays)';
-    if (typeof event.created_at !== 'number') return 'Event must have created_at (number)';
+    if (
+      !Array.isArray(event.tags) ||
+      !event.tags.every(function (t) {
+        return (
+          Array.isArray(t) &&
+          t.every(function (v) {
+            return typeof v === 'string';
+          })
+        );
+      })
+    )
+      return 'Event must have tags (array of string arrays)';
+    if (!isUint(event.created_at, Number.MAX_SAFE_INTEGER))
+      return 'Event must have created_at (non-negative integer)';
     return null;
   }
 

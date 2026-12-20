@@ -15,6 +15,8 @@
  * @see https://nips.nostr.com/7
  */
 
+import { isValidKind } from './event-template';
+
 /** Firefox's content-script helpers for sharing functions and objects with the page. */
 export type FirefoxExportApi = {
   exportFunction: <F extends (...args: never[]) => unknown>(fn: F, target: object) => F;
@@ -33,10 +35,15 @@ export type ContentScriptWindow = {
 export function checkEvent(event: unknown): string | null {
   if (!event || typeof event !== 'object') return 'Event must be an object';
   const e = event as Record<string, unknown>;
-  if (typeof e.kind !== 'number') return 'Event must have kind (number)';
+  if (!isValidKind(e.kind)) return 'Event must have kind (integer 0-65535)';
   if (typeof e.content !== 'string') return 'Event must have content (string)';
-  if (!Array.isArray(e.tags)) return 'Event must have tags (array of string arrays)';
-  if (typeof e.created_at !== 'number') return 'Event must have created_at (number)';
+  if (
+    !Array.isArray(e.tags) ||
+    !e.tags.every((t) => Array.isArray(t) && t.every((v) => typeof v === 'string'))
+  )
+    return 'Event must have tags (array of string arrays)';
+  if (!Number.isSafeInteger(e.created_at) || (e.created_at as number) < 0)
+    return 'Event must have created_at (non-negative integer)';
   return null;
 }
 

@@ -21,6 +21,7 @@ import { isTabSurface } from '@/lib/prompt-surface';
 import { PROMPT_KEEPALIVE_MAX_MS, startKeepalive } from '@/lib/keepalive';
 import { PromptArming } from '@/lib/prompt-arming';
 import { kindDetails, kindInfo } from '@/lib/kinds';
+import { revealInvisible } from '@/lib/reveal-invisible';
 
 type GroupedRequest = { requestId: string; event: unknown };
 
@@ -101,7 +102,7 @@ function openDoc(url: string): void {
 
 const rawEventJson = computed(() => {
   if (currentEvent.value == null) return '';
-  return JSON.stringify(currentEvent.value, null, 2).trim();
+  return revealInvisible(JSON.stringify(currentEvent.value, null, 2).trim());
 });
 const rawEventTokens = computed(() => (rawEventJson.value ? tokenizeJson(rawEventJson.value) : []));
 
@@ -136,8 +137,12 @@ onMounted(async () => {
   origin.value = params.get('origin') ?? 'unknown';
   method.value = params.get('method') ?? 'unknown';
 
+  // Exactly a decimal kind, as the background writes it: never parseInt, which reads 1e21
+  // as 1 and would name a different kind than the one the rule is stored for.
   const kindParam = params.get('eventKind');
-  if (kindParam) eventKind.value = parseInt(kindParam, 10);
+  if (kindParam && /^\d{1,5}$/.test(kindParam) && Number(kindParam) <= 65535) {
+    eventKind.value = Number(kindParam);
+  }
 
   await loadGroup();
 
@@ -344,7 +349,7 @@ function respond(decision: string) {
         >
           <template v-for="(entry, i) in details.rows" :key="i">
             <dt class="text-muted-foreground">{{ entry.name }}</dt>
-            <dd class="break-all m-0">{{ entry.value }}</dd>
+            <dd class="break-all m-0">{{ revealInvisible(entry.value) }}</dd>
           </template>
           <template v-if="details.more > 0">
             <dt />
