@@ -26,13 +26,13 @@ export default defineConfig({
     action: {
       default_title: '__MSG_extName__',
     },
-    permissions: browser === 'firefox' ? ['storage', 'tabs'] : ['storage', 'tabs', 'windows'],
-    web_accessible_resources: [
-      {
-        resources: ['nostr-provider.js'],
-        matches: ['<all_urls>'],
-      },
-    ],
+    // No web_accessible_resources: a page must not be able to load or probe any extension
+    // file. On Chrome the background injects nostr-provider.js into the pages that may have
+    // window.nostr (scripting + host access, which the <all_urls> content script already
+    // implies for the install prompt); Firefox defines window.nostr from the content script.
+    permissions:
+      browser === 'firefox' ? ['storage', 'tabs'] : ['storage', 'tabs', 'windows', 'scripting'],
+    ...(browser !== 'firefox' && { host_permissions: ['<all_urls>'] }),
     ...(browser === 'firefox' && {
       browser_specific_settings: {
         gecko: {

@@ -1,7 +1,10 @@
 /**
- * NIP-07 window.nostr provider — runs in page (main) context.
- * Sends requests via custom event (nip07-request). Receives responses via postMessage
- * so Firefox can read the payload (CustomEvent.detail from extension is not readable in FF).
+ * NIP-07 window.nostr provider for Chrome — runs in the page's main world.
+ * The background injects it with scripting.executeScript into documents that may have
+ * window.nostr; it is not web-accessible. Firefox does not use this file: there the content
+ * script defines window.nostr itself (lib/nip07/firefox-provider.ts).
+ * Sends requests via custom event (nip07-request) and receives responses via postMessage,
+ * both bridged by the content script.
  * @see https://nips.nostr.com/7
  */
 (function () {
