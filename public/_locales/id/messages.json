@@ -113,6 +113,12 @@
   "method_nip44_decrypt": {
     "message": "Dekripsi NIP-44"
   },
+  "method_nip04_decrypt_self": {
+    "message": "Dekripsi NIP-04 (data Anda sendiri)"
+  },
+  "method_nip44_decrypt_self": {
+    "message": "Dekripsi NIP-44 (data Anda sendiri)"
+  },
   "method_nip44_encrypt": {
     "message": "Enkripsi NIP-44"
   },
@@ -205,6 +211,12 @@
   },
   "promptKindWarningEverywhere": {
     "message": "Jenis ini mengubah data yang digunakan semua aplikasi Nostr Anda, seperti profil, daftar ikuti, relay, dompet, atau penghapusan. Dampaknya tidak terbatas pada situs ini."
+  },
+  "promptFutureDatedWarning": {
+    "message": "Peristiwa ini bertanggal $1, di masa depan. Sampai saat itu peristiwa ini dapat menggantikan pembaruan berikutnya dari jenis yang sama, seperti profil, daftar ikuti, atau daftar relay yang lebih baru."
+  },
+  "promptDecryptSelfWarning": {
+    "message": "Ini mendekripsi data yang Anda enkripsi untuk diri sendiri, seperti daftar pribadi, draf, atau dompet. Persetujuannya terpisah dari pesan dengan orang lain."
   },
   "promptHideRawMessage": {
     "message": "Sembunyikan pesan mentah"

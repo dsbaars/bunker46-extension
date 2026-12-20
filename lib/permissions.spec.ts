@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { fakeBrowser } from 'wxt/testing/fake-browser';
 import {
+  cryptoScope,
   getPermissions,
   checkPermission,
   setPermission,
@@ -228,5 +229,30 @@ describe('migration of hostname-keyed rules (#14)', () => {
       },
     });
     expect(await getPermissions('p1')).toEqual({});
+  });
+});
+
+describe("decrypting the user's own data", () => {
+  const ORIGIN_SELF = 'https://dm.example';
+  const me = 'ab'.repeat(32);
+
+  it('is its own scope, apart from messages with others', async () => {
+    expect(cryptoScope('nip44_decrypt', me, me)).toBe('nip44_decrypt:self');
+    expect(cryptoScope('nip44_decrypt', 'cd'.repeat(32), me)).toBe('nip44_decrypt');
+    expect(cryptoScope('nip44_encrypt', me, me)).toBe('nip44_encrypt');
+
+    await setPermission(ORIGIN_SELF, 'nip44_decrypt', 'allow');
+    expect(await checkPermission(ORIGIN_SELF, 'nip44_decrypt')).toBe('allow');
+    expect(await checkPermission(ORIGIN_SELF, 'nip44_decrypt:self')).toBe(null);
+
+    await setPermission(ORIGIN_SELF, 'nip44_decrypt:self', 'deny');
+    expect(await checkPermission(ORIGIN_SELF, 'nip44_decrypt:self')).toBe('deny');
+    expect(await checkPermission(ORIGIN_SELF, 'nip44_decrypt')).toBe('allow');
+  });
+
+  it('accepts only the defined self scopes', async () => {
+    await setPermission(ORIGIN_SELF, 'nip44_encrypt:self', 'allow');
+    await setPermission(ORIGIN_SELF, 'getPublicKey:self', 'allow');
+    expect(await getPermissions()).toEqual({});
   });
 });

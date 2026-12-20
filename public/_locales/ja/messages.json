@@ -113,6 +113,12 @@
   "method_nip44_decrypt": {
     "message": "NIP-44 復号"
   },
+  "method_nip04_decrypt_self": {
+    "message": "NIP-04 復号（自分のデータ）"
+  },
+  "method_nip44_decrypt_self": {
+    "message": "NIP-44 復号（自分のデータ）"
+  },
   "method_nip44_encrypt": {
     "message": "NIP-44 暗号化"
   },
@@ -205,6 +211,12 @@
   },
   "promptKindWarningEverywhere": {
     "message": "この種類は、プロフィール、フォロー、リレー、ウォレット、削除など、すべての Nostr アプリが使うデータを変更します。影響はこのサイトだけにとどまりません。"
+  },
+  "promptFutureDatedWarning": {
+    "message": "このイベントの日付は $1 で、未来の日時です。その日まで、新しいプロフィール、フォローリスト、リレーリストなど、同じ種類の後の更新に優先する可能性があります。"
+  },
+  "promptDecryptSelfWarning": {
+    "message": "これは、プライベートリスト、下書き、ウォレットなど、自分自身のために暗号化したデータを復号します。他の人とのメッセージとは別に承認されます。"
   },
   "promptHideRawMessage": {
     "message": "生のメッセージを非表示"

@@ -113,6 +113,12 @@
   "method_nip44_decrypt": {
     "message": "NIP-44 Visszafejtés"
   },
+  "method_nip04_decrypt_self": {
+    "message": "NIP-04 Visszafejtés (saját adatai)"
+  },
+  "method_nip44_decrypt_self": {
+    "message": "NIP-44 Visszafejtés (saját adatai)"
+  },
   "method_nip44_encrypt": {
     "message": "NIP-44 Titkosítás"
   },
@@ -205,6 +211,12 @@
   },
   "promptKindWarningEverywhere": {
     "message": "Ez a típus olyan adatokat módosít, amelyeket az összes Nostr-alkalmazása használ, például a profilját, a követettjeit, a reléket, a pénztárcát vagy a törléseket. A hatás nem korlátozódik erre az oldalra."
+  },
+  "promptFutureDatedWarning": {
+    "message": "Ennek az eseménynek a dátuma $1, vagyis a jövőben van. Addig kiszoríthatja az azonos típusú későbbi frissítéseket, például egy újabb profilt, követettlistát vagy relélistát."
+  },
+  "promptDecryptSelfWarning": {
+    "message": "Ez olyan adatokat fejt vissza, amelyeket saját magának titkosított, például privát listákat, piszkozatokat vagy pénztárcát. Ezt a másokkal folytatott üzenetektől külön kell jóváhagyni."
   },
   "promptHideRawMessage": {
     "message": "Nyers üzenet elrejtése"

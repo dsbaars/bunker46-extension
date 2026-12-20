@@ -4,6 +4,21 @@ import { isOriginKey, migrateHostKeyedMap } from '@/lib/origin';
 
 const VALID_METHODS = new Set<string>(Object.values(NIP07_METHODS));
 
+/**
+ * Decrypting what the user encrypted for themselves (peer = their own pubkey: private lists,
+ * drafts, a wallet) is its own scope, `<method>:self`. An approval to read messages from others
+ * does not cover it, and the other way round.
+ */
+export const SELF_SCOPED_METHODS: ReadonlySet<string> = new Set(['nip04_decrypt', 'nip44_decrypt']);
+const SELF_SCOPES = new Set([...SELF_SCOPED_METHODS].map((m) => `${m}:self`));
+
+/** The permission scope of a NIP-04/NIP-44 call: `<method>:self` when the peer is the user. */
+export function cryptoScope(method: string, peer: string, ownPubkey: string | undefined): string {
+  return SELF_SCOPED_METHODS.has(method) && ownPubkey !== undefined && peer === ownPubkey
+    ? `${method}:self`
+    : method;
+}
+
 export type PermissionDecision = 'allow' | 'deny';
 
 export type PermissionEntry = {
@@ -24,7 +39,11 @@ function storageKey(profileId?: string): string {
 }
 
 function isSafeMethod(method: string): boolean {
-  return typeof method === 'string' && method.length > 0 && VALID_METHODS.has(method);
+  return (
+    typeof method === 'string' &&
+    method.length > 0 &&
+    (VALID_METHODS.has(method) || SELF_SCOPES.has(method))
+  );
 }
 
 /**
@@ -33,7 +52,7 @@ function isSafeMethod(method: string): boolean {
  */
 function isSafeMethodKey(key: string): boolean {
   if (typeof key !== 'string' || !key.length) return false;
-  if (VALID_METHODS.has(key)) return true;
+  if (VALID_METHODS.has(key) || SELF_SCOPES.has(key)) return true;
   if (key.startsWith('signEvent:')) {
     const kindPart = key.slice('signEvent:'.length);
     return /^\d{1,5}$/.test(kindPart) && isValidKind(Number(kindPart));

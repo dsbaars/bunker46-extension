@@ -113,6 +113,12 @@
   "method_nip44_decrypt": {
     "message": "NIP-44 解密"
   },
+  "method_nip04_decrypt_self": {
+    "message": "NIP-04 解密（您自己的数据）"
+  },
+  "method_nip44_decrypt_self": {
+    "message": "NIP-44 解密（您自己的数据）"
+  },
   "method_nip44_encrypt": {
     "message": "NIP-44 加密"
   },
@@ -205,6 +211,12 @@
   },
   "promptKindWarningEverywhere": {
     "message": "此类型会更改您所有 Nostr 应用都使用的数据，例如个人资料、关注列表、中继、钱包或删除操作。其影响不限于此网站。"
+  },
+  "promptFutureDatedWarning": {
+    "message": "此事件的日期为 $1，属于未来时间。在此之前，它可能会取代同类的后续更新，例如更新的个人资料、关注列表或中继列表。"
+  },
+  "promptDecryptSelfWarning": {
+    "message": "此操作会解密您为自己加密的数据，例如私人列表、草稿或钱包。它与和他人的消息分开授权。"
   },
   "promptHideRawMessage": {
     "message": "隐藏原始消息"

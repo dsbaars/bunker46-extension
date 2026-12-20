@@ -439,3 +439,28 @@ test('a signEvent group lists every request and shows the event', async ({ page,
   // Shown without unfolding anything.
   await expect(page.getByText(/"request 3"/)).toBeVisible();
 });
+
+test('an event dated in the future is flagged with its date', async ({ page, extensionId }) => {
+  await openPrompt(page, extensionId, {
+    method: 'signEvent',
+    eventKind: 0,
+    requests: [
+      {
+        requestId: 'r',
+        event: { kind: 0, content: '{}', tags: [], created_at: 4102444800 },
+      },
+    ],
+  });
+  const warning = page.getByTestId('prompt-future-warning');
+  await expect(warning).toBeVisible();
+  await expect(warning).toContainText('2100');
+});
+
+test('decrypting your own data is labelled as such', async ({ page, extensionId }) => {
+  await openPrompt(page, extensionId, {
+    method: 'nip44_decrypt:self',
+    requests: [{ requestId: 'r', event: null, peer: 'ab'.repeat(32) }],
+  });
+  await expect(page.getByText('NIP-44 Decrypt (your own data)')).toBeVisible();
+  await expect(page.getByTestId('prompt-self-warning')).toBeVisible();
+});

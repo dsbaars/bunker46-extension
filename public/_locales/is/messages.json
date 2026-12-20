@@ -113,6 +113,12 @@
   "method_nip44_decrypt": {
     "message": "NIP-44 Afkóðun"
   },
+  "method_nip04_decrypt_self": {
+    "message": "NIP-04 Afkóðun (þín eigin gögn)"
+  },
+  "method_nip44_decrypt_self": {
+    "message": "NIP-44 Afkóðun (þín eigin gögn)"
+  },
   "method_nip44_encrypt": {
     "message": "NIP-44 Dulkóðun"
   },
@@ -205,6 +211,12 @@
   },
   "promptKindWarningEverywhere": {
     "message": "Þessi tegund breytir gögnum sem öll Nostr-forritin þín nota, svo sem prófíl, þeim sem þú fylgir, endurvörpum, veski eða eyðingum. Áhrifin takmarkast ekki við þennan vef."
+  },
+  "promptFutureDatedWarning": {
+    "message": "Þessi atburður er dagsettur $1, í framtíðinni. Þangað til getur hann ýtt út síðari uppfærslum af sömu tegund, svo sem nýrri prófíl, lista yfir þá sem þú fylgir eða endurvarpalista."
+  },
+  "promptDecryptSelfWarning": {
+    "message": "Þetta afkóðar gögn sem þú dulkóðaðir fyrir sjálfan þig, svo sem einkalista, drög eða veski. Þetta er samþykkt sérstaklega, aðskilið frá skilaboðum við aðra."
   },
   "promptHideRawMessage": {
     "message": "Fela hráskilaboð"

@@ -34,3 +34,21 @@ export function toEventTemplate(input: unknown): NIP07SignEventInput | null {
   }
   return { kind: e.kind, created_at: e.created_at as number, content: e.content, tags };
 }
+
+/**
+ * How far ahead of this machine's clock an event may be dated before it counts as dated in the
+ * future. Clocks drift a little; ten minutes is far beyond that.
+ */
+export const FUTURE_SKEW_SECONDS = 600;
+
+/**
+ * True when `createdAt` lies further in the future than FUTURE_SKEW_SECONDS. Such an event, once
+ * signed, takes the place of every later version of a replaceable kind (a profile, a follow
+ * list, a relay list) until that date, and a deletion reaches events published until then.
+ */
+export function isFutureDated(
+  createdAt: number,
+  nowSeconds = Math.floor(Date.now() / 1000)
+): boolean {
+  return createdAt > nowSeconds + FUTURE_SKEW_SECONDS;
+}

@@ -113,6 +113,12 @@
   "method_nip44_decrypt": {
     "message": "NIP-44 Decriptare"
   },
+  "method_nip04_decrypt_self": {
+    "message": "NIP-04 Decriptare (datele dvs. proprii)"
+  },
+  "method_nip44_decrypt_self": {
+    "message": "NIP-44 Decriptare (datele dvs. proprii)"
+  },
   "method_nip44_encrypt": {
     "message": "NIP-44 Criptare"
   },
@@ -205,6 +211,12 @@
   },
   "promptKindWarningEverywhere": {
     "message": "Acest tip modifică date folosite de toate aplicațiile dvs. Nostr, precum profilul, persoanele urmărite, releele, portofelul sau ștergerile. Efectul nu se limitează la acest site."
+  },
+  "promptFutureDatedWarning": {
+    "message": "Acest eveniment are data $1, în viitor. Până atunci poate înlocui actualizări ulterioare de același tip, cum ar fi un profil, o listă de persoane urmărite sau o listă de relee mai noi."
+  },
+  "promptDecryptSelfWarning": {
+    "message": "Aceasta decriptează date pe care le-ați criptat pentru dvs., cum ar fi liste private, ciorne sau un portofel. Se aprobă separat de mesajele cu alte persoane."
   },
   "promptHideRawMessage": {
     "message": "Ascundere mesaj brut"

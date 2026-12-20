@@ -113,6 +113,12 @@
   "method_nip44_decrypt": {
     "message": "NIP-44-dekryptering"
   },
+  "method_nip04_decrypt_self": {
+    "message": "NIP-04-dekryptering (dine egne data)"
+  },
+  "method_nip44_decrypt_self": {
+    "message": "NIP-44-dekryptering (dine egne data)"
+  },
   "method_nip44_encrypt": {
     "message": "NIP-44-kryptering"
   },
@@ -205,6 +211,12 @@
   },
   "promptKindWarningEverywhere": {
     "message": "Denne type ændrer data, som alle dine Nostr-apps bruger, f.eks. din profil, dem du følger, relæer, wallet eller sletninger. Virkningen er ikke begrænset til dette websted."
+  },
+  "promptFutureDatedWarning": {
+    "message": "Denne hændelse er dateret $1, altså i fremtiden. Indtil da kan den fortrænge senere opdateringer af samme type, f.eks. en nyere profil, følgeliste eller relæliste."
+  },
+  "promptDecryptSelfWarning": {
+    "message": "Dette dekrypterer data, du har krypteret til dig selv, f.eks. private lister, kladder eller en wallet. Det godkendes separat fra beskeder med andre."
   },
   "promptHideRawMessage": {
     "message": "Skjul rå besked"

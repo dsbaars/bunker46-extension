@@ -113,6 +113,12 @@
   "method_nip44_decrypt": {
     "message": "NIP-44 Çöz"
   },
+  "method_nip04_decrypt_self": {
+    "message": "NIP-04 Çöz (kendi verileriniz)"
+  },
+  "method_nip44_decrypt_self": {
+    "message": "NIP-44 Çöz (kendi verileriniz)"
+  },
   "method_nip44_encrypt": {
     "message": "NIP-44 Şifrele"
   },
@@ -205,6 +211,12 @@
   },
   "promptKindWarningEverywhere": {
     "message": "Bu tür, tüm Nostr uygulamalarınızın kullandığı verileri değiştirir; örneğin profiliniz, takip ettikleriniz, röleler, cüzdan veya silmeler. Etkisi bu siteyle sınırlı değildir."
+  },
+  "promptFutureDatedWarning": {
+    "message": "Bu olayın tarihi $1, yani gelecekte. O zamana kadar aynı türdeki sonraki güncellemelerin yerini alabilir; örneğin daha yeni bir profil, takip listesi veya röle listesi."
+  },
+  "promptDecryptSelfWarning": {
+    "message": "Bu, kendiniz için şifrelediğiniz verilerin şifresini çözer; örneğin özel listeler, taslaklar veya bir cüzdan. Buna başkalarıyla olan mesajlardan ayrı olarak onay verilir."
   },
   "promptHideRawMessage": {
     "message": "Ham mesajı gizle"

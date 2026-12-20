@@ -113,6 +113,12 @@
   "method_nip44_decrypt": {
     "message": "NIP-44 Iššifravimas"
   },
+  "method_nip04_decrypt_self": {
+    "message": "NIP-04 Iššifravimas (jūsų pačių duomenys)"
+  },
+  "method_nip44_decrypt_self": {
+    "message": "NIP-44 Iššifravimas (jūsų pačių duomenys)"
+  },
   "method_nip44_encrypt": {
     "message": "NIP-44 Šifravimas"
   },
@@ -205,6 +211,12 @@
   },
   "promptKindWarningEverywhere": {
     "message": "Šis tipas keičia duomenis, kuriuos naudoja visos jūsų Nostr programos, pavyzdžiui, profilį, sekamus, retransliatorius, piniginę ar ištrynimus. Poveikis neapsiriboja šia svetaine."
+  },
+  "promptFutureDatedWarning": {
+    "message": "Šio įvykio data – $1, ateityje. Iki tol jis gali nustumti vėlesnius to paties tipo atnaujinimus, pvz., naujesnį profilį, sekamų sąrašą ar retransliatorių sąrašą."
+  },
+  "promptDecryptSelfWarning": {
+    "message": "Taip iššifruojami duomenys, kuriuos užšifravote sau, pvz., privatūs sąrašai, juodraščiai ar piniginė. Tam pritariama atskirai nuo žinučių su kitais."
   },
   "promptHideRawMessage": {
     "message": "Slėpti neapdorotą žinutę"

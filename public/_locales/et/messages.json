@@ -113,6 +113,12 @@
   "method_nip44_decrypt": {
     "message": "NIP-44 Dekrüptimine"
   },
+  "method_nip04_decrypt_self": {
+    "message": "NIP-04 Dekrüptimine (sinu enda andmed)"
+  },
+  "method_nip44_decrypt_self": {
+    "message": "NIP-44 Dekrüptimine (sinu enda andmed)"
+  },
   "method_nip44_encrypt": {
     "message": "NIP-44 Krüptimine"
   },
@@ -205,6 +211,12 @@
   },
   "promptKindWarningEverywhere": {
     "message": "See tüüp muudab andmeid, mida kasutavad kõik sinu Nostri rakendused, näiteks profiili, jälgitavaid, releesid, rahakotti või kustutamisi. Mõju ei piirdu selle saidiga."
+  },
+  "promptFutureDatedWarning": {
+    "message": "See sündmus on dateeritud $1, tulevikku. Seni võib see tõrjuda sama tüüpi hilisemaid uuendusi, näiteks uuemat profiili, jälgitavate loendit või releede loendit."
+  },
+  "promptDecryptSelfWarning": {
+    "message": "See dekrüpteerib andmeid, mille oled endale krüpteerinud, näiteks privaatseid loendeid, mustandeid või rahakotti. Selleks antakse luba eraldi, teistega vahetatud sõnumitest lahus."
   },
   "promptHideRawMessage": {
     "message": "Peida töötlemata sõnum"
