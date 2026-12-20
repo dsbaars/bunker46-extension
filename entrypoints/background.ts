@@ -13,6 +13,7 @@ import { getNostrConnectRelays } from '@/lib/nostrconnect-relays';
 import { relayPoliciesFromEvent, type RelayPolicies } from '@/lib/nip65';
 import { allowedRelayUrls } from '@/lib/relay-url';
 import { switchRelaysChecked } from '@/lib/nip46-switch-relays';
+import { newestEventWithin } from '@/lib/newest-event';
 import { revealInvisible } from '@/lib/reveal-invisible';
 import { fetchAvatarDataUrl } from '@/lib/avatar';
 import { normalizeBunker46BaseUrl } from '@/lib/bunker46-url';
@@ -550,16 +551,16 @@ function fetchNip65RelayPolicies(
       maxWaitForConnection: 4_000,
     });
     try {
-      const event = await withTimeout(
-        pool.get(
-          relays,
-          { kinds: [NIP65_KIND_RELAY_LIST], authors: [pubkey] },
-          { maxWait: NIP65_FETCH_TIMEOUT_MS }
-        ),
-        NIP65_FETCH_TIMEOUT_MS + 2_000,
-        'NIP-65 relay list fetch timed out'
+      // The newest list delivered by the deadline: one relay that connects late and never
+      // answers delays the result, but does not void what the others sent.
+      const event = await newestEventWithin(
+        pool,
+        relays,
+        { kinds: [NIP65_KIND_RELAY_LIST], authors: [pubkey] },
+        NIP65_FETCH_TIMEOUT_MS
       );
-      return event?.pubkey === pubkey ? relayPoliciesFromEvent(event) : {};
+      if (!event) throw new Error('no NIP-65 relay list');
+      return event.pubkey === pubkey ? relayPoliciesFromEvent(event) : {};
     } catch {
       // Not remembered: the next call tries again.
       if (nip65Cache.get(cacheKey) === entry) nip65Cache.delete(cacheKey);
@@ -753,8 +754,8 @@ const KIND0_FETCH_TIMEOUT_MS = 8_000;
 /**
  * Fetch kind 0 (metadata) for the signer pubkey from session relays,
  * {@link PURPLE_PAGES_RELAY}, then {@link KIND0_FALLBACK_RELAYS} (deduped).
- * The pool queries them in parallel and waits until every relay that connected has answered
- * (EOSE, or its 4.4 s timeout); pool.get then keeps the newest matching event.
+ * The pool queries them in parallel; the newest matching event delivered before every relay
+ * has answered, or before KIND0_FETCH_TIMEOUT_MS, is used.
  * Updates the profile's name and picture in storage. Fire-and-forget.
  */
 async function fetchKind0ForProfile(
@@ -781,10 +782,12 @@ async function fetchKind0ForProfile(
     maxWaitForConnection: 4_000,
   });
   try {
-    const event = await withTimeout(
-      pool.get(relayList, { kinds: [0], authors: [pubkey] }),
-      KIND0_FETCH_TIMEOUT_MS,
-      'Kind 0 fetch timed out'
+    // The newest kind 0 delivered by the deadline (see fetchNip65RelayPolicies).
+    const event = await newestEventWithin(
+      pool,
+      relayList,
+      { kinds: [0], authors: [pubkey] },
+      KIND0_FETCH_TIMEOUT_MS
     );
     pool.close(relayList);
     if (!event?.content) return;
