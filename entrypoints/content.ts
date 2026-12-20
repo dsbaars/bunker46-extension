@@ -3,6 +3,9 @@
  * Injects the provider script (public/nostr-provider.js) into the page via script.src
  * so it runs in the main world and is not blocked by CSP. This content script (isolated
  * world) bridges nip07-request events to the background via chrome.runtime.
+ *
+ * It has no access to chrome.storage: on Chrome the background restricts storage.local to
+ * trusted contexts (lib/storage-access.ts). Ask the background for anything stored.
  * @see https://nips.nostr.com/7
  */
 
