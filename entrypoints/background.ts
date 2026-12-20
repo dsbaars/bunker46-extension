@@ -269,6 +269,42 @@ chrome.tabs.onRemoved.addListener((tabId: number) => permissionQueue.cancelTab(t
 const cancelOnNavigation = (tabId: number, changeInfo: { status?: string }) => {
   if (changeInfo.status === 'loading') permissionQueue.cancelTab(tabId);
 };
+
+/**
+ * Whether a document of `tabId` still exists, asked of its content script (content.ts), which
+ * every document with window.nostr has. A document that has gone, or sits in the back/forward
+ * cache, does not answer.
+ */
+async function documentStillThere(tabId: number, documentId: string): Promise<boolean> {
+  try {
+    const reply: unknown = await chrome.tabs.sendMessage(
+      tabId,
+      { type: 'NIP07_DOCUMENT_PING' },
+      { documentId }
+    );
+    return (reply as { alive?: unknown } | undefined)?.alive === true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Chrome reports a same-document navigation (history.pushState or replaceState, a fragment
+ * change) as status 'loading' too, while the page that asked still waits for its answer. So on a
+ * status change only the requests of documents that are gone are dropped. Before a new page
+ * commits the old document may still answer; 'complete' checks again.
+ */
+const cancelGoneDocuments = (tabId: number, changeInfo: { status?: string }) => {
+  if (changeInfo.status !== 'loading' && changeInfo.status !== 'complete') return;
+  // A request without a document id (Chrome before 106) keeps the old rule.
+  if (changeInfo.status === 'loading') permissionQueue.cancelTabWithoutDocument(tabId);
+  for (const documentId of permissionQueue.documentsInTab(tabId)) {
+    void documentStillThere(tabId, documentId).then((there) => {
+      if (!there) permissionQueue.cancelDocument(tabId, documentId);
+    });
+  }
+};
+
 if (import.meta.env.FIREFOX) {
   // Only status changes wake the event page. Unfiltered, every title or favicon change in any
   // tab woke it (and with it a reconnect to the bunker), so any page could keep it running by
@@ -282,7 +318,7 @@ if (import.meta.env.FIREFOX) {
     onUpdated.addListener(cancelOnNavigation);
   }
 } else {
-  chrome.tabs.onUpdated.addListener(cancelOnNavigation);
+  chrome.tabs.onUpdated.addListener(cancelGoneDocuments);
 }
 
 // ---------------------------------------------------------------------------
@@ -1379,11 +1415,13 @@ async function enforcePermission(
     incognito?: boolean;
     /** The requesting tab: the request is dropped when it closes or loads a new page. */
     tabId?: number;
+    /** The requesting document (Chrome): its requests stay while it exists. */
+    documentId?: string;
     /** signEvent dated in the future: always asked, never covered by a stored allow. */
     futureDated?: boolean;
   }
 ): Promise<{ allowed: boolean; error?: string }> {
-  const { stillCurrent, incognito = false, tabId, futureDated = false } = opts;
+  const { stillCurrent, incognito = false, tabId, documentId, futureDated = false } = opts;
 
   let kind: number | undefined;
   if (method === 'signEvent') {
@@ -1425,6 +1463,7 @@ async function enforcePermission(
     incognito,
     policy,
     tabId,
+    documentId,
     variant: futureDated ? 'future' : undefined,
   });
   return allowed ? { allowed: true } : { allowed: false, error: 'Permission denied' };
@@ -2114,6 +2153,7 @@ chrome.runtime.onMessage.addListener(
               activeProfileId === reqProfileId && signerSlot.generation === reqGeneration,
             incognito,
             tabId: sender.tab?.id,
+            documentId: import.meta.env.FIREFOX ? undefined : sender.documentId,
             futureDated,
           }
         );
