@@ -11,7 +11,9 @@ import {
   getClientSecretBytes,
   stripBunkerUriSecret,
   stripStoredBunkerSecrets,
-  saveProfileIfCurrent,
+  createProfilesLock,
+  updateProfiles,
+  withProfilesLock,
 } from './profiles';
 import type { Profile, ProfilesMap, ProfileStore, Session } from './profiles';
 
@@ -229,163 +231,195 @@ describe('profiles', () => {
   });
 });
 
-describe('saveProfileIfCurrent', () => {
+describe('profiles lock', () => {
   const OLD: Session = { signerPubkey: 'old', relays: ['wss://old.example'] };
   const NEW: Session = { signerPubkey: 'new', relays: ['wss://new.example'] };
-  const NEWER: Session = { signerPubkey: 'newer', relays: ['wss://newer.example'] };
+
+  const tick = () => new Promise<void>((r) => setTimeout(r, 1));
 
   /**
-   * In-memory store. `duringSave` runs while our write is in flight: `applyFirst`
-   * lands our write before it (the order chrome.storage guarantees), otherwise after it.
+   * In-memory store with real async reads and writes, so unlocked operations do
+   * interleave. `onSaveStart` runs once when the next write starts: an event arriving
+   * while that write is in flight.
    */
   function memoryStore(initial: ProfilesMap) {
     let data: ProfilesMap = structuredClone(initial);
-    let duringSave: { run: () => Promise<void>; applyFirst: boolean } | null = null;
+    let onSaveStart: (() => void) | null = null;
+    const log: string[] = [];
     const store: ProfileStore = {
-      load: async () => structuredClone(data),
+      load: async () => {
+        await tick();
+        return structuredClone(data);
+      },
       save: async (profiles) => {
-        const hook = duringSave;
-        duringSave = null;
-        if (hook?.applyFirst) data = structuredClone(profiles);
-        if (hook) await hook.run();
-        if (!hook?.applyFirst) data = structuredClone(profiles);
+        const hook = onSaveStart;
+        onSaveStart = null;
+        hook?.();
+        await tick();
+        data = structuredClone(profiles);
+        log.push(Object.keys(profiles).sort().join(','));
       },
     };
     return {
       store,
+      log,
       get: () => data,
-      during(run: () => Promise<void>, applyFirst: boolean) {
-        duringSave = { run, applyFirst };
+      whenNextSaveStarts(fn: () => void) {
+        onSaveStart = fn;
       },
     };
   }
 
-  const profile = (session?: Session): Profile => ({
+  const profileA = (session?: Session): Profile => ({
     id: 'A',
     name: 'Alice',
     clientSecretHex: 'aa'.repeat(32),
     ...(session ? { session } : {}),
   });
-  const withSession = (session: Session) => (p: Profile | undefined) =>
-    p ? { ...p, session } : null;
 
-  /** What DISCONNECT / FULL_LOGOUT do: invalidate, then clear the session. */
-  function disconnect(mem: ReturnType<typeof memoryStore>, state: { current: boolean }) {
-    return async () => {
-      state.current = false;
-      const p = await mem.store.load();
-      const { session: _s, ...rest } = p.A!;
-      p.A = rest as Profile;
-      await mem.store.save(p);
+  /**
+   * The background's flows, reduced to their profiles writes. `current` is the signer
+   * generation check: DISCONNECT and FULL_LOGOUT move the generation on synchronously,
+   * then clear the active profile's session.
+   */
+  function flows(lock: ReturnType<typeof createProfilesLock>) {
+    const state = { current: true };
+    return {
+      state,
+      connectWrite: () =>
+        lock.update((profiles) => {
+          const existing = profiles.A;
+          if (!existing || !state.current) return null;
+          return (profiles.A = { ...existing, session: NEW });
+        }),
+      clearSession: () => {
+        state.current = false;
+        return lock.update((profiles) => {
+          const existing = profiles.A;
+          if (!existing) return null;
+          const { session: _session, ...rest } = existing;
+          return (profiles.A = rest as Profile);
+        });
+      },
     };
   }
 
-  it('writes when nothing superseded the attempt', async () => {
-    const mem = memoryStore({ A: profile() });
-    const saved = await saveProfileIfCurrent('A', withSession(NEW), () => true, mem.store);
-    expect(saved?.profile.session).toEqual(NEW);
-    expect(mem.get().A!.session).toEqual(NEW);
+  describe.each(['Disconnect', 'Logout'])('%s overlapping a connect write', () => {
+    it('landing first: the connect writes nothing, the old session stays cleared', async () => {
+      const mem = memoryStore({ A: profileA(OLD) });
+      const f = flows(createProfilesLock(mem.store));
+      const [, written] = await Promise.all([f.clearSession(), f.connectWrite()]);
+      expect(written).toBeNull();
+      expect(mem.get().A!.session).toBeUndefined();
+    });
+
+    it('arriving while the connect write is in flight: it runs after it and clears it', async () => {
+      const mem = memoryStore({ A: profileA(OLD) });
+      const f = flows(createProfilesLock(mem.store));
+      let cleared: Promise<unknown> = Promise.resolve();
+      mem.whenNextSaveStarts(() => {
+        cleared = f.clearSession();
+      });
+      const written = await f.connectWrite();
+      await cleared;
+      expect(written?.session).toEqual(NEW);
+      // The caller sees it was superseded after its write…
+      expect(f.state.current).toBe(false);
+      // …and the clear, queued behind the write, removed it: no old session restored.
+      expect(mem.get().A!.session).toBeUndefined();
+    });
   });
 
-  it('writes nothing when a disconnect landed before the check', async () => {
-    const mem = memoryStore({ A: profile() });
-    const saved = await saveProfileIfCurrent('A', withSession(NEW), () => false, mem.store);
-    expect(saved).toBeNull();
+  it('nostrconnect createNew overlapping a Logout keeps both changes', async () => {
+    const mem = memoryStore({ A: profileA(OLD) });
+    const lock = createProfilesLock(mem.store);
+    const f = flows(lock);
+    const created: Profile = { id: 'C', clientSecretHex: 'cc'.repeat(32), session: NEW };
+    let logout: Promise<unknown> = Promise.resolve();
+    mem.whenNextSaveStarts(() => {
+      logout = f.clearSession();
+    });
+    await lock.update((profiles) => (profiles.C = created));
+    await logout;
     expect(mem.get().A!.session).toBeUndefined();
+    expect(mem.get().C).toEqual(created);
   });
 
-  it('disconnect overlapping the write, landing after it: the session stays cleared', async () => {
-    const mem = memoryStore({ A: profile() });
-    const state = { current: true };
-    mem.during(disconnect(mem, state), true);
-    const saved = await saveProfileIfCurrent('A', withSession(NEW), () => state.current, mem.store);
-    expect(saved).toBeNull();
-    expect(mem.get().A!.session).toBeUndefined();
-  });
-
-  it('disconnect overlapping the write, landing before it: the write is taken back', async () => {
-    const mem = memoryStore({ A: profile() });
-    const state = { current: true };
-    mem.during(disconnect(mem, state), false);
-    const saved = await saveProfileIfCurrent('A', withSession(NEW), () => state.current, mem.store);
-    expect(saved).toBeNull();
-    expect(mem.get().A!.session).toBeUndefined();
-  });
-
-  it('a switch overlapping the write restores the previous session', async () => {
-    const mem = memoryStore({ A: profile(OLD) });
-    const state = { current: true };
-    mem.during(async () => {
-      state.current = false;
-    }, true);
-    const saved = await saveProfileIfCurrent('A', withSession(NEW), () => state.current, mem.store);
-    expect(saved).toBeNull();
+  it('control: the same createNew + Logout without the lock resurrects the session', async () => {
+    const mem = memoryStore({ A: profileA(OLD) });
+    // Unlocked read-modify-writes, as the background did before.
+    const createNew = (async () => {
+      const profiles = await mem.store.load();
+      profiles.C = { id: 'C', clientSecretHex: 'cc'.repeat(32), session: NEW };
+      await tick();
+      await mem.store.save(profiles);
+    })();
+    const logout = (async () => {
+      const profiles = await mem.store.load();
+      const { session: _session, ...rest } = profiles.A!;
+      profiles.A = rest as Profile;
+      await mem.store.save(profiles);
+    })();
+    await Promise.all([createNew, logout]);
     expect(mem.get().A!.session).toEqual(OLD);
   });
 
-  it('never clobbers a newer session written meanwhile', async () => {
-    const mem = memoryStore({ A: profile(OLD) });
-    const state = { current: true };
-    mem.during(async () => {
-      state.current = false;
-      const p = await mem.store.load();
-      p.A = { ...p.A!, session: NEWER };
-      await mem.store.save(p);
-    }, true);
-    const saved = await saveProfileIfCurrent('A', withSession(NEW), () => state.current, mem.store);
-    expect(saved).toBeNull();
-    expect(mem.get().A!.session).toEqual(NEWER);
-  });
-
-  it('removes a profile it created when superseded, and leaves the others alone', async () => {
-    const other: Profile = { id: 'B', clientSecretHex: 'bb'.repeat(32), session: OLD };
-    const mem = memoryStore({ B: other });
-    const state = { current: true };
-    mem.during(async () => {
-      state.current = false;
-    }, true);
-    const created: Profile = { id: 'A', clientSecretHex: 'aa'.repeat(32), session: NEW };
-    const saved = await saveProfileIfCurrent(
-      'A',
-      () => created,
-      () => state.current,
-      mem.store
-    );
-    expect(saved).toBeNull();
-    expect(mem.get()).toEqual({ B: other });
-  });
-
-  it('a late undo restores the previous session but keeps fields changed meanwhile', async () => {
-    const mem = memoryStore({ A: profile(OLD) });
-    const saved = await saveProfileIfCurrent('A', withSession(NEW), () => true, mem.store);
-    expect(saved).not.toBeNull();
-    const p = await mem.store.load();
-    p.A = { ...p.A!, name: 'Renamed' };
-    await mem.store.save(p);
-    await saved!.undo();
-    expect(mem.get().A).toMatchObject({ name: 'Renamed', session: OLD });
-  });
-
-  it('a late undo after a logout leaves the session cleared', async () => {
-    const mem = memoryStore({ A: profile() });
-    const state = { current: true };
-    const saved = await saveProfileIfCurrent('A', withSession(NEW), () => state.current, mem.store);
-    await disconnect(mem, state)();
-    await saved!.undo();
-    expect(mem.get().A!.session).toBeUndefined();
-  });
-
-  it('build returning null writes nothing', async () => {
+  it('concurrent mutators never lose each other’s changes', async () => {
     const mem = memoryStore({});
-    const saved = await saveProfileIfCurrent('A', withSession(NEW), () => true, mem.store);
-    expect(saved).toBeNull();
-    expect(mem.get()).toEqual({});
+    const lock = createProfilesLock(mem.store);
+    await Promise.all(
+      Array.from({ length: 20 }, (_, i) =>
+        lock.update((profiles) => (profiles[`p${i}`] = { id: `p${i}`, clientSecretHex: 'x' }))
+      )
+    );
+    expect(Object.keys(mem.get())).toHaveLength(20);
   });
 
-  it('uses chrome.storage by default', async () => {
-    await saveProfiles({ A: profile() });
-    const saved = await saveProfileIfCurrent('A', withSession(NEW), () => true);
-    expect(saved?.profile.session).toEqual(NEW);
-    expect((await getProfiles()).A!.session).toEqual(NEW);
+  it('a mutator that returns null writes nothing', async () => {
+    const mem = memoryStore({ A: profileA() });
+    const lock = createProfilesLock(mem.store);
+    expect(await lock.update(() => null)).toBeNull();
+    expect(mem.log).toEqual([]);
+  });
+
+  it('a failing mutator does not block the ones after it', async () => {
+    const mem = memoryStore({});
+    const lock = createProfilesLock(mem.store);
+    const failed = lock.update(() => {
+      throw new Error('boom');
+    });
+    const next = lock.update((profiles) => (profiles.B = { id: 'B', clientSecretHex: 'b' }));
+    await expect(failed).rejects.toThrow('boom');
+    expect((await next)?.id).toBe('B');
+    expect(Object.keys(mem.get())).toEqual(['B']);
+  });
+
+  it('a withLock section and update() never interleave', async () => {
+    const mem = memoryStore({ A: profileA(OLD) });
+    const lock = createProfilesLock(mem.store);
+    const section = lock.withLock(async () => {
+      const profiles = await mem.store.load();
+      await tick();
+      profiles.M = { id: 'M', clientSecretHex: 'm' };
+      await mem.store.save(profiles);
+    });
+    const rename = lock.update((profiles) => (profiles.A = { ...profiles.A!, name: 'Renamed' }));
+    await Promise.all([section, rename]);
+    expect(mem.get().M).toBeDefined();
+    expect(mem.get().A!.name).toBe('Renamed');
+  });
+
+  it('the chrome-backed updateProfiles and withProfilesLock share one lock', async () => {
+    await saveProfiles({ A: profileA() });
+    const section = withProfilesLock(async () => {
+      const profiles = await getProfiles();
+      await tick();
+      await saveProfiles({ ...profiles, M: { id: 'M', clientSecretHex: 'm' } });
+    });
+    const write = updateProfiles((profiles) => (profiles.A = { ...profiles.A!, session: NEW }));
+    await Promise.all([section, write]);
+    const stored = await getProfiles();
+    expect(stored.M).toBeDefined();
+    expect(stored.A!.session).toEqual(NEW);
   });
 });

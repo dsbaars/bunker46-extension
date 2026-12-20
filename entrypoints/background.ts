@@ -40,7 +40,6 @@ import { isValidNostrConnectUri } from '@/lib/nostrconnect';
 import {
   migrateToProfiles,
   getProfiles,
-  saveProfiles,
   getActiveProfileId,
   setActiveProfileId,
   generateNewClientSecret,
@@ -48,9 +47,9 @@ import {
   profilesToSummaries,
   stripBunkerUriSecret,
   stripStoredBunkerSecrets,
-  saveProfileIfCurrent,
+  updateProfiles,
 } from '@/lib/profiles';
-import type { Profile, SavedProfile, Session } from '@/lib/profiles';
+import type { Profile, Session } from '@/lib/profiles';
 import {
   canUseNip46SecretForRelayProbe,
   probeRelayAuthStatus,
@@ -159,33 +158,36 @@ async function loadActiveProfileFromStorage(): Promise<void> {
 }
 
 /**
- * Store `session` on an existing profile, only while `stillWanted()` holds; the write is
- * taken back if it stops holding while the write lands (see saveProfileIfCurrent). A
- * connection that finishes after a logout or disconnect must not bring the session back.
- * Resolves with the write and its undo, or null when nothing was written.
+ * Store `session` on an existing profile, only while `stillWanted()` holds. The check runs
+ * inside the profiles lock, right before the write: a connection that finishes after a
+ * logout or disconnect must not bring the session back, and a disconnect that arrives
+ * during the write is queued behind it and clears it. Resolves with the written profile,
+ * or null when nothing was written.
  */
 async function persistProfileSession(
   profileId: string,
   session: Session,
   stillWanted: () => boolean = () => true
-): Promise<SavedProfile | null> {
-  const saved = await saveProfileIfCurrent(
-    profileId,
-    (existing) => (existing ? { ...existing, session } : null),
-    stillWanted
-  );
-  if (saved && profileId === activeProfileId) activeProfile = saved.profile;
+): Promise<Profile | null> {
+  const saved = await updateProfiles((profiles) => {
+    const existing = profiles[profileId];
+    if (!existing || !stillWanted()) return null;
+    return (profiles[profileId] = { ...existing, session });
+  });
+  if (saved && profileId === activeProfileId) activeProfile = saved;
   return saved;
 }
 
 async function clearProfileSession(profileId: string): Promise<void> {
-  const profiles = await getProfiles();
-  if (!profiles[profileId]) return;
-  const { session: _session, ...rest } = profiles[profileId];
-  profiles[profileId] = rest as Profile;
-  await saveProfiles(profiles);
+  const cleared = await updateProfiles((profiles) => {
+    const existing = profiles[profileId];
+    if (!existing) return null;
+    const { session: _session, ...rest } = existing;
+    return (profiles[profileId] = rest as Profile);
+  });
+  if (!cleared) return;
   if (profileId === activeProfileId) {
-    activeProfile = profiles[profileId];
+    activeProfile = cleared;
     // Close (not just forget) a signer still serving this session, with its sockets.
     if (signerSlot.current?.profileId === profileId) await signerSlot.reset();
   }
@@ -541,17 +543,17 @@ async function fetchKind0ForProfile(
 
     if (name === undefined && picture === undefined) return;
 
-    const profiles = await getProfiles();
-    if (!profiles[profileId]) return;
-
-    profiles[profileId] = {
-      ...profiles[profileId],
-      ...(name !== undefined ? { name } : {}),
-      ...(picture !== undefined ? { picture } : {}),
-    };
-    await saveProfiles(profiles);
-    if (profileId === activeProfileId) {
-      activeProfile = profiles[profileId];
+    const updated = await updateProfiles((profiles) => {
+      const existing = profiles[profileId];
+      if (!existing) return null;
+      return (profiles[profileId] = {
+        ...existing,
+        ...(name !== undefined ? { name } : {}),
+        ...(picture !== undefined ? { picture } : {}),
+      });
+    });
+    if (updated && profileId === activeProfileId) {
+      activeProfile = updated;
     }
   } catch {
     try {
@@ -644,6 +646,19 @@ async function connectFromSession(
 const CONNECT_SUPERSEDED_ERROR = 'Active profile changed while connecting. Try again.';
 
 /**
+ * Take out a profile connectWithBunkerUri created for an attempt that was superseded
+ * after its write. Its id is a fresh UUID no other code path knows yet, so nothing else
+ * can have changed it.
+ */
+async function removeProfileCreatedByConnect(profileId: string): Promise<void> {
+  await updateProfiles((profiles) => {
+    if (!profiles[profileId]) return null;
+    delete profiles[profileId];
+    return true;
+  });
+}
+
+/**
  * Connect to a bunker via URI.
  * If `asNewProfile` is true or no active profile exists, a new profile is created.
  * Otherwise the active profile's session is updated.
@@ -715,33 +730,37 @@ async function connectWithBunkerUri(
       bunkerUri: stripBunkerUriSecret(uri),
     };
 
-    // Written only while this connection still belongs to the state it was started for,
-    // and taken back if a switch, disconnect or logout lands while the write is in
-    // flight. A profile removed meanwhile is not recreated.
-    const saved = await saveProfileIfCurrent(
-      profileId,
-      (existing) =>
-        createNew
-          ? { id: profileId, clientSecretHex, session }
-          : existing
-            ? {
-                ...existing,
-                id: existing.id ?? profileId,
-                clientSecretHex: existing.clientSecretHex ?? clientSecretHex,
-                session,
-              }
-            : null,
-      () => stillCurrent(profileId)
-    );
+    // Written only while this connection still belongs to the state it was started for:
+    // the check runs inside the profiles lock, right before the write, so a disconnect,
+    // logout or removal runs entirely before it (no write) or after it (and undoes it).
+    // A profile removed meanwhile is not recreated.
+    const saved = await updateProfiles((profiles) => {
+      if (!stillCurrent(profileId)) return null;
+      if (createNew) return (profiles[profileId] = { id: profileId, clientSecretHex, session });
+      const existing = profiles[profileId];
+      if (!existing) return null;
+      return (profiles[profileId] = {
+        ...existing,
+        id: existing.id ?? profileId,
+        clientSecretHex: existing.clientSecretHex ?? clientSecretHex,
+        session,
+      });
+    });
     if (!saved || !stillCurrent(profileId)) {
-      await saved?.undo();
+      // Superseded while the write was in flight (the user switched, disconnected or
+      // logged out in those milliseconds). An existing profile's session stays: a
+      // disconnect or logout is queued behind the write and clears it, and after a
+      // switch it is a valid session for that profile. A profile created here is taken
+      // out again, because the caller is told to try again and a retry would create a
+      // duplicate.
+      if (saved && createNew) await removeProfileCreatedByConnect(profileId);
       await disposeSigner(signer, pool);
       return { success: false, error: CONNECT_SUPERSEDED_ERROR };
     }
     const previousActiveId = activeProfileId;
     const previousActive = activeProfile;
     activeProfileId = profileId;
-    activeProfile = saved.profile;
+    activeProfile = saved;
     // replace() moves the generation on: requests decided under the previous identity
     // are refused, and the previous signer is closed with its sockets. It cannot fail
     // here (checked just above, no await in between); the branch is defensive.
@@ -751,7 +770,7 @@ async function connectWithBunkerUri(
     if (!installed) {
       activeProfileId = previousActiveId;
       activeProfile = previousActive;
-      await saved.undo();
+      if (createNew) await removeProfileCreatedByConnect(profileId);
       return { success: false, error: CONNECT_SUPERSEDED_ERROR };
     }
     await setActiveProfileId(profileId);
@@ -846,10 +865,10 @@ function startNostrConnectConnection(opts?: { asNewProfile?: boolean }): Promise
           if (createNew) {
             // The bunker approved this new client, so the profile is kept even when the
             // user moved on meanwhile; it just does not take over from what they chose.
-            const profiles = await getProfiles();
+            // Written behind the profiles lock, so it cannot write back a map read before
+            // a logout cleared the active profile's session.
             const created: Profile = { id: profileId, clientSecretHex, session };
-            profiles[profileId] = created;
-            await saveProfiles(profiles);
+            await updateProfiles((profiles) => (profiles[profileId] = created));
             if (!stillCurrent()) {
               await disposeSigner(signer, pool);
               return;
@@ -861,20 +880,15 @@ function startNostrConnectConnection(opts?: { asNewProfile?: boolean }): Promise
             await setActiveProfileId(profileId);
           } else {
             // An existing profile's session is not written back after a switch,
-            // disconnect or logout (and is taken back if one lands during the write):
-            // that would undo what the user just did.
+            // disconnect or logout: that would undo what the user just did. A disconnect
+            // or logout arriving during the write is queued behind it and clears it.
             const written = await persistProfileSession(profileId, session, stillCurrent);
             if (!written || !stillCurrent()) {
-              await written?.undo();
               await disposeSigner(signer, pool);
               return;
             }
             installed = await signerSlot.replace(ticket, connected);
-            // Defensive: cannot fail right after the check above.
-            if (!installed) {
-              await written.undo();
-              return;
-            }
+            if (!installed) return;
           }
 
           invalidateRelayAuthProbeCache();
@@ -1237,8 +1251,7 @@ chrome.runtime.onMessage.addListener(
 
       if (msg.type === 'REMOVE_PROFILE' && msg.profileId) {
         const targetId = msg.profileId;
-        const profiles = await getProfiles();
-        if (!profiles[targetId]) return { success: false, error: 'Profile not found' };
+        if (!(await getProfiles())[targetId]) return { success: false, error: 'Profile not found' };
 
         invalidateRelayAuthProbeCache();
 
@@ -1247,9 +1260,13 @@ chrome.runtime.onMessage.addListener(
         // Only removing the active profile changes the identity requests are served with.
         if (wasActive) await signerSlot.reset();
 
-        // Remove profile and its data
-        delete profiles[targetId];
-        await saveProfiles(profiles);
+        // Remove profile and its data. Behind the profiles lock, so it cannot write back a
+        // map read before another writer's change, and `profiles` is what was stored.
+        const profiles =
+          (await updateProfiles((current) => {
+            delete current[targetId];
+            return current;
+          })) ?? {};
         await deleteProfilePermissions(targetId);
         await deleteProfileWhitelist(targetId);
 
@@ -1280,15 +1297,14 @@ chrome.runtime.onMessage.addListener(
       }
 
       if (msg.type === 'RENAME_PROFILE' && msg.profileId && typeof msg.name === 'string') {
-        const profiles = await getProfiles();
-        const existing = profiles[msg.profileId];
-        if (!existing) return { success: false, error: 'Profile not found' };
-        const renamed: Profile = {
-          ...existing,
-          name: msg.name.trim() || undefined,
-        };
-        profiles[msg.profileId] = renamed;
-        await saveProfiles(profiles);
+        const profileId = msg.profileId;
+        const name = msg.name.trim() || undefined;
+        const renamed = await updateProfiles((profiles) => {
+          const existing = profiles[profileId];
+          if (!existing) return null;
+          return (profiles[profileId] = { ...existing, name });
+        });
+        if (!renamed) return { success: false, error: 'Profile not found' };
         if (msg.profileId === activeProfileId) {
           activeProfile = renamed;
         }
