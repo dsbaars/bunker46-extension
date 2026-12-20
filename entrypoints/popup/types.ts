@@ -4,7 +4,8 @@ export type PermissionEntry = {
 };
 
 export type DomainPolicies = {
-  [host: string]: {
+  /** Requesting web origin, e.g. `https://example.com`. */
+  [origin: string]: {
     [method: string]: PermissionEntry;
   };
 };
