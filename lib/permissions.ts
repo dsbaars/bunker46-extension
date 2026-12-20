@@ -1,7 +1,5 @@
 import { NIP07_METHODS } from '@/lib/nip07/types';
-
-/** Reserved keys that must not be used as host or method (prototype pollution / reserved). */
-const RESERVED_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+import { isOriginKey, migrateHostKeyedMap } from '@/lib/origin';
 
 const VALID_METHODS = new Set<string>(Object.values(NIP07_METHODS));
 
@@ -12,8 +10,9 @@ export type PermissionEntry = {
   created_at: number;
 };
 
+/** Keyed on the requesting web origin (`https://example.com`, `http://localhost:5173`). */
 export type DomainPolicies = {
-  [host: string]: {
+  [origin: string]: {
     [method: string]: PermissionEntry;
   };
 };
@@ -21,16 +20,6 @@ export type DomainPolicies = {
 /** Returns the storage key for a profile's permissions. Falls back to legacy key when no profileId. */
 function storageKey(profileId?: string): string {
   return profileId ? `domain_policies_${profileId}` : 'domain_policies';
-}
-
-function isSafeHost(host: string): boolean {
-  if (typeof host !== 'string' || !host.trim()) return false;
-  const normalized = host.trim().toLowerCase();
-  if (RESERVED_KEYS.has(normalized)) return false;
-  // Reject obvious non-hostnames (e.g. script payloads)
-  if (normalized.length > 253) return false;
-  if (/[\s<>"']/.test(normalized)) return false;
-  return true;
 }
 
 function isSafeMethod(method: string): boolean {
@@ -58,10 +47,18 @@ export function methodKey(method: string, kind?: number): string {
   return method;
 }
 
+/**
+ * Stored rules for a profile. Rules written by versions that keyed on the bare hostname are
+ * re-keyed on `https://<host>` the first time they are read, and written back once.
+ */
 export async function getPermissions(profileId?: string): Promise<DomainPolicies> {
   const key = storageKey(profileId);
   const raw = await chrome.storage.local.get(key);
-  return (raw[key] as DomainPolicies) ?? {};
+  const stored = raw[key];
+  if (!stored || typeof stored !== 'object' || Array.isArray(stored)) return {};
+  const { map, changed } = migrateHostKeyedMap(stored as DomainPolicies);
+  if (changed) await chrome.storage.local.set({ [key]: map });
+  return map;
 }
 
 async function savePermissions(policies: DomainPolicies, profileId?: string): Promise<void> {
@@ -70,32 +67,32 @@ async function savePermissions(policies: DomainPolicies, profileId?: string): Pr
 }
 
 /**
- * Check permission for (host, method). For signEvent, pass kind to check per-kind first,
+ * Check permission for (origin, method). For signEvent, pass kind to check per-kind first,
  * then fallback to "signEvent" (all kinds).
  */
 export async function checkPermission(
-  host: string,
+  origin: string,
   method: string,
   kind?: number,
   profileId?: string
 ): Promise<PermissionDecision | null> {
-  if (!isSafeHost(host)) return null;
+  if (!isOriginKey(origin)) return null;
   if (method !== 'signEvent' && !isSafeMethod(method)) return null;
   if (method === 'signEvent' && kind !== undefined && (typeof kind !== 'number' || kind < 0))
     return null;
 
   const policies = await getPermissions(profileId);
-  const hostPolicies = policies[host];
-  if (!hostPolicies) return null;
+  const originPolicies = policies[origin];
+  if (!originPolicies) return null;
 
   if (method === 'signEvent' && kind !== undefined) {
     const kindKey = `signEvent:${kind}`;
-    const kindDecision = hostPolicies[kindKey]?.decision;
+    const kindDecision = originPolicies[kindKey]?.decision;
     if (kindDecision !== undefined && kindDecision !== null) return kindDecision;
-    return hostPolicies['signEvent']?.decision ?? null;
+    return originPolicies['signEvent']?.decision ?? null;
   }
 
-  return hostPolicies[method]?.decision ?? null;
+  return originPolicies[method]?.decision ?? null;
 }
 
 /**
@@ -103,43 +100,43 @@ export async function checkPermission(
  * otherwise "signEvent" applies to all kinds.
  */
 export async function setPermission(
-  host: string,
+  origin: string,
   method: string,
   decision: PermissionDecision,
   kind?: number,
   profileId?: string
 ): Promise<void> {
-  if (!isSafeHost(host)) return;
+  if (!isOriginKey(origin)) return;
   const key = methodKey(method, kind);
   if (!isSafeMethodKey(key)) return;
 
   const policies = await getPermissions(profileId);
-  if (!policies[host]) policies[host] = {};
-  policies[host][key] = { decision, created_at: Date.now() };
+  if (!policies[origin]) policies[origin] = {};
+  policies[origin][key] = { decision, created_at: Date.now() };
   await savePermissions(policies, profileId);
 }
 
 export async function removePermission(
-  host: string,
+  origin: string,
   method: string,
   kind?: number,
   profileId?: string
 ): Promise<void> {
-  if (!isSafeHost(host)) return;
+  if (!isOriginKey(origin)) return;
   const key = methodKey(method, kind);
   if (!isSafeMethodKey(key)) return;
 
   const policies = await getPermissions(profileId);
-  if (!policies[host]) return;
-  delete policies[host][key];
-  if (Object.keys(policies[host]).length === 0) delete policies[host];
+  if (!policies[origin]) return;
+  delete policies[origin][key];
+  if (Object.keys(policies[origin]).length === 0) delete policies[origin];
   await savePermissions(policies, profileId);
 }
 
-export async function removeDomainPermissions(host: string, profileId?: string): Promise<void> {
-  if (!isSafeHost(host)) return;
+export async function removeDomainPermissions(origin: string, profileId?: string): Promise<void> {
+  if (!isOriginKey(origin)) return;
   const policies = await getPermissions(profileId);
-  delete policies[host];
+  delete policies[origin];
   await savePermissions(policies, profileId);
 }
 

@@ -2,7 +2,7 @@
 
 ## What this is
 
-A **NIP-07 compliant** browser extension that exposes `window.nostr` to web pages. Instead of holding private keys locally, it proxies every signing request to a remote NIP-46 signer (such as Bunker46) over Nostr relays. Includes per-domain permission control similar to nos2x.
+A **NIP-07 compliant** browser extension that exposes `window.nostr` to web pages. Instead of holding private keys locally, it proxies every signing request to a remote NIP-46 signer (such as Bunker46) over Nostr relays. Includes per-origin permission control similar to nos2x.
 
 ## NIP-07 provider (basis)
 
@@ -12,7 +12,7 @@ The extension implements the [NIP-07](https://nips.nostr.com/7) `window.nostr` A
 - **Optional:** `nip04.encrypt(pubkey, plaintext)`, `nip04.decrypt(pubkey, ciphertext)`, `nip44.encrypt`, `nip44.decrypt`.
 - **Common extension:** `getRelays(): Promise<Record<string, { read: boolean, write: boolean }>>`.
 
-The provider runs in the page (main) world. To avoid CSP blocking inline scripts, it is loaded from a **separate file** (`public/nostr-provider.js`) listed in `web_accessible_resources`. The content script runs at `document_start`, registers a listener for `nip07-request`, then injects `<script src="chrome-extension://.../nostr-provider.js">` so the provider executes in the page context and sets `window.nostr`. The content script bridges requests to the background via `chrome.runtime.sendMessage`; the background enforces permissions and forwards allowed requests to the NIP-46 signer. Input validation for `signEvent` is done both in the provider script and in the background.
+The provider runs in the page (main) world. To avoid CSP blocking inline scripts, it is loaded from a **separate file** (`public/nostr-provider.js`) listed in `web_accessible_resources`. The content script runs at `document_start` and first asks the background whether to expose `window.nostr` at all (`SHOULD_INJECT_NOSTR`). The message carries no location: the background decides from the frame's own URL (`sender.url`). Only http(s) origins qualify — `file:`, `data:` and other opaque origins never get the provider — and with privacy mode on, only origins on the profile's whitelist. If allowed, the content script registers a listener for `nip07-request`, then injects `<script src="chrome-extension://.../nostr-provider.js">` so the provider executes in the page context and sets `window.nostr`. The content script bridges requests to the background via `chrome.runtime.sendMessage`; the background enforces permissions and forwards allowed requests to the NIP-46 signer. Input validation for `signEvent` is done both in the provider script and in the background.
 
 ## Project structure
 
@@ -46,7 +46,8 @@ bunker46-extension/
 │   ├── utils.ts                 # cn() helper (clsx + tailwind-merge)
 │   ├── hex.ts                   # bytesToHex / hexToBytes
 │   ├── constants.ts             # DEFAULT_NOSTRCONNECT_RELAYS, NIP46_APP_NAME
-│   ├── permissions.ts           # Domain permission storage and helpers
+│   ├── origin.ts                # originFromUrl(): the http(s) origin used as permission key
+│   ├── permissions.ts           # Per-origin permission storage and helpers
 │   └── nip07/
 │       └── types.ts             # NIP-07 event types and method names
 ├── env.d.ts
@@ -75,19 +76,23 @@ Sites that use [NIP-46 Connect](https://github.com/nostr-protocol/nips/blob/mast
 
 So when a user **clicks** a nostrconnect link, they are sent to Bunker46’s connections/import flow with the URI. Programmatic `window.location = "nostrconnect://..."` is not interceptable; the user can still use "Get URI from Bunker46" and complete the flow in Bunker46 if the app only triggers navigation.
 
-## Domain permission system
+## Origin permission system
 
-When a website calls `window.nostr` methods, the extension checks per-domain permissions before forwarding the request to the remote signer.
+When a website calls `window.nostr` methods, the extension checks per-origin permissions before forwarding the request to the remote signer.
+
+A permission applies to one web origin: scheme, host and non-default port, as `new URL(sender.url).origin` gives it (`https://example.com`, `http://localhost:5173`). Another port on the same host, or the plain-http variant of an https site, is a different client and is asked separately. `lib/origin.ts` holds the one function that turns a URL into this key (`originFromUrl`); it returns null for anything that is not an http(s) origin.
 
 ### Permission flow
 
-1. Content script injects `window.nostr` bridge into every page
+1. Content script injects the `window.nostr` bridge into every http(s) page the background allows
 2. Web page calls a NIP-07 method (e.g., `signEvent`)
 3. Content script forwards the request to the background service worker
-4. Background extracts the hostname from `sender.url`
-5. Background checks stored permissions via `checkPermission(host, method)`
+4. Background derives the origin from `sender.url`. Opaque origins (`"null"`: `file:`, `data:`,
+   sandboxed frames) and non-http(s) schemes are refused outright — they would otherwise all share
+   one key
+5. Background checks stored permissions via `checkPermission(origin, method)`
 6. If no policy exists: the request joins a group in `lib/permission-queue.ts`, keyed on its
-   permission scope (`host` + `signEvent:<kind>` or `host` + method)
+   profile and permission scope (`origin` + `signEvent:<kind>` or `origin` + method)
 7. After a short collection window, one prompt window opens for that group via
    `chrome.windows.create`; requests arriving later join the open prompt
 8. User decides: Allow Always, Allow Once, Deny, or Deny Always
@@ -104,23 +109,35 @@ than the "Allow Always" offered in the same window.
 
 ### Permission storage
 
-Stored in `chrome.storage.local` under the `domain_policies` key:
+Stored in `chrome.storage.local` under `domain_policies_<profileId>`, one map per profile, keyed
+on origin:
 
 ```
 {
-  "example.com": {
+  "https://example.com": {
     "getPublicKey": { "decision": "allow", "created_at": 1708000000000 },
+    "signEvent:1": { "decision": "allow", "created_at": 1708000000000 }
+  },
+  "http://localhost:5173": {
     "signEvent": { "decision": "deny", "created_at": 1708000000000 }
   }
 }
 ```
+
+Earlier versions keyed rules on the bare hostname. `getPermissions()` re-keys such a map the
+first time it is read and writes it back once: `example.com` becomes `https://example.com` (https,
+default port) and nothing else, so http and other ports are asked again. Per-kind keys are kept, an
+entry already keyed on the origin wins, and keys that are not a bare hostname are dropped. The
+privacy-mode whitelist (`privacyModeWhitelist_<profileId>`, a list of origins) is migrated the same
+way by `getNostrWhitelist()`.
 
 ### Prompt window
 
 A 400x380px popup window centered on the last focused browser window. Shows:
 
 - Shield icon + "Permission Request" heading
-- The requesting domain prominently displayed
+- The requesting origin in full — scheme, host and port, wrapping rather than truncated. A plain
+  `http://` scheme is shown in red next to an open-lock icon; `https://` gets a closed lock
 - The requested method (and event kind for signEvent)
 - A badge with the request count when the prompt covers more than one request
 - Four decision buttons: Allow Always, Allow Once, Deny, Deny Always — they act on the whole group
@@ -134,11 +151,12 @@ carry nothing that tells them apart.
 
 ### Permission management
 
-The popup has a "Permissions" tab showing all stored domain policies. Users can:
+The popup has a "Permissions" tab showing all stored policies, one entry per origin. Users can:
 
-- See which domains have which permissions
-- Revoke individual method permissions per domain
-- Revoke all permissions for a domain
+- See which origins have which permissions
+- Revoke individual method permissions per origin
+- Revoke all permissions for an origin
+- Add or remove the active tab's origin on the privacy-mode whitelist
 
 ## UI design
 
@@ -157,7 +175,7 @@ Tailwind 4 `@theme` and used as direct utility classes (`bg-primary`, `text-mute
 **Tab bar** -- two tabs:
 
 - **Connection** -- connect/disconnect flow
-- **Permissions** -- domain permission management
+- **Permissions** -- per-origin permission management
 
 **Connection tab -- Disconnected state**:
 
@@ -174,7 +192,7 @@ Tailwind 4 `@theme` and used as direct utility classes (`bg-primary`, `text-mute
 **Permissions tab**:
 
 - Empty state with ShieldCheck icon when no permissions exist
-- Domain cards with method badges (Allowed/Denied) and revoke buttons
+- One card per origin with method badges (Allowed/Denied) and revoke buttons
 
 **Error banner** -- shown between tabs and content when any operation fails.
 
