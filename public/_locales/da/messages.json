@@ -218,6 +218,36 @@
   "promptDecryptSelfWarning": {
     "message": "Dette dekrypterer data, du har krypteret til dig selv, f.eks. private lister, kladder eller en wallet. Det godkendes separat fra beskeder med andre."
   },
+  "handoffTitle": {
+    "message": "Forbindelsesanmodning"
+  },
+  "handoffWantsToConnect": {
+    "message": "vil forbinde en app med din underskriver"
+  },
+  "handoffClaimedApp": {
+    "message": "Webstedet kalder appen"
+  },
+  "handoffUnnamed": {
+    "message": "Intet navn angivet"
+  },
+  "handoffUrlMismatch": {
+    "message": "Dette websted er ikke det, der spørger."
+  },
+  "handoffPerms": {
+    "message": "Tilladelser, den beder om"
+  },
+  "handoffRelays": {
+    "message": "Relæer"
+  },
+  "handoffOpensIn": {
+    "message": "Åbnes i"
+  },
+  "handoffOpen": {
+    "message": "Åbn i Bunker46"
+  },
+  "handoffExpired": {
+    "message": "Denne anmodning er ikke længere gyldig. Klik på linket på webstedet igen."
+  },
   "promptHideRawMessage": {
     "message": "Skjul rå besked"
   },

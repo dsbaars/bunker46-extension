@@ -218,6 +218,36 @@
   "promptDecryptSelfWarning": {
     "message": "פעולה זו מפענחת נתונים שהצפנת לעצמך, כמו רשימות פרטיות, טיוטות או ארנק. האישור לכך ניתן בנפרד מהודעות עם אחרים."
   },
+  "handoffTitle": {
+    "message": "בקשת חיבור"
+  },
+  "handoffWantsToConnect": {
+    "message": "רוצה לחבר אפליקציה לחותם שלך"
+  },
+  "handoffClaimedApp": {
+    "message": "האתר מכנה את האפליקציה"
+  },
+  "handoffUnnamed": {
+    "message": "לא צוין שם"
+  },
+  "handoffUrlMismatch": {
+    "message": "אתר זה אינו האתר שמבקש."
+  },
+  "handoffPerms": {
+    "message": "הרשאות מבוקשות"
+  },
+  "handoffRelays": {
+    "message": "ממסרים"
+  },
+  "handoffOpensIn": {
+    "message": "נפתח ב"
+  },
+  "handoffOpen": {
+    "message": "פתיחה ב-Bunker46"
+  },
+  "handoffExpired": {
+    "message": "הבקשה הזו כבר אינה בתוקף. לחץ שוב על הקישור באתר."
+  },
   "promptHideRawMessage": {
     "message": "הסתר הודעה גולמית"
   },

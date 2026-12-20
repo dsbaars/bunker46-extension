@@ -218,6 +218,36 @@
   "promptDecryptSelfWarning": {
     "message": "비공개 목록, 초안, 지갑처럼 자신을 위해 암호화한 데이터를 복호화합니다. 다른 사람과의 메시지와는 별도로 승인됩니다."
   },
+  "handoffTitle": {
+    "message": "연결 요청"
+  },
+  "handoffWantsToConnect": {
+    "message": "앱을 서명자에 연결하려고 합니다"
+  },
+  "handoffClaimedApp": {
+    "message": "사이트가 밝힌 앱 이름"
+  },
+  "handoffUnnamed": {
+    "message": "이름 없음"
+  },
+  "handoffUrlMismatch": {
+    "message": "이 웹사이트는 요청한 사이트가 아닙니다."
+  },
+  "handoffPerms": {
+    "message": "요청하는 권한"
+  },
+  "handoffRelays": {
+    "message": "릴레이"
+  },
+  "handoffOpensIn": {
+    "message": "열리는 곳"
+  },
+  "handoffOpen": {
+    "message": "Bunker46에서 열기"
+  },
+  "handoffExpired": {
+    "message": "이 요청은 더 이상 유효하지 않습니다. 사이트에서 링크를 다시 클릭하세요."
+  },
   "promptHideRawMessage": {
     "message": "원시 메시지 숨기기"
   },

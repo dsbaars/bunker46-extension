@@ -218,6 +218,36 @@
   "promptDecryptSelfWarning": {
     "message": "ఇది మీరు మీ కోసం ఎన్‌క్రిప్ట్ చేసిన డేటాను డీక్రిప్ట్ చేస్తుంది, ఉదాహరణకు ప్రైవేట్ జాబితాలు, డ్రాఫ్ట్‌లు లేదా వాలెట్. దీనికి ఆమోదం ఇతరులతో సందేశాల నుండి విడిగా ఇవ్వబడుతుంది."
   },
+  "handoffTitle": {
+    "message": "కనెక్షన్ అభ్యర్థన"
+  },
+  "handoffWantsToConnect": {
+    "message": "మీ సైనర్‌కు ఒక యాప్‌ను కనెక్ట్ చేయాలనుకుంటోంది"
+  },
+  "handoffClaimedApp": {
+    "message": "సైట్ యాప్‌ను ఇలా పిలుస్తోంది"
+  },
+  "handoffUnnamed": {
+    "message": "పేరు ఇవ్వలేదు"
+  },
+  "handoffUrlMismatch": {
+    "message": "ఈ వెబ్‌సైట్ అభ్యర్థిస్తున్న సైట్ కాదు."
+  },
+  "handoffPerms": {
+    "message": "అడుగుతున్న అనుమతులు"
+  },
+  "handoffRelays": {
+    "message": "రిలేలు"
+  },
+  "handoffOpensIn": {
+    "message": "ఇక్కడ తెరుచుకుంటుంది"
+  },
+  "handoffOpen": {
+    "message": "Bunker46లో తెరవండి"
+  },
+  "handoffExpired": {
+    "message": "ఈ అభ్యర్థన ఇక చెల్లదు. సైట్‌లోని లింక్‌ను మళ్ళీ క్లిక్ చేయండి."
+  },
   "promptHideRawMessage": {
     "message": "రా మెసేజ్ దాచు"
   },

@@ -218,6 +218,36 @@
   "promptDecryptSelfWarning": {
     "message": "此操作会解密您为自己加密的数据，例如私人列表、草稿或钱包。它与和他人的消息分开授权。"
   },
+  "handoffTitle": {
+    "message": "连接请求"
+  },
+  "handoffWantsToConnect": {
+    "message": "想将一个应用连接到您的签名器"
+  },
+  "handoffClaimedApp": {
+    "message": "网站声称的应用名称"
+  },
+  "handoffUnnamed": {
+    "message": "未提供名称"
+  },
+  "handoffUrlMismatch": {
+    "message": "此网站并非发出请求的网站。"
+  },
+  "handoffPerms": {
+    "message": "请求的权限"
+  },
+  "handoffRelays": {
+    "message": "中继"
+  },
+  "handoffOpensIn": {
+    "message": "将在此打开"
+  },
+  "handoffOpen": {
+    "message": "在 Bunker46 中打开"
+  },
+  "handoffExpired": {
+    "message": "此请求已失效。请在网站上再次点击该链接。"
+  },
   "promptHideRawMessage": {
     "message": "隐藏原始消息"
   },

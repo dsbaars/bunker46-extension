@@ -218,6 +218,36 @@
   "promptDecryptSelfWarning": {
     "message": "これは、プライベートリスト、下書き、ウォレットなど、自分自身のために暗号化したデータを復号します。他の人とのメッセージとは別に承認されます。"
   },
+  "handoffTitle": {
+    "message": "接続リクエスト"
+  },
+  "handoffWantsToConnect": {
+    "message": "アプリを署名者に接続しようとしています"
+  },
+  "handoffClaimedApp": {
+    "message": "サイトが示すアプリ名"
+  },
+  "handoffUnnamed": {
+    "message": "名前の指定なし"
+  },
+  "handoffUrlMismatch": {
+    "message": "このウェブサイトはリクエスト元のサイトではありません。"
+  },
+  "handoffPerms": {
+    "message": "要求している権限"
+  },
+  "handoffRelays": {
+    "message": "リレー"
+  },
+  "handoffOpensIn": {
+    "message": "開く場所"
+  },
+  "handoffOpen": {
+    "message": "Bunker46 で開く"
+  },
+  "handoffExpired": {
+    "message": "このリクエストは無効になりました。サイトのリンクをもう一度クリックしてください。"
+  },
   "promptHideRawMessage": {
     "message": "生のメッセージを非表示"
   },

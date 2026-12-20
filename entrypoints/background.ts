@@ -32,6 +32,8 @@ import {
   isTabSurface,
   type PromptHandle,
   type PromptSurfaceApi,
+  centeredBounds,
+  withTabSurface,
 } from '@/lib/prompt-surface';
 import type { PermissionGroup } from '@/lib/permission-queue';
 import {
@@ -53,7 +55,8 @@ import {
 } from '@/lib/nip07/event-template';
 import { checkSignedEvent, SIGNED_EVENT_MISMATCH_ERROR } from '@/lib/nip07/signed-event';
 import { PAGE_ERRORS, pageErrorForSignerFailure } from '@/lib/nip07/page-errors';
-import { isValidNostrConnectUri } from '@/lib/nostrconnect';
+import { describeNostrConnectUri, isValidNostrConnectUri } from '@/lib/nostrconnect';
+import { HANDOFF_STORAGE_PREFIX, HANDOFF_TTL_MS, type PendingHandoff } from '@/lib/handoff';
 import {
   migrateToProfiles,
   getProfiles,
@@ -160,6 +163,95 @@ const permissionQueue = new PermissionQueue({
   // a window as well as a tab (Firefox for Android).
   closePrompt: (prompt) => promptSurface.cancel(prompt),
   onIdle: () => void promptSurface.returnFocus(),
+});
+
+// ---------------------------------------------------------------------------
+// nostrconnect: handoff confirmation (lib/handoff.ts)
+// ---------------------------------------------------------------------------
+
+const HANDOFF_WINDOW_SIZE = { width: 400, height: 560 } as const;
+type HandoffSurface = NonNullable<PendingHandoff['surface']>;
+
+async function readHandoff(id: string): Promise<PendingHandoff | null> {
+  const key = HANDOFF_STORAGE_PREFIX + id;
+  const entry = (await chrome.storage.session.get(key))[key] as PendingHandoff | undefined;
+  return entry && entry.expiresAt >= Date.now() ? entry : null;
+}
+
+async function allHandoffs(): Promise<PendingHandoff[]> {
+  const all = await chrome.storage.session.get(null);
+  return Object.entries(all)
+    .filter(([key]) => key.startsWith(HANDOFF_STORAGE_PREFIX))
+    .map(([, value]) => value as PendingHandoff);
+}
+
+async function closeHandoffSurface(surface: HandoffSurface | undefined): Promise<void> {
+  try {
+    if (surface?.kind === 'window') await chrome.windows.remove(surface.id);
+    else if (surface?.kind === 'tab') await chrome.tabs.remove(surface.id);
+  } catch {
+    /* already closed */
+  }
+}
+
+/** Drop the handoffs `match` selects, closing their confirmation unless `keepSurface`. */
+async function dropHandoffs(
+  match: (h: PendingHandoff) => boolean,
+  keepSurface = false
+): Promise<void> {
+  for (const handoff of await allHandoffs()) {
+    if (!match(handoff)) continue;
+    await chrome.storage.session.remove(HANDOFF_STORAGE_PREFIX + handoff.id);
+    if (!keepSurface) await closeHandoffSurface(handoff.surface);
+  }
+}
+
+/** The confirmation page as a popup window, or as a tab where there is no windows API. */
+async function openHandoffSurface(id: string): Promise<HandoffSurface> {
+  const url = chrome.runtime.getURL(`handoff.html?id=${encodeURIComponent(id)}`);
+  if (typeof chrome.windows?.create === 'function') {
+    let lastFocused: Awaited<ReturnType<typeof chrome.windows.getLastFocused>> | undefined;
+    try {
+      lastFocused = await chrome.windows.getLastFocused();
+    } catch {
+      lastFocused = undefined;
+    }
+    const win = await chrome.windows.create({
+      url,
+      type: 'popup',
+      ...HANDOFF_WINDOW_SIZE,
+      ...centeredBounds(lastFocused, HANDOFF_WINDOW_SIZE),
+      focused: true,
+    });
+    if (win?.id != null) return { kind: 'window', id: win.id };
+  }
+  const tab = (await chrome.tabs.create({ url: withTabSurface(url), active: true })) as unknown as
+    { id?: number } | undefined;
+  if (tab?.id == null) throw new Error('Could not open the confirmation');
+  return { kind: 'tab', id: tab.id };
+}
+
+function isHandoffPage(sender: { url?: string }): boolean {
+  return !!sender.url?.startsWith(chrome.runtime.getURL('handoff.html'));
+}
+
+/** The handoff a confirmation page shows: from its own URL, never from the message. */
+function handoffIdFromSender(sender: { url?: string }): string | null {
+  if (!isHandoffPage(sender)) return null;
+  try {
+    return new URL(sender.url!).searchParams.get('id');
+  } catch {
+    return null;
+  }
+}
+
+// A handoff is for the page it was clicked on: gone with that tab, or with its confirmation.
+chrome.tabs.onRemoved.addListener((tabId: number) => {
+  void dropHandoffs((h) => h.tabId === tabId);
+  void dropHandoffs((h) => h.surface?.kind === 'tab' && h.surface.id === tabId, true);
+});
+chrome.windows?.onRemoved?.addListener((windowId: number) => {
+  void dropHandoffs((h) => h.surface?.kind === 'window' && h.surface.id === windowId, true);
 });
 
 /** Last nostrconnect: handoff per tab (see OPEN_NOSTRCONNECT_URI). */
@@ -1282,6 +1374,8 @@ const PRIVILEGED_MESSAGE_TYPES = new Set([
   'CONNECT_BUNKER_URI',
   'CONNECT_VIA_NOSTRCONNECT',
   'CANCEL_NOSTRCONNECT',
+  'GET_HANDOFF',
+  'HANDOFF_RESPONSE',
   'GET_PROFILES',
   'SWITCH_PROFILE',
   'REMOVE_PROFILE',
@@ -1366,6 +1460,8 @@ chrome.runtime.onMessage.addListener(
           msg.type === 'PROMPT_KEEPALIVE'
         ) {
           if (!isPromptPage(sender)) return { error: 'Unauthorized' };
+        } else if (msg.type === 'GET_HANDOFF' || msg.type === 'HANDOFF_RESPONSE') {
+          if (!isHandoffPage(sender)) return { error: 'Unauthorized' };
         } else if (!isExtensionPage(sender)) {
           return { error: 'Unauthorized' };
         }
@@ -1711,6 +1807,39 @@ chrome.runtime.onMessage.addListener(
         return {};
       }
 
+      if (msg.type === 'GET_HANDOFF') {
+        const id = handoffIdFromSender(sender);
+        const handoff = id ? await readHandoff(id) : null;
+        if (!handoff) return { handoff: null };
+        const settings = await chrome.storage.local.get('bunker46BaseUrl');
+        return {
+          handoff: {
+            origin: handoff.origin,
+            request: describeNostrConnectUri(handoff.uri),
+            target: normalizeBunker46BaseUrl(settings.bunker46BaseUrl),
+          },
+        };
+      }
+
+      if (msg.type === 'HANDOFF_RESPONSE') {
+        const id = handoffIdFromSender(sender);
+        const handoff = id ? await readHandoff(id) : null;
+        if (id) await chrome.storage.session.remove(HANDOFF_STORAGE_PREFIX + id);
+        if (!handoff) return {};
+        const data = await chrome.storage.local.get(['useBunker46', 'bunker46BaseUrl']);
+        const base = normalizeBunker46BaseUrl(data.bunker46BaseUrl);
+        if (msg.decision === 'open' && data.useBunker46 === true && base) {
+          await chrome.tabs.create({
+            url: `${base}/connections?import=${encodeURIComponent(handoff.uri)}`,
+          });
+        } else if (handoff.surface?.kind === 'tab' && handoff.tabId !== undefined) {
+          // Firefox for Android: back to the page the link was on.
+          void Promise.resolve(chrome.tabs.update(handoff.tabId, { active: true })).catch(() => {});
+        }
+        if (handoff.surface?.kind === 'tab') void closeHandoffSurface(handoff.surface);
+        return {};
+      }
+
       // Open nostrconnect URI in Bunker46 (only when "Use bunker46" is enabled)
       if (msg.type === 'OPEN_NOSTRCONNECT_URI' && msg.uri) {
         if (!isValidNostrConnectUri(msg.uri)) return { error: 'Invalid nostrconnect URI' };
@@ -1727,9 +1856,24 @@ chrome.runtime.onMessage.addListener(
           if (now - (lastHandoffAt.get(tabId) ?? 0) < HANDOFF_INTERVAL_MS) return {};
           lastHandoffAt.set(tabId, now);
         }
-        await chrome.tabs.create({
-          url: `${base}/connections?import=${encodeURIComponent(msg.uri)}`,
-        });
+        // Not straight to the bunker: the user first sees which site the link came from,
+        // next to what the link claims (entrypoints/handoff/). One per tab; a newer click
+        // replaces the older confirmation.
+        const origin = originFromSender(sender);
+        if (!origin) return {};
+        if (tabId !== undefined) await dropHandoffs((h) => h.tabId === tabId);
+        const id = crypto.randomUUID();
+        const key = HANDOFF_STORAGE_PREFIX + id;
+        const pending: PendingHandoff = {
+          id,
+          uri: msg.uri,
+          origin,
+          tabId,
+          expiresAt: Date.now() + HANDOFF_TTL_MS,
+        };
+        await chrome.storage.session.set({ [key]: pending });
+        const surface = await openHandoffSurface(id);
+        await chrome.storage.session.set({ [key]: { ...pending, surface } });
         return {};
       }
 

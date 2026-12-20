@@ -218,6 +218,36 @@
   "promptDecryptSelfWarning": {
     "message": "يفكّ هذا تشفير بيانات شفّرتها لنفسك، مثل القوائم الخاصة أو المسودات أو المحفظة. وتتم الموافقة عليه بشكل منفصل عن الرسائل مع الآخرين."
   },
+  "handoffTitle": {
+    "message": "طلب اتصال"
+  },
+  "handoffWantsToConnect": {
+    "message": "يريد ربط تطبيق بموقّعك"
+  },
+  "handoffClaimedApp": {
+    "message": "يسمّي الموقع التطبيق"
+  },
+  "handoffUnnamed": {
+    "message": "لم يُذكر اسم"
+  },
+  "handoffUrlMismatch": {
+    "message": "هذا الموقع الإلكتروني ليس الموقع الذي يطلب."
+  },
+  "handoffPerms": {
+    "message": "الأذونات التي يطلبها"
+  },
+  "handoffRelays": {
+    "message": "المرحّلات"
+  },
+  "handoffOpensIn": {
+    "message": "يُفتح في"
+  },
+  "handoffOpen": {
+    "message": "فتح في Bunker46"
+  },
+  "handoffExpired": {
+    "message": "لم يعد هذا الطلب صالحًا. انقر على الرابط في الموقع مرة أخرى."
+  },
   "promptHideRawMessage": {
     "message": "إخفاء الرسالة الخام"
   },

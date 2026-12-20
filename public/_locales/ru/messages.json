@@ -218,6 +218,36 @@
   "promptDecryptSelfWarning": {
     "message": "Это расшифровывает данные, которые вы зашифровали для себя, например личные списки, черновики или кошелёк. Разрешение на это даётся отдельно от сообщений с другими."
   },
+  "handoffTitle": {
+    "message": "Запрос на подключение"
+  },
+  "handoffWantsToConnect": {
+    "message": "хочет подключить приложение к вашему подписанту"
+  },
+  "handoffClaimedApp": {
+    "message": "Сайт называет приложение"
+  },
+  "handoffUnnamed": {
+    "message": "Имя не указано"
+  },
+  "handoffUrlMismatch": {
+    "message": "Этот сайт — не тот, который делает запрос."
+  },
+  "handoffPerms": {
+    "message": "Запрашиваемые разрешения"
+  },
+  "handoffRelays": {
+    "message": "Реле"
+  },
+  "handoffOpensIn": {
+    "message": "Откроется в"
+  },
+  "handoffOpen": {
+    "message": "Открыть в Bunker46"
+  },
+  "handoffExpired": {
+    "message": "Этот запрос больше недействителен. Нажмите на ссылку на сайте ещё раз."
+  },
   "promptHideRawMessage": {
     "message": "Скрыть исходное сообщение"
   },

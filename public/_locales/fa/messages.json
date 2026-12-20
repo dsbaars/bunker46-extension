@@ -218,6 +218,36 @@
   "promptDecryptSelfWarning": {
     "message": "این کار داده‌هایی را رمزگشایی می‌کند که برای خودتان رمزگذاری کرده‌اید، مانند فهرست‌های خصوصی، پیش‌نویس‌ها یا کیف پول. این مجوز جدا از پیام‌ها با دیگران داده می‌شود."
   },
+  "handoffTitle": {
+    "message": "درخواست اتصال"
+  },
+  "handoffWantsToConnect": {
+    "message": "می‌خواهد برنامه‌ای را به امضاکننده شما وصل کند"
+  },
+  "handoffClaimedApp": {
+    "message": "سایت نام برنامه را این‌گونه می‌گوید"
+  },
+  "handoffUnnamed": {
+    "message": "نامی داده نشده"
+  },
+  "handoffUrlMismatch": {
+    "message": "این وب‌سایت همان سایتی نیست که درخواست می‌دهد."
+  },
+  "handoffPerms": {
+    "message": "مجوزهایی که درخواست می‌کند"
+  },
+  "handoffRelays": {
+    "message": "رله‌ها"
+  },
+  "handoffOpensIn": {
+    "message": "باز می‌شود در"
+  },
+  "handoffOpen": {
+    "message": "باز کردن در Bunker46"
+  },
+  "handoffExpired": {
+    "message": "این درخواست دیگر معتبر نیست. دوباره روی پیوند در سایت کلیک کنید."
+  },
   "promptHideRawMessage": {
     "message": "پنهان کردن پیام خام"
   },

@@ -37,3 +37,31 @@ export function isValidNostrConnectUri(uri: unknown): uri is string {
   const name = parsed.searchParams.get('name') ?? '';
   return !/bunker\s*46/i.test(name);
 }
+
+/** What a valid nostrconnect URI asks for, for the handoff confirmation to show. */
+export type NostrConnectRequest = {
+  clientPubkey: string;
+  relays: string[];
+  /** As the page wrote them: claims, not facts. */
+  name?: string;
+  url?: string;
+  /** NIP-46 `perms`: comma-separated `method[:param]`. */
+  perms: string[];
+};
+
+export function describeNostrConnectUri(uri: unknown): NostrConnectRequest | null {
+  if (!isValidNostrConnectUri(uri)) return null;
+  const parsed = new URL(uri);
+  const param = (key: string) => parsed.searchParams.get(key)?.trim() || undefined;
+  return {
+    clientPubkey: parsed.hostname.toLowerCase(),
+    relays: parsed.searchParams.getAll('relay'),
+    name: param('name'),
+    url: param('url'),
+    perms: (param('perms') ?? '')
+      .split(',')
+      .map((p) => p.trim())
+      .filter(Boolean)
+      .slice(0, 50),
+  };
+}

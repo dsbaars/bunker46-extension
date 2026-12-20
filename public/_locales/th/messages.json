@@ -218,6 +218,36 @@
   "promptDecryptSelfWarning": {
     "message": "การดำเนินการนี้ถอดรหัสข้อมูลที่คุณเข้ารหัสไว้สำหรับตัวเอง เช่น รายการส่วนตัว ฉบับร่าง หรือวอลเล็ต การอนุมัติแยกจากข้อความที่ส่งกับผู้อื่น"
   },
+  "handoffTitle": {
+    "message": "คำขอเชื่อมต่อ"
+  },
+  "handoffWantsToConnect": {
+    "message": "ต้องการเชื่อมต่อแอปกับผู้ลงนามของคุณ"
+  },
+  "handoffClaimedApp": {
+    "message": "เว็บไซต์เรียกแอปนี้ว่า"
+  },
+  "handoffUnnamed": {
+    "message": "ไม่ได้ระบุชื่อ"
+  },
+  "handoffUrlMismatch": {
+    "message": "เว็บไซต์นี้ไม่ใช่เว็บไซต์ที่ส่งคำขอ"
+  },
+  "handoffPerms": {
+    "message": "สิทธิ์ที่ขอ"
+  },
+  "handoffRelays": {
+    "message": "รีเลย์"
+  },
+  "handoffOpensIn": {
+    "message": "เปิดใน"
+  },
+  "handoffOpen": {
+    "message": "เปิดใน Bunker46"
+  },
+  "handoffExpired": {
+    "message": "คำขอนี้ใช้ไม่ได้แล้ว คลิกลิงก์บนเว็บไซต์อีกครั้ง"
+  },
   "promptHideRawMessage": {
     "message": "ซ่อนข้อความดิบ"
   },

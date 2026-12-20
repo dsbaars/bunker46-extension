@@ -218,6 +218,36 @@
   "promptDecryptSelfWarning": {
     "message": "Aceasta decriptează date pe care le-ați criptat pentru dvs., cum ar fi liste private, ciorne sau un portofel. Se aprobă separat de mesajele cu alte persoane."
   },
+  "handoffTitle": {
+    "message": "Cerere de conectare"
+  },
+  "handoffWantsToConnect": {
+    "message": "vrea să conecteze o aplicație la semnatarul dvs."
+  },
+  "handoffClaimedApp": {
+    "message": "Site-ul numește aplicația"
+  },
+  "handoffUnnamed": {
+    "message": "Niciun nume indicat"
+  },
+  "handoffUrlMismatch": {
+    "message": "Acest site web nu este cel care face cererea."
+  },
+  "handoffPerms": {
+    "message": "Permisiuni solicitate"
+  },
+  "handoffRelays": {
+    "message": "Relee"
+  },
+  "handoffOpensIn": {
+    "message": "Se deschide în"
+  },
+  "handoffOpen": {
+    "message": "Deschide în Bunker46"
+  },
+  "handoffExpired": {
+    "message": "Această cerere nu mai este valabilă. Faceți din nou clic pe linkul de pe site."
+  },
   "promptHideRawMessage": {
     "message": "Ascundere mesaj brut"
   },

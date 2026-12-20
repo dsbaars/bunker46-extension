@@ -218,6 +218,36 @@
   "promptDecryptSelfWarning": {
     "message": "Isto desencripta dados que encriptou para si próprio, como listas privadas, rascunhos ou uma carteira. É aprovado separadamente das mensagens com outras pessoas."
   },
+  "handoffTitle": {
+    "message": "Pedido de ligação"
+  },
+  "handoffWantsToConnect": {
+    "message": "quer ligar uma app ao seu assinador"
+  },
+  "handoffClaimedApp": {
+    "message": "O site chama a app"
+  },
+  "handoffUnnamed": {
+    "message": "Sem nome indicado"
+  },
+  "handoffUrlMismatch": {
+    "message": "Este site não é o site que faz o pedido."
+  },
+  "handoffPerms": {
+    "message": "Permissões pedidas"
+  },
+  "handoffRelays": {
+    "message": "Relays"
+  },
+  "handoffOpensIn": {
+    "message": "Abre em"
+  },
+  "handoffOpen": {
+    "message": "Abrir no Bunker46"
+  },
+  "handoffExpired": {
+    "message": "Este pedido já não é válido. Clique novamente na ligação no site."
+  },
   "promptHideRawMessage": {
     "message": "Ocultar mensagem bruta"
   },

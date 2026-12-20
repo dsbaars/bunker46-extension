@@ -326,6 +326,36 @@
   "promptDecryptSelfWarning": {
     "message": "This decrypts data you encrypted for yourself, such as private lists, drafts or a wallet. It is approved separately from messages with others."
   },
+  "handoffTitle": {
+    "message": "Connection request"
+  },
+  "handoffWantsToConnect": {
+    "message": "wants to connect an app to your signer"
+  },
+  "handoffClaimedApp": {
+    "message": "The site calls the app"
+  },
+  "handoffUnnamed": {
+    "message": "No name given"
+  },
+  "handoffUrlMismatch": {
+    "message": "This website is not the site that is asking."
+  },
+  "handoffPerms": {
+    "message": "Permissions it asks for"
+  },
+  "handoffRelays": {
+    "message": "Relays"
+  },
+  "handoffOpensIn": {
+    "message": "Opens in"
+  },
+  "handoffOpen": {
+    "message": "Open in Bunker46"
+  },
+  "handoffExpired": {
+    "message": "This request is no longer valid. Click the link on the site again."
+  },
   "promptViewRawMessage": {
     "message": "View raw message"
   },

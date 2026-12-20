@@ -218,6 +218,36 @@
   "promptDecryptSelfWarning": {
     "message": "یہ اس ڈیٹا کو ڈکرپٹ کرتا ہے جو آپ نے اپنے لیے انکرپٹ کیا ہے، جیسے نجی فہرستیں، مسودے یا والیٹ۔ اس کی منظوری دوسروں کے ساتھ پیغامات سے الگ دی جاتی ہے۔"
   },
+  "handoffTitle": {
+    "message": "کنکشن کی درخواست"
+  },
+  "handoffWantsToConnect": {
+    "message": "آپ کے سائنر سے ایک ایپ جوڑنا چاہتی ہے"
+  },
+  "handoffClaimedApp": {
+    "message": "سائٹ ایپ کو یہ نام دیتی ہے"
+  },
+  "handoffUnnamed": {
+    "message": "کوئی نام نہیں دیا گیا"
+  },
+  "handoffUrlMismatch": {
+    "message": "یہ ویب سائٹ درخواست کرنے والی سائٹ نہیں ہے۔"
+  },
+  "handoffPerms": {
+    "message": "مانگی گئی اجازتیں"
+  },
+  "handoffRelays": {
+    "message": "ریلے"
+  },
+  "handoffOpensIn": {
+    "message": "یہاں کھلے گا"
+  },
+  "handoffOpen": {
+    "message": "Bunker46 میں کھولیں"
+  },
+  "handoffExpired": {
+    "message": "یہ درخواست اب درست نہیں رہی۔ سائٹ پر لنک پر دوبارہ کلک کریں۔"
+  },
   "promptHideRawMessage": {
     "message": "خام پیغام چھپائیں"
   },

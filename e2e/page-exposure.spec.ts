@@ -122,9 +122,33 @@ test('nostrconnect: links are only taken over when the handoff is on', async ({
   const on = await context.newPage();
   await on.goto(`${SITE}/`);
   await nostrAfterLoad(on);
+  // First a confirmation that names the site the link came from.
+  const confirmation = context.waitForEvent('page', (p) => p.url().includes('/handoff.html'));
+  expect(await clickNostrConnect(on)).toBe(true);
+  const page = await confirmation;
+  await expect(page.getByTestId('handoff-origin')).toHaveText(SITE);
+  await expect(page.getByTestId('handoff-target')).toHaveText(BUNKER46);
+  await expect(page.getByTestId('handoff-decisions')).toHaveAttribute('data-armed', 'true');
   // The tab the extension opens may start loading before route() reaches it, so check
   // the request rather than the page.
   const handoff = context.waitForEvent('request', (r) => r.url().startsWith(BUNKER46));
-  expect(await clickNostrConnect(on)).toBe(true);
+  await page.getByRole('button', { name: 'Open in Bunker46' }).click();
   expect((await handoff).url()).toContain(`${BUNKER46}/connections?import=nostrconnect`);
+});
+
+test('a cancelled nostrconnect: handoff opens nothing', async ({ context, extensionId }) => {
+  await setStorage(context, extensionId, { useBunker46: true, bunker46BaseUrl: BUNKER46 });
+  await serve(context);
+  const site = await context.newPage();
+  await site.goto(`${SITE}/`);
+  await nostrAfterLoad(site);
+  const requests: string[] = [];
+  context.on('request', (r) => requests.push(r.url()));
+  const confirmation = context.waitForEvent('page', (p) => p.url().includes('/handoff.html'));
+  await clickNostrConnect(site);
+  const page = await confirmation;
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  await page.waitForEvent('close');
+  await site.waitForTimeout(500);
+  expect(requests.filter((u) => u.startsWith(BUNKER46))).toEqual([]);
 });

@@ -218,6 +218,36 @@
   "promptDecryptSelfWarning": {
     "message": "Це розшифровує дані, які ви зашифрували для себе, наприклад приватні списки, чернетки або гаманець. Дозвіл на це надається окремо від повідомлень з іншими."
   },
+  "handoffTitle": {
+    "message": "Запит на підключення"
+  },
+  "handoffWantsToConnect": {
+    "message": "хоче підключити застосунок до вашого підписанта"
+  },
+  "handoffClaimedApp": {
+    "message": "Сайт називає застосунок"
+  },
+  "handoffUnnamed": {
+    "message": "Назву не вказано"
+  },
+  "handoffUrlMismatch": {
+    "message": "Цей вебсайт — не той, що робить запит."
+  },
+  "handoffPerms": {
+    "message": "Запитувані дозволи"
+  },
+  "handoffRelays": {
+    "message": "Реле"
+  },
+  "handoffOpensIn": {
+    "message": "Відкриється в"
+  },
+  "handoffOpen": {
+    "message": "Відкрити в Bunker46"
+  },
+  "handoffExpired": {
+    "message": "Цей запит більше недійсний. Натисніть посилання на сайті ще раз."
+  },
   "promptHideRawMessage": {
     "message": "Приховати вихідне повідомлення"
   },

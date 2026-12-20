@@ -218,6 +218,36 @@
   "promptDecryptSelfWarning": {
     "message": "See dekrüpteerib andmeid, mille oled endale krüpteerinud, näiteks privaatseid loendeid, mustandeid või rahakotti. Selleks antakse luba eraldi, teistega vahetatud sõnumitest lahus."
   },
+  "handoffTitle": {
+    "message": "Ühenduse taotlus"
+  },
+  "handoffWantsToConnect": {
+    "message": "soovib ühendada rakenduse sinu allkirjastajaga"
+  },
+  "handoffClaimedApp": {
+    "message": "Sait nimetab rakendust"
+  },
+  "handoffUnnamed": {
+    "message": "Nime pole antud"
+  },
+  "handoffUrlMismatch": {
+    "message": "See veebisait ei ole taotlev sait."
+  },
+  "handoffPerms": {
+    "message": "Taotletavad õigused"
+  },
+  "handoffRelays": {
+    "message": "Releed"
+  },
+  "handoffOpensIn": {
+    "message": "Avaneb"
+  },
+  "handoffOpen": {
+    "message": "Ava Bunker46-s"
+  },
+  "handoffExpired": {
+    "message": "See taotlus ei kehti enam. Klõpsa saidil lingil uuesti."
+  },
   "promptHideRawMessage": {
     "message": "Peida töötlemata sõnum"
   },
