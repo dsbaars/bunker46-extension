@@ -3,9 +3,11 @@ import type { Page } from '@playwright/test';
 
 /**
  * The popup's failed-connection state (#11), driven with a stubbed background: a real
- * failed reconnect needs a profile whose signer cannot be reached. The background side
- * (RECONNECT clearing the cooldown, GET_SESSION retrying after it) is covered by
- * lib/signer-slot.spec.ts and lib/reconnect-backoff.spec.ts.
+ * failed reconnect needs a profile whose signer cannot be reached. The building blocks
+ * of the background side are unit-tested: SignerSlot's cooldown and clearFailure() in
+ * lib/signer-slot.spec.ts, the popup's retry schedule in lib/reconnect-backoff.spec.ts.
+ * The RECONNECT and GET_SESSION handlers themselves, and RECONNECT being refused to
+ * content scripts, have no automated test; they were checked against the real extension.
  */
 const FAILED_SESSION = {
   connected: false,
