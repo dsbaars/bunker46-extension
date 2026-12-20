@@ -45,4 +45,22 @@ describe('fetchAvatarDataUrl', () => {
       fetchAvatarDataUrl('https://cdn.example/me.png', failing as unknown as typeof fetch)
     ).resolves.toBeNull();
   });
+
+  it('follows redirects that stay on https and refuses one that ends on http', async () => {
+    const redirected = (url: string) => {
+      const res = response(new Uint8Array([1, 2, 3]), 'image/png');
+      Object.defineProperty(res, 'url', { value: url });
+      return res;
+    };
+    const toHttps = vi.fn().mockResolvedValue(redirected('https://cdn2.example/me.png'));
+    await expect(
+      fetchAvatarDataUrl('https://cdn.example/me.png', toHttps as unknown as typeof fetch)
+    ).resolves.toBe('data:image/png;base64,AQID');
+    expect(toHttps.mock.calls[0]![1]).toMatchObject({ redirect: 'follow' });
+
+    const toHttp = vi.fn().mockResolvedValue(redirected('http://cdn2.example/me.png'));
+    await expect(
+      fetchAvatarDataUrl('https://cdn.example/me.png', toHttp as unknown as typeof fetch)
+    ).resolves.toBeNull();
+  });
 });

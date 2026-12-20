@@ -54,7 +54,7 @@ import {
   toEventTemplate,
 } from '@/lib/nip07/event-template';
 import { checkSignedEvent, SIGNED_EVENT_MISMATCH_ERROR } from '@/lib/nip07/signed-event';
-import { PAGE_ERRORS, pageErrorForSignerFailure } from '@/lib/nip07/page-errors';
+import { errorForSender, PAGE_ERRORS, pageErrorForSignerFailure } from '@/lib/nip07/page-errors';
 import { describeNostrConnectUri, isValidNostrConnectUri } from '@/lib/nostrconnect';
 import { HANDOFF_STORAGE_PREFIX, HANDOFF_TTL_MS, type PendingHandoff } from '@/lib/handoff';
 import {
@@ -2099,7 +2099,10 @@ chrome.runtime.onMessage.addListener(
       return { error: 'Unknown message type' };
     })()
       .then(sendResponse)
-      .catch((e) => sendResponse({ error: e?.message ?? 'Unknown error' }));
+      .catch((e) => {
+        console.error(BUNKER_LOG_PREFIX, `${msg.type} failed`, e);
+        sendResponse({ error: errorForSender(e, isExtensionPage(sender)) });
+      });
     return true;
   }
 );
