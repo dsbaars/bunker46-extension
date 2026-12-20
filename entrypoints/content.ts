@@ -26,15 +26,14 @@ export default defineContentScript({
   matches: ['<all_urls>'],
   runAt: 'document_start',
   async main(ctx) {
-    const host = typeof document?.location?.hostname === 'string' ? document.location.hostname : '';
-    let injectNostr = true;
-    if (host) {
-      try {
-        const res = await chrome.runtime.sendMessage({ type: 'SHOULD_INJECT_NOSTR', host });
-        injectNostr = res?.inject === true;
-      } catch {
-        injectNostr = false;
-      }
+    // The background decides from this frame's own URL (sender.url), so nothing about the
+    // page's location is sent. Only http(s) origins get window.nostr.
+    let injectNostr: boolean;
+    try {
+      const res = await chrome.runtime.sendMessage({ type: 'SHOULD_INJECT_NOSTR' });
+      injectNostr = res?.inject === true;
+    } catch {
+      injectNostr = false;
     }
 
     document.addEventListener(

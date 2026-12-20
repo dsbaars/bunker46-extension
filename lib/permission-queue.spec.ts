@@ -27,8 +27,8 @@ function makeQueue(overrides: { openPrompt?: (group: PermissionGroup) => Promise
   });
 
   const queue = new PermissionQueue({
-    checkPermission: async (host, method, eventKind, profileId) =>
-      stored.get(groupKeyFor(host, method, eventKind, profileId)) ?? null,
+    checkPermission: async (origin, method, eventKind, profileId) =>
+      stored.get(groupKeyFor(origin, method, eventKind, profileId)) ?? null,
     openPrompt,
     createRequestId: () => `req-${nextRequestId++}`,
     collectMs: 200,
@@ -57,16 +57,20 @@ describe('permission queue', () => {
   });
 
   it('groups requests on the permission scope', () => {
-    expect(groupKeyFor('a.com', 'signEvent', 22242)).toBe('|a.com|signEvent:22242');
-    expect(groupKeyFor('a.com', 'signEvent', 1)).not.toBe(groupKeyFor('a.com', 'signEvent', 22242));
-    expect(groupKeyFor('a.com', 'nip44_decrypt')).toBe('|a.com|nip44_decrypt');
-    expect(groupKeyFor('a.com', 'nip44_decrypt')).not.toBe(groupKeyFor('b.com', 'nip44_decrypt'));
+    expect(groupKeyFor('https://a.com', 'signEvent', 22242)).toBe('|https://a.com|signEvent:22242');
+    expect(groupKeyFor('https://a.com', 'signEvent', 1)).not.toBe(
+      groupKeyFor('https://a.com', 'signEvent', 22242)
+    );
+    expect(groupKeyFor('https://a.com', 'nip44_decrypt')).toBe('|https://a.com|nip44_decrypt');
+    expect(groupKeyFor('https://a.com', 'nip44_decrypt')).not.toBe(
+      groupKeyFor('https://b.com', 'nip44_decrypt')
+    );
   });
 
   it('keeps profiles in separate groups', () => {
-    expect(groupKeyFor('a.com', 'signEvent', 1, 'p1')).toBe('p1|a.com|signEvent:1');
-    expect(groupKeyFor('a.com', 'signEvent', 1, 'p1')).not.toBe(
-      groupKeyFor('a.com', 'signEvent', 1, 'p2')
+    expect(groupKeyFor('https://a.com', 'signEvent', 1, 'p1')).toBe('p1|https://a.com|signEvent:1');
+    expect(groupKeyFor('https://a.com', 'signEvent', 1, 'p1')).not.toBe(
+      groupKeyFor('https://a.com', 'signEvent', 1, 'p2')
     );
   });
 
@@ -74,7 +78,12 @@ describe('permission queue', () => {
     const { queue, opened } = makeQueue();
 
     const pending = [1, 2, 3, 4, 5].map((i) =>
-      queue.request({ host: 'armada.buzz', method: 'signEvent', eventKind: 22242, rawEvent: { i } })
+      queue.request({
+        origin: 'https://armada.buzz',
+        method: 'signEvent',
+        eventKind: 22242,
+        rawEvent: { i },
+      })
     );
     await settle();
 
@@ -88,8 +97,8 @@ describe('permission queue', () => {
   it('keeps different event kinds in separate prompts', async () => {
     const { queue, opened } = makeQueue();
 
-    const auth = queue.request({ host: 'a.com', method: 'signEvent', eventKind: 22242 });
-    const note = queue.request({ host: 'a.com', method: 'signEvent', eventKind: 1 });
+    const auth = queue.request({ origin: 'https://a.com', method: 'signEvent', eventKind: 22242 });
+    const note = queue.request({ origin: 'https://a.com', method: 'signEvent', eventKind: 1 });
     await settle();
 
     expect(opened).toHaveLength(1);
@@ -109,8 +118,8 @@ describe('permission queue', () => {
   it('keeps requests from different profiles in separate prompts', async () => {
     const { queue, opened } = makeQueue();
 
-    const a = queue.request({ host: 'a.com', method: 'getPublicKey', profileId: 'p1' });
-    const b = queue.request({ host: 'a.com', method: 'getPublicKey', profileId: 'p2' });
+    const a = queue.request({ origin: 'https://a.com', method: 'getPublicKey', profileId: 'p1' });
+    const b = queue.request({ origin: 'https://a.com', method: 'getPublicKey', profileId: 'p2' });
     await settle();
 
     expect(opened).toHaveLength(1);
@@ -127,17 +136,43 @@ describe('permission queue', () => {
     await expect(b).resolves.toBe(false);
   });
 
+  it('keeps origins that differ only in scheme or port in separate prompts', async () => {
+    const { queue, opened } = makeQueue();
+
+    const origins = ['https://a.com', 'http://a.com', 'https://a.com:8443'];
+    const pending = origins.map((origin) => queue.request({ origin, method: 'getPublicKey' }));
+    await settle();
+
+    expect(opened).toHaveLength(1);
+    expect(opened[0]!.origin).toBe('https://a.com');
+    queue.resolve(opened[0]!.key, 'allow_once', allIds(opened[0]!));
+    await settle(0);
+    expect(opened).toHaveLength(2);
+    expect(opened[1]!.origin).toBe('http://a.com');
+    queue.resolve(opened[1]!.key, 'deny_once');
+    await settle(0);
+    expect(opened).toHaveLength(3);
+    expect(opened[2]!.origin).toBe('https://a.com:8443');
+    queue.resolve(opened[2]!.key, 'deny_once');
+
+    await expect(Promise.all(pending)).resolves.toEqual([true, false, false]);
+  });
+
   it('shows one prompt at a time and re-checks stored rules before the next one', async () => {
     const { queue, opened, stored } = makeQueue();
 
-    const signing = queue.request({ host: 'a.com', method: 'signEvent', eventKind: 22242 });
-    const decrypting = queue.request({ host: 'a.com', method: 'nip44_decrypt' });
+    const signing = queue.request({
+      origin: 'https://a.com',
+      method: 'signEvent',
+      eventKind: 22242,
+    });
+    const decrypting = queue.request({ origin: 'https://a.com', method: 'nip44_decrypt' });
     await settle();
 
     expect(opened).toHaveLength(1);
 
     // User picked "Allow Always" on the first group; a rule now covers the second.
-    stored.set('|a.com|nip44_decrypt', 'allow');
+    stored.set('|https://a.com|nip44_decrypt', 'allow');
     queue.resolve(opened[0]!.key, 'allow_always', allIds(opened[0]!));
     await settle(0);
 
@@ -149,13 +184,13 @@ describe('permission queue', () => {
   it('never lets a request join the prompt that is already open', async () => {
     const { queue, opened } = makeQueue();
 
-    const first = queue.request({ host: 'a.com', method: 'nip44_decrypt' });
+    const first = queue.request({ origin: 'https://a.com', method: 'nip44_decrypt' });
     await settle();
     expect(opened).toHaveLength(1);
     expect(opened[0]!.requests).toHaveLength(1);
 
     // Arrives while the user is looking at the prompt: must not be covered by it.
-    const late = queue.request({ host: 'a.com', method: 'nip44_decrypt' });
+    const late = queue.request({ origin: 'https://a.com', method: 'nip44_decrypt' });
     await settle();
 
     expect(opened[0]!.requests).toHaveLength(1);
@@ -174,13 +209,13 @@ describe('permission queue', () => {
   it('absorbs stragglers silently once a rule is stored', async () => {
     const { queue, opened, stored } = makeQueue();
 
-    const first = queue.request({ host: 'a.com', method: 'nip44_decrypt' });
+    const first = queue.request({ origin: 'https://a.com', method: 'nip44_decrypt' });
     await settle();
     expect(opened).toHaveLength(1);
 
-    const late = queue.request({ host: 'a.com', method: 'nip44_decrypt' });
+    const late = queue.request({ origin: 'https://a.com', method: 'nip44_decrypt' });
 
-    stored.set('|a.com|nip44_decrypt', 'allow');
+    stored.set('|https://a.com|nip44_decrypt', 'allow');
     queue.resolve(opened[0]!.key, 'allow_always', allIds(opened[0]!));
     await settle();
 
@@ -192,7 +227,7 @@ describe('permission queue', () => {
     const { queue, opened } = makeQueue();
 
     const pending = [1, 2, 3].map((i) =>
-      queue.request({ host: 'a.com', method: 'signEvent', eventKind: 1, rawEvent: { i } })
+      queue.request({ origin: 'https://a.com', method: 'signEvent', eventKind: 1, rawEvent: { i } })
     );
     await settle();
 
@@ -206,7 +241,9 @@ describe('permission queue', () => {
   it('denies the whole group when the prompt reports nothing approved', async () => {
     const { queue, opened } = makeQueue();
 
-    const pending = [1, 2].map(() => queue.request({ host: 'a.com', method: 'getPublicKey' }));
+    const pending = [1, 2].map(() =>
+      queue.request({ origin: 'https://a.com', method: 'getPublicKey' })
+    );
     await settle();
 
     queue.resolve(opened[0]!.key, 'allow_once');
@@ -216,7 +253,7 @@ describe('permission queue', () => {
   it('ignores approved ids that are not in the group', async () => {
     const { queue, opened } = makeQueue();
 
-    const pending = queue.request({ host: 'a.com', method: 'getPublicKey' });
+    const pending = queue.request({ origin: 'https://a.com', method: 'getPublicKey' });
     await settle();
 
     queue.resolve(opened[0]!.key, 'allow_once', ['not-a-real-id']);
@@ -226,19 +263,21 @@ describe('permission queue', () => {
   it('denies the whole group when the prompt window is closed', async () => {
     const { queue, opened } = makeQueue();
 
-    const pending = [1, 2].map(() => queue.request({ host: 'a.com', method: 'getPublicKey' }));
+    const pending = [1, 2].map(() =>
+      queue.request({ origin: 'https://a.com', method: 'getPublicKey' })
+    );
     await settle();
 
     const closed = queue.handleWindowClosed(opened[0]!.windowId!);
-    expect(closed?.key).toBe('|a.com|getPublicKey');
+    expect(closed?.key).toBe('|https://a.com|getPublicKey');
     await expect(Promise.all(pending)).resolves.toEqual([false, false]);
   });
 
   it('never prompts for a scope that already has a stored rule', async () => {
     const { queue, opened, stored } = makeQueue();
-    stored.set('|a.com|signEvent:1', 'deny');
+    stored.set('|https://a.com|signEvent:1', 'deny');
 
-    const denied = queue.request({ host: 'a.com', method: 'signEvent', eventKind: 1 });
+    const denied = queue.request({ origin: 'https://a.com', method: 'signEvent', eventKind: 1 });
     await settle();
 
     expect(opened).toHaveLength(0);
@@ -250,7 +289,7 @@ describe('permission queue', () => {
       openPrompt: () => Promise.reject(new Error('no window')),
     });
 
-    const pending = queue.request({ host: 'a.com', method: 'getPublicKey' });
+    const pending = queue.request({ origin: 'https://a.com', method: 'getPublicKey' });
     await settle();
 
     await expect(pending).resolves.toBe(false);
@@ -259,7 +298,7 @@ describe('permission queue', () => {
   it('ignores a decision for a group that is already gone', async () => {
     const { queue, opened } = makeQueue();
 
-    const pending = queue.request({ host: 'a.com', method: 'getPublicKey' });
+    const pending = queue.request({ origin: 'https://a.com', method: 'getPublicKey' });
     await settle();
 
     const group = opened[0]!;
@@ -271,7 +310,7 @@ describe('permission queue', () => {
   it('only exposes the group that is on screen', async () => {
     const { queue, opened } = makeQueue();
 
-    const pending = queue.request({ host: 'a.com', method: 'getPublicKey' });
+    const pending = queue.request({ origin: 'https://a.com', method: 'getPublicKey' });
     await settle();
 
     const group = opened[0]!;
@@ -285,13 +324,13 @@ describe('permission queue', () => {
   it('drains queued groups after each decision', async () => {
     const { queue, opened } = makeQueue();
 
-    const hosts = ['a.com', 'b.com', 'c.com'];
-    const pending = hosts.map((host) => queue.request({ host, method: 'getPublicKey' }));
+    const origins = ['https://a.com', 'https://b.com', 'https://c.com'];
+    const pending = origins.map((origin) => queue.request({ origin, method: 'getPublicKey' }));
     await settle();
 
-    for (let i = 0; i < hosts.length; i++) {
+    for (let i = 0; i < origins.length; i++) {
       expect(opened).toHaveLength(i + 1);
-      expect(opened[i]!.host).toBe(hosts[i]);
+      expect(opened[i]!.origin).toBe(origins[i]);
       queue.resolve(opened[i]!.key, 'allow_once', allIds(opened[i]!));
       await settle(0);
     }
