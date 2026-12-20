@@ -10,6 +10,9 @@ export type Nip42ResilientPoolOptions = Omit<ResilientPoolOptions, 'automaticall
 export const AUTH_BUDGET_PER_RELAY = 5;
 export const AUTH_BUDGET_WINDOW_MS = 60_000;
 
+/** NIP-42: the kind of the event a client signs to authenticate. */
+const NIP42_AUTH_KIND = 22242;
+
 /** normalizeURL throws on malformed input; '' never matches a normalized relay URL. */
 function safeNormalize(url: string): string {
   try {
@@ -47,11 +50,12 @@ export class Nip42ResilientPool extends ResilientPool {
     authorizedRelays: string[],
     options?: Nip42ResilientPoolOptions
   ) {
-    const sign = (evt: EventTemplate): Promise<VerifiedEvent> =>
-      Promise.resolve(finalizeEvent(evt, nip46ClientSecret));
     const authorized = normalizedRelaySet(authorizedRelays);
     // A relay that rejects AUTH can send a fresh challenge and get a fresh client-key
-    // signature every time. Each authorized relay gets a few per minute, no more.
+    // signature every time. Each authorized relay gets a few per minute, no more. Counted
+    // where the signature is made: nostr-tools keeps the signer it got for a connection and
+    // calls it for every AUTH challenge that relay sends, and on the reactive auth-required
+    // path once per subscription or publish.
     const signedAt = new Map<string, number[]>();
     const withinBudget = (relay: string): boolean => {
       const now = Date.now();
@@ -61,15 +65,25 @@ export class Nip42ResilientPool extends ResilientPool {
       signedAt.set(relay, recent);
       return true;
     };
+    // nostr-tools builds the AUTH template itself, with the relay's own URL in its relay tag.
+    // NIP-42 lets a client decline AUTH; a declined challenge just leaves the relay unauthed.
+    const signAuth = (evt: EventTemplate): Promise<VerifiedEvent> => {
+      const relay = safeNormalize(evt.tags.find((t) => t[0] === 'relay')?.[1] ?? '');
+      if (evt.kind !== NIP42_AUTH_KIND || !authorized.has(relay)) {
+        return Promise.reject(new Error('NIP-42 AUTH declined: relay not authorized'));
+      }
+      if (!withinBudget(relay)) {
+        return Promise.reject(new Error('NIP-42 AUTH declined: too many challenges from relay'));
+      }
+      return Promise.resolve(finalizeEvent(evt, nip46ClientSecret));
+    };
 
     super({
       ...options,
-      automaticallyAuth: (relayUrl: string) => {
-        const relay = safeNormalize(relayUrl);
-        return authorized.has(relay) && withinBudget(relay) ? sign : null;
-      },
+      automaticallyAuth: (relayUrl: string) =>
+        authorized.has(safeNormalize(relayUrl)) ? signAuth : null,
     });
-    this.signAuth = sign;
+    this.signAuth = signAuth;
     this.authorized = authorized;
   }
 
