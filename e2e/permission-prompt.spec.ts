@@ -336,6 +336,27 @@ test('a press that began before the prompt was armed does not decide it', async 
   expect(await sentDecision(page)).toEqual({});
 });
 
+test('typing into the page underneath cannot reach and press a decision', async ({
+  page,
+  extensionId,
+}) => {
+  await openPrompt(page, extensionId, { method: 'getPublicKey', requests: signRequests(1) });
+  const decisions = page.getByTestId('prompt-decisions');
+  await expect(decisions).toHaveAttribute('data-armed', 'true');
+  // Someone filling in a login form: name, Tab, password, Tab, password again, Enter. In the
+  // prompt window the two Tabs from Deny wrap around to "Allow Always"; focus it here directly,
+  // as the Tab order of this test page differs.
+  await page.keyboard.type('alice', { delay: 40 });
+  await page.keyboard.press('Tab');
+  await page.keyboard.type('hunter2', { delay: 40 });
+  await page.getByRole('button', { name: 'Allow Always', exact: true }).focus();
+  await page.keyboard.type('hunter2', { delay: 40 });
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(300);
+  expect(await sentDecision(page)).toEqual({});
+  await expect(decisions).toHaveAttribute('data-armed', 'true');
+});
+
 test('the prompt opens with focus on Deny, so a stray Enter declines', async ({
   page,
   extensionId,

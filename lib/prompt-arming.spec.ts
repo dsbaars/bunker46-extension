@@ -72,4 +72,35 @@ describe('PromptArming', () => {
     // Assistive technology or element.click(): no pointerdown or keydown first.
     expect(arming.mayDecide()).toBe(true);
   });
+
+  it('a key press starts the wait again, so typing keeps the prompt unarmed', () => {
+    const { arming, onChange } = setup();
+    arming.setVisible(true);
+    arming.setFocused(true);
+    // Typing faster than the delay never lets it arm.
+    for (let i = 0; i < 10; i++) {
+      vi.advanceTimersByTime(PROMPT_ARM_DELAY_MS - 50);
+      arming.restart();
+    }
+    expect(arming.armed).toBe(false);
+    vi.advanceTimersByTime(PROMPT_ARM_DELAY_MS);
+    expect(arming.armed).toBe(true);
+
+    // Once armed, a key press disarms it again until the next quiet moment.
+    arming.restart();
+    expect(arming.armed).toBe(false);
+    expect(onChange).toHaveBeenLastCalledWith(false);
+    arming.notePressStart();
+    expect(arming.mayDecide()).toBe(false);
+    vi.advanceTimersByTime(PROMPT_ARM_DELAY_MS);
+    expect(arming.armed).toBe(true);
+  });
+
+  it('a key press does not arm a prompt that is not focused', () => {
+    const { arming } = setup();
+    arming.setVisible(true);
+    arming.restart();
+    vi.advanceTimersByTime(PROMPT_ARM_DELAY_MS * 2);
+    expect(arming.armed).toBe(false);
+  });
 });

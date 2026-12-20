@@ -8,9 +8,12 @@
  * example Firefox's security.dialog_enable_delay.
  *
  * Decisions count only once the prompt has been visible and focused for `delayMs` without a
- * break; losing focus or visibility starts the wait again. A press (pointerdown or keydown) that
- * began before then does not count either, even if its click arrives afterwards. A click with
- * no press before it (assistive technology, `element.click()`) counts once the prompt is armed.
+ * break; losing focus or visibility starts the wait again, and so does every key press that is
+ * not itself a decision (restart()). Someone still typing into the page underneath therefore
+ * cannot Tab their way to "Allow Always" and press it with the Enter that ends their input. A
+ * press (pointerdown or keydown) that began before the prompt was armed does not count either,
+ * even if its click arrives afterwards. A click with no press before it (assistive technology,
+ * `element.click()`) counts once the prompt is armed.
  */
 
 export const PROMPT_ARM_DELAY_MS = 750;
@@ -57,6 +60,22 @@ export class PromptArming {
 
   setVisible(visible: boolean): void {
     this.visible = visible;
+    this.update();
+  }
+
+  /**
+   * Starts the wait again. Call on every key press that is not itself a decision: typing, Tab,
+   * arrows. Only Enter and Space, which press the focused button, are left out.
+   */
+  restart(): void {
+    if (this.timer !== null) {
+      this.clearTimer(this.timer);
+      this.timer = null;
+    }
+    if (this.armedAt !== null) {
+      this.armedAt = null;
+      this.onChange(false);
+    }
     this.update();
   }
 

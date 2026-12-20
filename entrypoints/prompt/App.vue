@@ -66,8 +66,9 @@ const denyAlwaysOffered = ref(true);
 const fromPrivateWindow = ref(false);
 
 /**
- * Decisions count only after the prompt has been visible and focused for a moment, and not
- * from a click or key press that began before that (lib/prompt-arming.ts).
+ * Decisions count only after the prompt has been visible and focused for a moment without a
+ * key being typed, and not from a click or key press that began before that
+ * (lib/prompt-arming.ts).
  */
 const armed = ref(false);
 const arming = new PromptArming({ onChange: (value) => (armed.value = value) });
@@ -75,6 +76,15 @@ window.addEventListener('focus', () => arming.setFocused(true));
 window.addEventListener('blur', () => arming.setFocused(false));
 document.addEventListener('visibilitychange', () =>
   arming.setVisible(document.visibilityState === 'visible')
+);
+// Keys typed into the page this prompt opened over must not walk focus to a decision and press
+// it: any key other than Enter or Space starts the wait again.
+window.addEventListener(
+  'keydown',
+  (e) => {
+    if (e.key !== 'Enter' && e.key !== ' ') arming.restart();
+  },
+  true
 );
 function notePress(e: PointerEvent | KeyboardEvent): void {
   if (e instanceof KeyboardEvent && e.key !== 'Enter' && e.key !== ' ') return;
