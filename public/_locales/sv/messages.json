@@ -219,7 +219,13 @@
     "message": "$1 (skanna för att använda)"
   },
   "reconnectionFailedMessage": {
-    "message": "Anslutningen kunde inte återupprättas. Bunkern kan ha återkallat åtkomsten."
+    "message": "Det gick inte att nå din signerare. Kontrollera anslutningen och reläerna och försök igen."
+  },
+  "reconnect": {
+    "message": "Anslut igen"
+  },
+  "reconnectAutoRetry": {
+    "message": "Försöker automatiskt igen om $1 s"
   },
   "relayNip42AuthFailedTitle": {
     "message": "NIP-42 relay-autentisering misslyckades eller timeout."

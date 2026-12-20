@@ -219,7 +219,13 @@
     "message": "$1 (scanner pour utiliser)"
   },
   "reconnectionFailedMessage": {
-    "message": "La connexion n'a pas pu être rétablie. Le bunker a peut-être révoqué l'accès."
+    "message": "Impossible de joindre votre signataire. Vérifiez votre connexion et vos relais, puis réessayez."
+  },
+  "reconnect": {
+    "message": "Se reconnecter"
+  },
+  "reconnectAutoRetry": {
+    "message": "Nouvelle tentative automatique dans $1 s"
   },
   "relayNip42AuthFailedTitle": {
     "message": "Authentification NIP-42 du relais échouée ou expirée."

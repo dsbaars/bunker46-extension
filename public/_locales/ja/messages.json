@@ -219,7 +219,13 @@
     "message": "$1（スキャンして使用）"
   },
   "reconnectionFailedMessage": {
-    "message": "接続を復元できませんでした。バンカーがアクセスを取り消した可能性があります。"
+    "message": "署名者に接続できませんでした。接続とリレーを確認してから、もう一度お試しください。"
+  },
+  "reconnect": {
+    "message": "再接続"
+  },
+  "reconnectAutoRetry": {
+    "message": "$1 秒後に自動で再試行します"
   },
   "relayNip42AuthFailedTitle": {
     "message": "NIP-42 リレー認証に失敗したかタイムアウトしました。"

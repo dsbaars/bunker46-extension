@@ -219,7 +219,13 @@
     "message": "‏$1 (סרוק לשימוש)"
   },
   "reconnectionFailedMessage": {
-    "message": "לא ניתן לשחזר את החיבור. ייתכן שהבנקר ביטל את הגישה."
+    "message": "לא ניתן להגיע לחותם שלך. בדוק את החיבור ואת הממסרים ונסה שוב."
+  },
+  "reconnect": {
+    "message": "התחבר מחדש"
+  },
+  "reconnectAutoRetry": {
+    "message": "ניסיון חוזר אוטומטי בעוד $1 שנ׳"
   },
   "relayNip42AuthFailedTitle": {
     "message": "אימות ממסר NIP-42 נכשל או פג הזמן."

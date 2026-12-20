@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { ref, onMounted, onUnmounted, computed } from 'vue';
+import { ref, onMounted, onUnmounted, computed, watch } from 'vue';
 import AppHeader from './components/AppHeader.vue';
 import ProfileSwitcher from './components/ProfileSwitcher.vue';
 import ConnectionTab from './components/ConnectionTab.vue';
@@ -23,6 +23,7 @@ import { t, getMethodLabel } from '@/lib/i18n';
 import { getPermissionDomains, filterAndPinDomains } from '@/lib/domains';
 import { originFromUrl } from '@/lib/origin';
 import { runRelayUiProbes, type RelayUiProbeStatus } from '@/lib/relay-ui-probe';
+import { autoReconnectDelay } from '@/lib/reconnect-backoff';
 import type { DomainPolicies, ProfileSummary } from './types';
 
 // ---------------------------------------------------------------------------
@@ -81,6 +82,12 @@ const showProfileSwitcher = ref(false);
 const addingNewProfile = ref(false);
 const showRemoveProfileConfirm = ref(false);
 const reconnectionFailed = ref(false);
+/** Seconds until the next automatic reconnect attempt in the failed state; 0 when none is scheduled. */
+const autoReconnectSecondsLeft = ref(0);
+let autoReconnectTimer: ReturnType<typeof setTimeout> | null = null;
+let autoReconnectTicker: ReturnType<typeof setInterval> | null = null;
+/** Automatic attempts made since the last successful connection (selects the backoff delay). */
+let autoReconnectAttempt = 0;
 /** True while background is reconnecting after a profile switch (GET_SESSION returns reconnecting: true). */
 const reconnecting = ref(false);
 /** Relays the background is currently (or last tried to) connect through. Shown in loading / error UI. */
@@ -279,6 +286,69 @@ function startReconnectPoll(relays?: string[]) {
     await loadPermissions();
   }, PROFILE_SWITCH_POLL_MS);
 }
+
+function cancelAutoReconnect() {
+  if (autoReconnectTimer) clearTimeout(autoReconnectTimer);
+  if (autoReconnectTicker) clearInterval(autoReconnectTicker);
+  autoReconnectTimer = null;
+  autoReconnectTicker = null;
+  autoReconnectSecondsLeft.value = 0;
+}
+
+/**
+ * While the failed state is shown, try again on a backoff schedule. A lost connection is
+ * usually a relay or network hiccup, and without this the only visible way out used to be
+ * removing the profile or restarting the extension.
+ */
+function scheduleAutoReconnect() {
+  cancelAutoReconnect();
+  const delay = autoReconnectDelay(autoReconnectAttempt);
+  autoReconnectAttempt++;
+  const dueAt = Date.now() + delay;
+  autoReconnectSecondsLeft.value = Math.ceil(delay / 1000);
+  autoReconnectTicker = setInterval(() => {
+    autoReconnectSecondsLeft.value = Math.max(0, Math.ceil((dueAt - Date.now()) / 1000));
+  }, 1000);
+  autoReconnectTimer = setTimeout(() => {
+    void reconnectNow();
+  }, delay);
+}
+
+/**
+ * Ask the background to reconnect now (RECONNECT skips the failure cooldown), then show
+ * the same spinner and polling as after a profile switch.
+ */
+async function reconnectNow() {
+  cancelAutoReconnect();
+  try {
+    const res = (await chrome.runtime.sendMessage({ type: 'RECONNECT' })) as {
+      connected?: boolean;
+      reconnecting?: boolean;
+      reconnectingRelays?: string[];
+    };
+    if (res?.reconnecting) {
+      reconnectionFailed.value = false;
+      reconnecting.value = true;
+      connectionStateLoaded.value = false;
+      startReconnectPoll(res.reconnectingRelays);
+      return;
+    }
+  } catch {
+    /* background not ready: fall through and show whatever state it reports */
+  }
+  await loadState();
+  await loadPermissions();
+}
+
+watch(reconnectionFailed, (failed) => {
+  if (failed) scheduleAutoReconnect();
+  else cancelAutoReconnect();
+});
+
+// A working connection or another profile starts the backoff from the beginning.
+watch([connected, activeProfileIdRef], ([isConnected], [, previousProfileId]) => {
+  if (isConnected || activeProfileIdRef.value !== previousProfileId) autoReconnectAttempt = 0;
+});
 
 // ---------------------------------------------------------------------------
 // Data loading
@@ -862,6 +932,7 @@ onUnmounted(() => {
     clearInterval(profileSwitchPollTimer);
     profileSwitchPollTimer = null;
   }
+  cancelAutoReconnect();
 });
 </script>
 
@@ -961,6 +1032,7 @@ onUnmounted(() => {
       :bunker-uri-input="bunkerUriInput"
       :connecting-relays="connectingRelays"
       :reconnection-failed="reconnectionFailed"
+      :auto-reconnect-seconds-left="autoReconnectSecondsLeft"
       :connected="connected"
       :multi-profile-enabled="multiProfileEnabled"
       :active-profile-summary="activeProfileSummary"
@@ -979,6 +1051,7 @@ onUnmounted(() => {
         errorMessage = '';
       "
       @request-remove-profile="showRemoveProfileConfirm = true"
+      @reconnect="reconnectNow"
       @request-logout="showLogoutConfirm = true"
       @start-add-profile="
         addingNewProfile = true;

@@ -219,7 +219,13 @@
     "message": "$1 (scan kutumia)"
   },
   "reconnectionFailedMessage": {
-    "message": "Muunganisho haukuweza kurejeshwa. Bunker huenda imebatilisha ufikiaji."
+    "message": "Haikuwezekana kumfikia msimamizi wako. Angalia muunganisho wako na relay, kisha ujaribu tena."
+  },
+  "reconnect": {
+    "message": "Unganisha tena"
+  },
+  "reconnectAutoRetry": {
+    "message": "Itajaribu tena kiotomatiki baada ya sekunde $1"
   },
   "relayNip42AuthFailedTitle": {
     "message": "Uthibitishaji wa NIP-42 wa relay umeshindwa au muda umeisha."

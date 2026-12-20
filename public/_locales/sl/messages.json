@@ -219,7 +219,13 @@
     "message": "$1 (skenirajte za uporabo)"
   },
   "reconnectionFailedMessage": {
-    "message": "Povezave ni bilo mogoče obnoviti. Bunker je morda preklical dostop."
+    "message": "Vašega podpisnika ni mogoče doseči. Preverite povezavo in releje, nato poskusite znova."
+  },
+  "reconnect": {
+    "message": "Znova poveži"
+  },
+  "reconnectAutoRetry": {
+    "message": "Samodejni ponovni poskus čez $1 s"
   },
   "relayNip42AuthFailedTitle": {
     "message": "NIP-42 overitev releja ni uspela ali je potekel čas."

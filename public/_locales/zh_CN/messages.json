@@ -219,7 +219,13 @@
     "message": "$1（扫描使用）"
   },
   "reconnectionFailedMessage": {
-    "message": "无法恢复连接。Bunker 可能已撤销访问权限。"
+    "message": "无法连接到您的签名器。请检查网络连接和中继，然后重试。"
+  },
+  "reconnect": {
+    "message": "重新连接"
+  },
+  "reconnectAutoRetry": {
+    "message": "$1 秒后自动重试"
   },
   "relayNip42AuthFailedTitle": {
     "message": "NIP-42 中继认证失败或超时。"
