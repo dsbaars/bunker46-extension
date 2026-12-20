@@ -38,6 +38,7 @@ import {
 } from '@/lib/privacy-mode';
 import { originFromSender, originFromUrl } from '@/lib/origin';
 import type { NIP07SignEventInput } from '@/lib/nip07/types';
+import { checkCryptoParams } from '@/lib/nip07/crypto-params';
 import { isValidNostrConnectUri } from '@/lib/nostrconnect';
 import {
   migrateToProfiles,
@@ -1186,9 +1187,12 @@ function promptGroupKeyFromSender(sender: { url?: string }): string | null {
   }
 }
 
-function validateNip04Nip44Params(params: unknown[]): params is [string, string] {
-  return params.length >= 2 && typeof params[0] === 'string' && typeof params[1] === 'string';
-}
+const CRYPTO_MESSAGE_TYPES = new Set([
+  'NIP04_ENCRYPT',
+  'NIP04_DECRYPT',
+  'NIP44_ENCRYPT',
+  'NIP44_DECRYPT',
+]);
 
 chrome.runtime.onMessage.addListener(
   (
@@ -1675,6 +1679,16 @@ chrome.runtime.onMessage.addListener(
           }
           signEventInput = rawEvent;
         }
+        let cryptoArgs: [string, string] | null = null;
+        if (CRYPTO_MESSAGE_TYPES.has(msg.type)) {
+          // No profile's NIP-46 client key may be the peer (lib/nip07/crypto-params.ts).
+          const clientPubkeys = Object.values(await getProfiles()).map((p) =>
+            getPublicKey(getClientSecretBytes(p))
+          );
+          const checked = checkCryptoParams(msg.params, clientPubkeys);
+          if (!checked.ok) return { error: checked.error };
+          cryptoArgs = [checked.peer, checked.text];
+        }
 
         const permResult = await enforcePermission(
           origin,
@@ -1726,24 +1740,16 @@ chrome.runtime.onMessage.addListener(
           return { result: list };
         }
 
-        const nip44Params = msg.params ?? [];
-        if (msg.type === 'NIP04_ENCRYPT' && validateNip04Nip44Params(nip44Params)) {
-          return { result: await reqSigner.nip04Encrypt(nip44Params[0], nip44Params[1]) };
-        }
-        if (msg.type === 'NIP04_DECRYPT' && validateNip04Nip44Params(nip44Params)) {
-          return { result: await reqSigner.nip04Decrypt(nip44Params[0], nip44Params[1]) };
-        }
-        if (msg.type === 'NIP44_ENCRYPT' && validateNip04Nip44Params(nip44Params)) {
-          return { result: await reqSigner.nip44Encrypt(nip44Params[0], nip44Params[1]) };
-        }
-        if (msg.type === 'NIP44_DECRYPT' && validateNip04Nip44Params(nip44Params)) {
-          return { result: await reqSigner.nip44Decrypt(nip44Params[0], nip44Params[1]) };
-        }
-
-        if (
-          ['NIP04_ENCRYPT', 'NIP04_DECRYPT', 'NIP44_ENCRYPT', 'NIP44_DECRYPT'].includes(msg.type)
-        ) {
-          return { error: 'Invalid params: NIP-04/NIP-44 methods require two string arguments' };
+        if (cryptoArgs) {
+          const [peer, text] = cryptoArgs;
+          if (msg.type === 'NIP04_ENCRYPT')
+            return { result: await reqSigner.nip04Encrypt(peer, text) };
+          if (msg.type === 'NIP04_DECRYPT')
+            return { result: await reqSigner.nip04Decrypt(peer, text) };
+          if (msg.type === 'NIP44_ENCRYPT')
+            return { result: await reqSigner.nip44Encrypt(peer, text) };
+          if (msg.type === 'NIP44_DECRYPT')
+            return { result: await reqSigner.nip44Decrypt(peer, text) };
         }
       }
 
