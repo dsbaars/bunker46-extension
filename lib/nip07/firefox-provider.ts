@@ -15,7 +15,7 @@
  * @see https://nips.nostr.com/7
  */
 
-import { isValidKind } from './event-template';
+import { isValidCreatedAt, isValidKind } from './event-template';
 
 /** Firefox's content-script helpers for sharing functions and objects with the page. */
 export type FirefoxExportApi = {
@@ -42,8 +42,8 @@ export function checkEvent(event: unknown): string | null {
     !e.tags.every((t) => Array.isArray(t) && t.every((v) => typeof v === 'string'))
   )
     return 'Event must have tags (array of string arrays)';
-  if (!Number.isSafeInteger(e.created_at) || (e.created_at as number) < 0)
-    return 'Event must have created_at (non-negative integer)';
+  if (!isValidCreatedAt(e.created_at))
+    return 'Event must have created_at (non-negative integer, Unix seconds)';
   return null;
 }
 

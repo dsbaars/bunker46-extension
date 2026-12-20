@@ -94,7 +94,7 @@ describe('checkEvent', () => {
       'Event must have tags (array of string arrays)'
     );
     expect(checkEvent({ ...event, created_at: '1' })).toBe(
-      'Event must have created_at (non-negative integer)'
+      'Event must have created_at (non-negative integer, Unix seconds)'
     );
     expect(checkEvent({ ...event, kind: 65536 })).toBe('Event must have kind (integer 0-65535)');
     expect(checkEvent({ ...event, tags: [['t', 1]] })).toBe(
