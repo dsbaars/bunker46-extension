@@ -22,6 +22,14 @@ A **NIP-07 compliant** browser extension that exposes `window.nostr` to web page
 - **nostrconnect:// links** — Clicking nostrconnect links opens your configured Bunker46 instance so you can add or manage connections there.
 - **Chrome & Firefox** — Built with [WXT](https://wxt.dev); Chrome and Firefox (MV3) builds are supported.
 
+## Privacy
+
+- **No private key in the browser.** The extension holds only its NIP-46 client key per profile, which your bunker can revoke. Disconnect and Log out replace it with a new one.
+- **Which relays see your pubkey.** The extension talks to your bunker over the relays in its `bunker://` URI. To show your name and picture it asks for your profile (kind 0) on those relays, on `wss://purplepag.es`, and on `wss://relay.primal.net`, `wss://profiles.nostr1.com`, `wss://relay.nos.social` and `wss://directory.yabu.me`. Each of them sees your pubkey and your IP address. Only your own bunker relays receive a NIP-42 login from the extension.
+- **getRelays()** reads your relay list (kind 10002) from your bunker relays and `wss://purplepag.es`. It returns nothing when you have none; it never hands sites your bunker relays.
+- **Profile picture.** It is downloaded once when your profile is refreshed (https only) and kept inside the extension, so opening the popup contacts no image host.
+- **What sites learn.** A site you have not approved gets nothing from your identity, and is not told whether your signer is connected or why a request was refused. With privacy mode on, sites that are not on your whitelist cannot detect the extension at all.
+
 ## Languages
 
 The popup and prompts are localized. Supported locales (44):
