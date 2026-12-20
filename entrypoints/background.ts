@@ -46,7 +46,8 @@ import {
 } from '@/lib/privacy-mode';
 import { originFromSender, originFromUrl } from '@/lib/origin';
 import type { NIP07SignEventInput } from '@/lib/nip07/types';
-import { checkCryptoParams } from '@/lib/nip07/crypto-params';
+import { checkCryptoParams, isOwnTransportKey } from '@/lib/nip07/crypto-params';
+import { createRetiredClientKeys } from '@/lib/retired-client-keys';
 import {
   INVALID_EVENT_ERROR,
   isFutureDated,
@@ -332,10 +333,34 @@ async function persistProfileSession(
   return { profile: write.result, permissionsCleared: write.permissionsCleared };
 }
 
+/** Client keys replaced or deleted; still refused as NIP-04/NIP-44 peers. */
+const retiredClientKeys = createRetiredClientKeys();
+
+async function retireClientKeysOf(profiles: Profile[]): Promise<void> {
+  try {
+    await retiredClientKeys.retire(profiles.map((p) => getPublicKey(getClientSecretBytes(p))));
+  } catch (e) {
+    console.warn(BUNKER_LOG_PREFIX, 'could not record a retired client key', e);
+  }
+}
+
+/** Every NIP-46 client pubkey of this extension: of each profile, and retired ones. */
+async function ownClientPubkeys(): Promise<string[]> {
+  const current = Object.values(await getProfiles()).map((p) =>
+    getPublicKey(getClientSecretBytes(p))
+  );
+  return [...current, ...(await retiredClientKeys.load())];
+}
+
 async function clearProfileSession(profileId: string): Promise<void> {
+  // Retired before it is replaced, so no request can find it in neither list.
+  const before = (await getProfiles())[profileId];
+  if (before) await retireClientKeysOf([before]);
+  const replaced: { profile?: Profile } = {};
   const cleared = await updateProfiles((profiles) => {
     const existing = profiles[profileId];
     if (!existing) return null;
+    replaced.profile = existing;
     // Remembers the session's identity: a later connect to another one clears the
     // profile's permissions instead of carrying them over (lib/identity-permissions.ts).
     // A fresh client key: the old one stays authorized in the bunker until the user revokes
@@ -345,6 +370,8 @@ async function clearProfileSession(profileId: string): Promise<void> {
       clientSecretHex: generateNewClientSecret().hex,
     });
   });
+  // Another writer may have changed the key between the read above and the write.
+  if (replaced.profile) await retireClientKeysOf([replaced.profile]);
   if (!cleared) return;
   if (profileId === activeProfileId) {
     activeProfile = cleared;
@@ -1673,9 +1700,12 @@ chrome.runtime.onMessage.addListener(
 
       if (msg.type === 'REMOVE_PROFILE' && msg.profileId) {
         const targetId = msg.profileId;
-        if (!(await getProfiles())[targetId]) return { success: false, error: 'Profile not found' };
+        const target = (await getProfiles())[targetId];
+        if (!target) return { success: false, error: 'Profile not found' };
 
         invalidateRelayAuthProbeCache();
+        // Its client key is deleted with it; recorded traffic under it stays protected.
+        await retireClientKeysOf([target]);
 
         const wasActive = targetId === activeProfileId;
         // Its open and queued prompts decide for nothing any more.
@@ -1686,11 +1716,16 @@ chrome.runtime.onMessage.addListener(
 
         // Remove profile and its data. Behind the profiles lock, so it cannot write back a
         // map read before another writer's change, and `profiles` is what was stored.
+        const removed: { profile?: Profile } = {};
         const profiles =
           (await updateProfiles((current) => {
+            removed.profile = current[targetId];
             delete current[targetId];
             return current;
           })) ?? {};
+        if (removed.profile && removed.profile.clientSecretHex !== target.clientSecretHex) {
+          await retireClientKeysOf([removed.profile]);
+        }
         await deleteProfilePermissions(targetId);
         await deleteProfileWhitelist(targetId);
 
@@ -1994,18 +2029,16 @@ chrome.runtime.onMessage.addListener(
         }
         let cryptoArgs: [string, string] | null = null;
         if (CRYPTO_MESSAGE_TYPES.has(msg.type)) {
-          // No profile's NIP-46 client key may be the peer (lib/nip07/crypto-params.ts).
-          const clientPubkeys = Object.values(await getProfiles()).map((p) =>
-            getPublicKey(getClientSecretBytes(p))
-          );
-          const checked = checkCryptoParams(msg.params, clientPubkeys);
+          // The shape only. Whether the peer is one of this extension's own client keys is
+          // decided after the permission decision (lib/nip07/crypto-params.ts).
+          const checked = checkCryptoParams(msg.params);
           if (!checked.ok) return { error: checked.error };
           cryptoArgs = [checked.peer, checked.text];
         }
 
         // Whether this site already holds an approval that applies to this request. Only then
-        // may it learn that the signer is not connected; anyone else gets the same answer as
-        // for a stored deny, so the connection state is not visible to sites without access.
+        // may it learn that there is no session; anyone else gets the same answer as for a
+        // stored deny.
         // An approval from a normal window does not apply in a private one: counting it would
         // tell a private-window page what was approved for its origin.
         // Decrypting the user's own data is its own scope (lib/permissions.ts).
@@ -2023,19 +2056,11 @@ chrome.runtime.onMessage.addListener(
             activeProfileId ?? undefined
           )) === 'allow';
 
-        // Runs before the permission check, so it is shared with any reconnect already in
-        // flight and held back for a while after a failure: a page, approved or not, must
-        // not be able to turn its requests into connect attempts.
-        if (
-          activeProfile?.session &&
-          !signerSlot.boundTo(activeProfileId, activeProfile.session.signerPubkey)
-        ) {
-          await reconnectFromSession({ respectCooldown: true });
-        }
-        if (
-          !activeProfile?.session ||
-          !signerSlot.boundTo(activeProfileId, activeProfile.session.signerPubkey)
-        ) {
+        // Without a session nothing can be served, and only a site with an approval learns
+        // why. With one, the request goes to the permission decision whether or not the
+        // signer is connected right now: a site without an approval gets the prompt either
+        // way, so neither the answer nor its timing tells it the connection state.
+        if (!activeProfile?.session) {
           return { error: approved ? PAGE_ERRORS.notConnected : PAGE_ERRORS.denied };
         }
 
@@ -2071,9 +2096,32 @@ chrome.runtime.onMessage.addListener(
         if (activeProfileId !== reqProfileId || signerSlot.generation !== reqGeneration) {
           return { error: 'Active profile changed while this request was pending. Try again.' };
         }
+        // Connect only for an allowed request, so a page without access cannot make the
+        // extension dial the bunker. Shared with any reconnect already in flight, and held
+        // back for a while after a failure, so requests cannot become a connect loop.
+        if (!signerSlot.boundTo(reqProfileId, reqSession.signerPubkey)) {
+          await reconnectFromSession({ respectCooldown: true });
+          if (activeProfileId !== reqProfileId || signerSlot.generation !== reqGeneration) {
+            return { error: 'Active profile changed while this request was pending. Try again.' };
+          }
+        }
         // Only a signer created for this profile and this identity may answer.
         const reqSigner = signerSlot.boundTo(reqProfileId, reqSession.signerPubkey)?.signer;
         if (!reqSigner) return { error: PAGE_ERRORS.notConnected };
+
+        // A peer that is one of this extension's NIP-46 client keys would let the signer
+        // decrypt the extension's own NIP-46 traffic. Refused only here, after the permission
+        // decision, in the words a failed signer call gets, and after a round trip to the
+        // signer, so that neither the answer nor its timing tells a page that the pubkey it
+        // tried is this extension's client key (lib/nip07/crypto-params.ts).
+        if (cryptoArgs && isOwnTransportKey(cryptoArgs[0], await ownClientPubkeys())) {
+          await withTimeout(
+            Promise.resolve().then(() => reqSigner.ping()),
+            BUNKER_CONNECT_TIMEOUT_MS,
+            'ping timed out'
+          ).catch(() => {});
+          return { error: PAGE_ERRORS.rejected };
+        }
 
         try {
           if (msg.type === 'NIP07_GET_PUBLIC_KEY') {
