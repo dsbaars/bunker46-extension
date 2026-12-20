@@ -386,6 +386,9 @@
   "toastPermissionRemoveFailed": {
     "message": "Eliminarea permisiunii a eșuat"
   },
+  "toastPermissionsClearedNewIdentity": {
+    "message": "Permisiunile au fost șterse: acest profil este acum conectat la o altă identitate."
+  },
   "toastPermissionRemoved": {
     "message": "Permisiunea eliminată"
   },

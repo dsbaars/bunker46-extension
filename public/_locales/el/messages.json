@@ -386,6 +386,9 @@
   "toastPermissionRemoveFailed": {
     "message": "Αποτυχία αφαίρεσης άδειας"
   },
+  "toastPermissionsClearedNewIdentity": {
+    "message": "Οι άδειες διαγράφηκαν: αυτό το προφίλ είναι πλέον συνδεδεμένο με διαφορετική ταυτότητα."
+  },
   "toastPermissionRemoved": {
     "message": "Η άδεια αφαιρέθηκε"
   },

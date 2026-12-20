@@ -386,6 +386,9 @@
   "toastPermissionRemoveFailed": {
     "message": "İzin kaldırılamadı"
   },
+  "toastPermissionsClearedNewIdentity": {
+    "message": "İzinler temizlendi: bu profil artık farklı bir kimliğe bağlı."
+  },
   "toastPermissionRemoved": {
     "message": "İzin kaldırıldı"
   },

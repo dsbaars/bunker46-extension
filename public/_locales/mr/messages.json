@@ -386,6 +386,9 @@
   "toastPermissionRemoveFailed": {
     "message": "परवानगी काढण्यात अयशस्वी"
   },
+  "toastPermissionsClearedNewIdentity": {
+    "message": "परवानग्या साफ केल्या: हे प्रोफाइल आता वेगळ्या ओळखीशी जोडलेले आहे."
+  },
   "toastPermissionRemoved": {
     "message": "परवानगी काढली"
   },

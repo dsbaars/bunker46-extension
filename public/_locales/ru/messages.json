@@ -386,6 +386,9 @@
   "toastPermissionRemoveFailed": {
     "message": "Не удалось удалить разрешение"
   },
+  "toastPermissionsClearedNewIdentity": {
+    "message": "Разрешения сброшены: этот профиль теперь подключён к другой идентичности."
+  },
   "toastPermissionRemoved": {
     "message": "Разрешение удалено"
   },

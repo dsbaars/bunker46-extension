@@ -386,6 +386,9 @@
   "toastPermissionRemoveFailed": {
     "message": "Impossible de supprimer la permission"
   },
+  "toastPermissionsClearedNewIdentity": {
+    "message": "Permissions effacées : ce profil est désormais connecté à une autre identité."
+  },
   "toastPermissionRemoved": {
     "message": "Permission supprimée"
   },

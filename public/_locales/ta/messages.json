@@ -386,6 +386,9 @@
   "toastPermissionRemoveFailed": {
     "message": "அனுமதி நீக்கத் தோல்வி"
   },
+  "toastPermissionsClearedNewIdentity": {
+    "message": "அனுமதிகள் அழிக்கப்பட்டன: இந்த சுயவிவரம் இப்போது வேறொரு அடையாளத்துடன் இணைக்கப்பட்டுள்ளது."
+  },
   "toastPermissionRemoved": {
     "message": "அனுமதி நீக்கப்பட்டது"
   },

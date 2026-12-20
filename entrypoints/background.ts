@@ -63,6 +63,11 @@ import {
 } from '@/lib/relay-auth-probe-cache';
 import type { RelayUiProbeStatus } from '@/lib/relay-ui-probe';
 import { SignerSlot } from '@/lib/signer-slot';
+import {
+  clearPermissionsOnIdentityChange,
+  migratePermissionsIdentities,
+  withoutSession,
+} from '@/lib/identity-permissions';
 
 const STORAGE_KEY_NOSTRCONNECT_RELAYS = 'nostrConnectRelays';
 
@@ -180,14 +185,29 @@ async function persistProfileSession(
 async function clearProfileSession(profileId: string): Promise<void> {
   const profiles = await getProfiles();
   if (!profiles[profileId]) return;
-  const { session: _session, ...rest } = profiles[profileId];
-  profiles[profileId] = rest as Profile;
+  // Remembers the session's identity: a later connect to another one clears the profile's
+  // permissions instead of carrying them over (lib/identity-permissions.ts).
+  profiles[profileId] = withoutSession(profiles[profileId]);
   await saveProfiles(profiles);
   if (profileId === activeProfileId) {
     activeProfile = profiles[profileId];
     // Close (not just forget) a signer still serving this session, with its sockets.
     if (signerSlot.current?.profileId === profileId) await signerSlot.reset();
   }
+}
+
+/**
+ * Profile whose permissions a connect just cleared because it changed the profile's
+ * identity, until the popup has shown that (TAKE_PERMISSIONS_CLEARED_NOTICE). In memory:
+ * a service-worker restart drops the notice, never the clearing.
+ */
+let permissionsClearedNotice: string | null = null;
+
+/** After a connect that cleared the profile's permissions has installed its signer. */
+function notePermissionsCleared(profileId: string): void {
+  permissionsClearedNotice = profileId;
+  // Every allowed-permission badge belonged to the cleared rules.
+  void clearAllBadges();
 }
 
 // ---------------------------------------------------------------------------
@@ -673,7 +693,13 @@ const CONNECT_SUPERSEDED_ERROR = 'Active profile changed while connecting. Try a
 async function connectWithBunkerUri(
   uri: string,
   opts?: { asNewProfile?: boolean }
-): Promise<{ success: boolean; signerPubkey?: string; profileId?: string; error?: string }> {
+): Promise<{
+  success: boolean;
+  signerPubkey?: string;
+  profileId?: string;
+  error?: string;
+  permissionsCleared?: boolean;
+}> {
   // Captured before the first await: the generation this connection may install into,
   // and the profile it is for. A switch, disconnect or logout while it connects makes
   // it stale, and then it must neither write a session nor activate a profile.
@@ -737,6 +763,14 @@ async function connectWithBunkerUri(
       bunkerUri: stripBunkerUriSecret(uri),
     };
 
+    // Before the session is written: approvals given to another identity must not exist
+    // once this one is stored (see clearPermissionsOnIdentityChange for the ordering).
+    const permissionsCleared =
+      !createNew &&
+      (await clearPermissionsOnIdentityChange(profileId, signerPubkey, () =>
+        stillCurrent(profileId)
+      ));
+
     // Written only while this connection still belongs to the state it was started for,
     // and taken back if a switch, disconnect or logout lands while the write is in
     // flight. A profile removed meanwhile is not recreated.
@@ -778,13 +812,15 @@ async function connectWithBunkerUri(
     }
     await setActiveProfileId(profileId);
     invalidateRelayAuthProbeCache();
+    if (permissionsCleared) notePermissionsCleared(profileId);
 
     void fetchKind0ForProfile(profileId, signerPubkey, bp.relays);
 
     console.info(BUNKER_LOG_PREFIX, 'connectWithBunkerUri: success', {
       signerPubkey: signerPubkey.slice(0, 16) + '…',
+      permissionsCleared,
     });
-    return { success: true, signerPubkey, profileId };
+    return { success: true, signerPubkey, profileId, permissionsCleared };
   } catch (e) {
     // A timed-out connect keeps running inside nostr-tools; closing the pool ends it.
     if (signer && pool) await disposeSigner(signer, pool);
@@ -882,6 +918,12 @@ function startNostrConnectConnection(opts?: { asNewProfile?: boolean }): Promise
             if (!installed) return;
             await setActiveProfileId(profileId);
           } else {
+            // Before the session is written, as in connectWithBunkerUri.
+            const permissionsCleared = await clearPermissionsOnIdentityChange(
+              profileId,
+              signerPubkey,
+              stillCurrent
+            );
             // An existing profile's session is not written back after a switch,
             // disconnect or logout (and is taken back if one lands during the write):
             // that would undo what the user just did.
@@ -897,6 +939,7 @@ function startNostrConnectConnection(opts?: { asNewProfile?: boolean }): Promise
               await written.undo();
               return;
             }
+            if (permissionsCleared) notePermissionsCleared(profileId);
           }
 
           invalidateRelayAuthProbeCache();
@@ -1026,6 +1069,7 @@ const PRIVILEGED_MESSAGE_TYPES = new Set([
   'GET_PERMISSIONS',
   'REMOVE_PERMISSION',
   'REMOVE_DOMAIN_PERMISSIONS',
+  'TAKE_PERMISSIONS_CLEARED_NOTICE',
   'RELAY_AUTH_PROBE',
 ]);
 
@@ -1319,6 +1363,15 @@ chrome.runtime.onMessage.addListener(
         return { success: true };
       }
 
+      // One-shot: whether a connect cleared the active profile's permissions because it
+      // changed the profile's identity. The popup asks after connecting and when it opens.
+      if (msg.type === 'TAKE_PERMISSIONS_CLEARED_NOTICE') {
+        const cleared =
+          permissionsClearedNotice !== null && permissionsClearedNotice === activeProfileId;
+        if (cleared) permissionsClearedNotice = null;
+        return { cleared };
+      }
+
       if (msg.type === 'FETCH_PROFILE_METADATA' && msg.profileId) {
         const profiles = await getProfiles();
         const profile = profiles[msg.profileId];
@@ -1563,6 +1616,8 @@ export default defineBackground(async () => {
   await migrateToProfiles();
   // Clean up one-time connect secrets stored by earlier versions (idempotent).
   await stripStoredBunkerSecrets();
+  // Record each connected profile's identity before any session can be removed (#13).
+  await migratePermissionsIdentities();
 
   // Load active profile and attempt reconnect
   await loadActiveProfileFromStorage();

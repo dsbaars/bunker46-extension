@@ -386,6 +386,9 @@
   "toastPermissionRemoveFailed": {
     "message": "اجازت ہٹانے میں ناکامی"
   },
+  "toastPermissionsClearedNewIdentity": {
+    "message": "اجازتیں صاف کر دی گئیں: یہ پروفائل اب کسی دوسری شناخت سے منسلک ہے۔"
+  },
   "toastPermissionRemoved": {
     "message": "اجازت ہٹا دی گئی"
   },

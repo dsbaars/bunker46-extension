@@ -386,6 +386,9 @@
   "toastPermissionRemoveFailed": {
     "message": "حذف مجوز ناموفق بود"
   },
+  "toastPermissionsClearedNewIdentity": {
+    "message": "مجوزها پاک شدند: این پروفایل اکنون به هویت دیگری متصل است."
+  },
   "toastPermissionRemoved": {
     "message": "مجوز حذف شد"
   },

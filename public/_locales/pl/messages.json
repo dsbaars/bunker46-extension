@@ -386,6 +386,9 @@
   "toastPermissionRemoveFailed": {
     "message": "Nie udało się usunąć uprawnienia"
   },
+  "toastPermissionsClearedNewIdentity": {
+    "message": "Uprawnienia wyczyszczone: ten profil jest teraz połączony z inną tożsamością."
+  },
   "toastPermissionRemoved": {
     "message": "Uprawnienie usunięte"
   },

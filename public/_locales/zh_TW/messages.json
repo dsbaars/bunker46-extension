@@ -386,6 +386,9 @@
   "toastPermissionRemoveFailed": {
     "message": "移除權限失敗"
   },
+  "toastPermissionsClearedNewIdentity": {
+    "message": "權限已清除：此設定檔現已連線到另一個身分。"
+  },
   "toastPermissionRemoved": {
     "message": "權限已移除"
   },

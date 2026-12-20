@@ -386,6 +386,9 @@
   "toastPermissionRemoveFailed": {
     "message": "Az engedély eltávolítása sikertelen"
   },
+  "toastPermissionsClearedNewIdentity": {
+    "message": "Engedélyek törölve: ez a profil most egy másik identitáshoz kapcsolódik."
+  },
   "toastPermissionRemoved": {
     "message": "Engedély eltávolítva"
   },

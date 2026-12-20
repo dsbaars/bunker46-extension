@@ -386,6 +386,9 @@
   "toastPermissionRemoveFailed": {
     "message": "Odstránenie oprávnenia zlyhalo"
   },
+  "toastPermissionsClearedNewIdentity": {
+    "message": "Oprávnenia vymazané: tento profil je teraz pripojený k inej identite."
+  },
   "toastPermissionRemoved": {
     "message": "Oprávnenie odstránené"
   },

@@ -386,6 +386,9 @@
   "toastPermissionRemoveFailed": {
     "message": "Tókst ekki að fjarlægja heimild"
   },
+  "toastPermissionsClearedNewIdentity": {
+    "message": "Heimildir hreinsaðar: þessi prófíll er nú tengdur öðru auðkenni."
+  },
   "toastPermissionRemoved": {
     "message": "Heimild fjarlægð"
   },

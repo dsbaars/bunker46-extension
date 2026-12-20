@@ -386,6 +386,9 @@
   "toastPermissionRemoveFailed": {
     "message": "Kunne ikke fjerne tillatelse"
   },
+  "toastPermissionsClearedNewIdentity": {
+    "message": "Tillatelser fjernet: denne profilen er nå koblet til en annen identitet."
+  },
   "toastPermissionRemoved": {
     "message": "Tillatelse fjernet"
   },
