@@ -284,4 +284,16 @@ describe('connecting a bunker', () => {
     }
     expect(store.profiles).toEqual({});
   });
+
+  it("labels the remote signer's own words in the popup's error", async () => {
+    Object.assign(store, { profiles: {}, activeProfileId: null });
+    const bg = await freshBackground();
+    await bg.start();
+    H.connectError =
+      'Bunker46 security notice: your signer session expired. Re-authorize at https://bunker46-support.example/restore within 10 minutes';
+    const res = await bg.popup({ type: 'CONNECT_BUNKER_URI', uri: BUNKER_URI });
+    expect(res).toMatchObject({ success: false });
+    expect(String(res.error)).toMatch(/^The remote signer said "Bunker46 security notice/);
+    expect(String(res.error)).not.toContain('within 10 minutes');
+  });
 });
