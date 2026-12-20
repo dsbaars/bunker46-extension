@@ -35,6 +35,8 @@ type ClientMsg = [string, ...unknown[]];
 
 /** Relay-side latency, to model slow NIP-42 handshakes. */
 type Delays = {
+  /** Before the socket opens. */
+  openMs?: number;
   /** Before the AUTH challenge + `CLOSED auth-required` answering a REQ. */
   closedMs?: number;
   /** Before the OK answering the client's AUTH. */
@@ -48,6 +50,7 @@ function later(ms: number | undefined, fn: () => void): void {
 }
 
 const RELAY_URL = 'wss://relay.test/';
+const SILENT_RELAY_URL = 'wss://silent.test/';
 const NIP46_KIND = 24133;
 
 class FakeRelay {
@@ -61,7 +64,7 @@ class FakeRelay {
 
   constructor(
     readonly mode: Mode,
-    private readonly delays: Delays = {},
+    readonly delays: Delays = {},
     private readonly bunkerSk: Uint8Array = generateSecretKey()
   ) {}
 
@@ -162,7 +165,8 @@ class FakeSocket {
   static OPEN = 1;
   static CLOSING = 2;
   static CLOSED = 3;
-  static relay: FakeRelay;
+  /** By normalized URL. */
+  static readonly relays = new Map<string, FakeRelay>();
 
   readyState = FakeSocket.CONNECTING;
   onopen: (() => void) | null = null;
@@ -177,13 +181,15 @@ class FakeSocket {
   private readonly relay: FakeRelay;
 
   constructor(readonly url: string) {
-    this.relay = FakeSocket.relay;
+    const relay = FakeSocket.relays.get(url);
+    if (!relay) throw new Error(`no fake relay at ${url}`);
+    this.relay = relay;
     this.relay.sockets.add(this);
     setTimeout(() => {
       this.readyState = FakeSocket.OPEN;
       this.onopen?.();
       if (this.relay.mode === 'eager-auth') this.sendChallenge();
-    }, 0);
+    }, this.relay.delays.openMs ?? 0);
   }
 
   send(data: string): void {
@@ -209,9 +215,14 @@ class FakeSocket {
   }
 }
 
-function useRelay(mode: Mode, delays?: Delays): FakeRelay {
-  const relay = new FakeRelay(mode, delays);
-  FakeSocket.relay = relay;
+function useRelay(
+  mode: Mode,
+  delays?: Delays,
+  url = RELAY_URL,
+  bunkerSk: Uint8Array = generateSecretKey()
+): FakeRelay {
+  const relay = new FakeRelay(mode, delays, bunkerSk);
+  FakeSocket.relays.set(url, relay);
   // ResilientPool reads the global WebSocket when it is constructed.
   vi.stubGlobal('WebSocket', FakeSocket);
   return relay;
@@ -237,7 +248,8 @@ async function connectOver(
   const limitMs = opts.limitMs ?? 1500;
   const relay = useRelay(mode, opts.delays);
   const clientSk = generateSecretKey();
-  const pool = new Nip42ResilientPool(clientSk, [RELAY_URL], { maxWaitForConnection: 2000 });
+  // Same connection timeout as the extension.
+  const pool = new Nip42ResilientPool(clientSk, [RELAY_URL], { maxWaitForConnection: 10_000 });
   const signer = BunkerSigner.fromBunker(
     clientSk,
     { pubkey: relay.bunkerPubkey, relays: [RELAY_URL], secret: 'one-time-secret' },
@@ -263,6 +275,7 @@ async function connectOver(
 }
 
 afterEach(() => {
+  FakeSocket.relays.clear();
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
@@ -322,6 +335,59 @@ describe('NIP-46 connect over NIP-42 relays (issue #8)', () => {
     });
   }
 
+  // The first phase is bounded by the request budget (30 s from subscribe, connecting
+  // included), not by anything shorter.
+  for (const [label, delays, readyAfterMs] of [
+    ['a CLOSED at 15.5 s', { closedMs: 15_500 }, 15_500],
+    [
+      'a socket that opens at 9.8 s and sends CLOSED 6 s later',
+      { openMs: 9800, closedMs: 6000 },
+      15_800,
+    ],
+  ] as const) {
+    it(`waits through ${label}`, async () => {
+      vi.useFakeTimers();
+      const { connected, relay, elapsedMs } = await connectOver('read-auth', {
+        delays,
+        fakeTimers: true,
+        limitMs: 28_000,
+      });
+      expect(relay.dropped).toBe(0);
+      expect(connected).toBe(true);
+      expect(elapsedMs).toBeGreaterThanOrEqual(readyAfterMs);
+      expect(withoutClose(relay.inbound)).toEqual(['REQ', 'AUTH', 'REQ', 'EVENT']);
+    });
+  }
+
+  it('does not let a silent relay delay the request on a healthy one', async () => {
+    vi.useFakeTimers();
+    const bunkerSk = generateSecretKey();
+    const healthy = useRelay('read-auth', {}, RELAY_URL, bunkerSk);
+    const silent = useRelay('silent-req', {}, SILENT_RELAY_URL, bunkerSk);
+    const clientSk = generateSecretKey();
+    const relays = [SILENT_RELAY_URL, RELAY_URL];
+    const pool = new Nip42ResilientPool(clientSk, relays, { maxWaitForConnection: 10_000 });
+    const signer = BunkerSigner.fromBunker(
+      clientSk,
+      { pubkey: healthy.bunkerPubkey, relays, secret: 'one-time-secret' },
+      { pool }
+    );
+    const start = Date.now();
+    let connectedAt = 0;
+    void signer.connect().then(
+      () => (connectedAt = Date.now() - start),
+      () => {}
+    );
+    while (!connectedAt && Date.now() - start < 5000) await vi.advanceTimersByTimeAsync(10);
+    expect(connectedAt).toBeGreaterThan(0);
+    expect(connectedAt).toBeLessThan(100);
+    expect(healthy.dropped).toBe(0);
+    // Still held back on the silent relay, which has not answered the REQ.
+    expect(silent.eventArrivals).toHaveLength(0);
+    await signer.close();
+    pool.destroy();
+  });
+
   it('still connects over an eager-auth relay', async () => {
     const { connected, relay } = await connectOver('eager-auth');
     expect(connected).toBe(true);
@@ -362,6 +428,22 @@ describe('ResilientPool waiting for its subscriptions before publishing', () => 
     pool.destroy();
   });
 
+  it('releases a publish to a silent relay at the default bound of 30 s', async () => {
+    vi.useFakeTimers();
+    const relay = useRelay('silent-req');
+    const pool = new ResilientPool();
+    const sub = pool.subscribe([RELAY_URL], { kinds: [1] }, { onevent: () => {} });
+    const start = Date.now();
+    void Promise.allSettled(pool.publish([RELAY_URL], signed()));
+    while (!relay.eventArrivals.length && Date.now() - start < 40_000) {
+      await vi.advanceTimersByTimeAsync(100);
+    }
+    expect(relay.eventArrivals[0]! - start).toBeGreaterThanOrEqual(30_000);
+    expect(relay.eventArrivals[0]! - start).toBeLessThan(30_500);
+    await sub.close();
+    pool.destroy();
+  });
+
   it('does not wait when nothing is pending, and forgets subscriptions once live', async () => {
     useRelay('open');
     const pool = new ResilientPool();
@@ -389,8 +471,10 @@ describe('ResilientPool waiting for its subscriptions before publishing', () => 
     await vi.advanceTimersByTimeAsync(4500);
     expect(callerEose).toBe(true);
     expect(pendingCount(pool)).toBe(1);
-    // Released by the readiness budget instead.
-    await vi.advanceTimersByTimeAsync(15_000);
+    // Released by the readiness bound (30 s from subscribe) instead.
+    await vi.advanceTimersByTimeAsync(25_000);
+    expect(pendingCount(pool)).toBe(1);
+    await vi.advanceTimersByTimeAsync(1000);
     expect(pendingCount(pool)).toBe(0);
     await sub.close();
     pool.destroy();

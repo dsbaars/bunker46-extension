@@ -43,33 +43,35 @@ export interface ResilientPoolOptions extends Omit<
 
   /**
    * Longest a new subscription can hold back publishes on its relay while waiting for the
-   * relay's EOSE or CLOSED (see ResilientPool.publish); after that it no longer counts as
-   * pending. Once a CLOSED auth-required starts NIP-42 auth, the wait restarts and lasts
-   * until the handshake settles (bounded by nostr-tools, with this value as a backstop).
-   * A publish's own `maxWait` can cut either short.
+   * relay's EOSE or CLOSED, counted from the subscribe call, so including the time to
+   * connect (see ResilientPool.publish); after that it no longer counts as pending. Once a
+   * CLOSED auth-required starts NIP-42 auth, the wait lasts until that handshake settles,
+   * which nostr-tools bounds. A publish's own `maxWait` can cut either short.
    * Default: DEFAULT_SUBSCRIPTION_READY_TIMEOUT_MS
    */
   subscriptionReadyTimeout?: number;
 }
 
 /**
- * Default for ResilientPoolOptions.subscriptionReadyTimeout.
+ * Default for ResilientPoolOptions.subscriptionReadyTimeout: the NIP-46 request budget.
  *
  * Normally a subscription is live after one round trip (EOSE) and nobody waits longer. The
- * bound is for relays that answer late or not at all: nostr-tools itself does not bound the
- * wait for a CLOSED, so without it a silent relay would hold back publishes for good. Past
- * the CLOSED, the NIP-42 handshake (AUTH → OK → REQ → EOSE) is bounded by nostr-tools'
- * timeouts (4.4 s for the AUTH OK, 4.4 s or maxWait for the EOSE) and this budget is only a
- * backstop. 15 s leaves room for the remote signer within the 30 s that nostr-tools'
- * BunkerSigner gives a request (and the extension gives a connect).
+ * bound is for relays that connect or answer late, or not at all: nostr-tools itself does
+ * not bound the wait for a CLOSED, so without it a silent relay would hold back publishes
+ * for good. Any shorter bound is arbitrary, and releasing the request early on a relay that
+ * then CLOSEs auth-required loses the reply. So it matches the time the request has anyway:
+ * nostr-tools' BunkerSigner gives every request 30 s (DEFAULT_TIMEOUT in nip46.js), and the
+ * extension gives a connect 30 s (BUNKER_CONNECT_TIMEOUT_MS); a request published after that
+ * has already failed. Each relay is timed on its own, so a slow relay never delays the
+ * publish to another one.
  */
-export const DEFAULT_SUBSCRIPTION_READY_TIMEOUT_MS = 15_000;
+export const DEFAULT_SUBSCRIPTION_READY_TIMEOUT_MS = 30_000;
 
 /** A subscription a publish may have to wait for; see ResilientPool.publish. */
 type PendingSubscription = {
   /** Live, or never will be: release the publishes waiting for it. Idempotent. */
   settle: () => void;
-  /** Start the wait over, for at least `ms` (NIP-42 auth has begun). */
+  /** Replace the bound with `ms` from now (NIP-42 auth has begun). */
   restart: (ms: number) => void;
 };
 
@@ -148,7 +150,7 @@ export class ResilientPool extends AbstractSimplePool {
     return {
       settle,
       restart: (ms) => {
-        if (!settled) arm(Math.max(ms, this.subscriptionReadyTimeout));
+        if (!settled) arm(ms);
       },
     };
   }
@@ -312,8 +314,8 @@ export class ResilientPool extends AbstractSimplePool {
         // 2. After a CLOSED auth-required, until the handshake settles: AUTH fails (nostr-tools
         //    gives the OK publishTimeout), or the re-subscription gets EOSE or closes. The
         //    re-subscription keeps nostr-tools' own EOSE timer, as before, so this phase ends
-        //    by itself; the restarted budget is only a backstop and is long enough not to cut
-        //    a handshake nostr-tools would complete.
+        //    by itself. The bound is replaced by a backstop equal to those two timeouts plus a
+        //    second, so it never cuts a handshake nostr-tools would complete.
         const callerEoseTimeout = params.maxWait || relay.baseEoseTimeout;
         const internalEoseTimeout =
           Math.max(callerEoseTimeout, this.subscriptionReadyTimeout) + 1000;
