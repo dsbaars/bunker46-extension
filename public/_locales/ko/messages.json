@@ -392,6 +392,9 @@
   "toastPermissionRemoveFailed": {
     "message": "권한 제거 실패"
   },
+  "toastPermissionsClearedNewIdentity": {
+    "message": "권한이 초기화되었습니다: 이 프로필은 이제 다른 신원에 연결되어 있습니다."
+  },
   "toastPermissionRemoved": {
     "message": "권한이 제거되었습니다"
   },

@@ -446,6 +446,24 @@ async function loadState() {
   }
 }
 
+/**
+ * Shows, once, that a connect cleared this profile's permissions because it connected the
+ * profile to a different identity (#13). Asked after connecting and when the popup opens,
+ * so a connect that finished while the popup was closed is still reported.
+ */
+async function notifyIfPermissionsCleared() {
+  try {
+    const res: { cleared?: boolean } = await chrome.runtime.sendMessage({
+      type: 'TAKE_PERMISSIONS_CLEARED_NOTICE',
+    });
+    if (!res?.cleared) return;
+    toast.warning(t('toastPermissionsClearedNewIdentity'), { duration: 6000 });
+    await loadPermissions();
+  } catch {
+    /* background unavailable: nothing to report */
+  }
+}
+
 async function loadPermissions() {
   try {
     const [permRes, whitelistRes] = await Promise.all([
@@ -526,6 +544,7 @@ async function connectWithBunkerUri() {
       addingNewProfile.value = false;
       await loadProfiles();
       probeRelaysUi(signerRelays.value);
+      void notifyIfPermissionsCleared();
     } else {
       errorMessage.value = res?.error || t('errorConnectionFailed');
     }
@@ -811,6 +830,7 @@ async function startNostrConnect() {
           nostrConnectWaiting.value = false;
           showNostrConnectModal.value = false;
           await loadState();
+          void notifyIfPermissionsCleared();
         }
       }
     }, 1500);
@@ -921,6 +941,7 @@ function openFullPage() {
 onMounted(() => {
   loadState();
   loadPermissions();
+  void notifyIfPermissionsCleared();
 });
 
 onUnmounted(() => {

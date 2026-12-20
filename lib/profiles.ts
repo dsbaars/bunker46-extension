@@ -21,6 +21,13 @@ export type Profile = {
   session?: Session;
   /** Per-profile NIP-46 client secret (hex). Each profile has its own keypair for security. */
   clientSecretHex: string;
+  /**
+   * The identity (user pubkey) this profile's stored permissions were granted under, for
+   * when it has no session: written when Disconnect removes the session, so a later
+   * connect to another identity can tell that the approvals do not carry over. While a
+   * session exists, its signerPubkey is the identity (see lib/identity-permissions.ts).
+   */
+  permissionsSignerPubkey?: string;
 };
 
 export type ProfilesMap = Record<string, Profile>;

@@ -59,6 +59,12 @@ import {
 } from '@/lib/relay-auth-probe-cache';
 import type { RelayUiProbeStatus } from '@/lib/relay-ui-probe';
 import { SignerSlot } from '@/lib/signer-slot';
+import {
+  migratePermissionsIdentities,
+  storePromptDecisionIfSameIdentity,
+  updateProfilesForConnect,
+  withoutSession,
+} from '@/lib/identity-permissions';
 
 const NIP07_METHOD_MAP: Record<string, string> = {
   NIP07_GET_PUBLIC_KEY: 'getPublicKey',
@@ -135,6 +141,7 @@ const permissionQueue = new PermissionQueue({
   checkPermission: (host, method, eventKind, profileId) =>
     checkPermission(host, method, eventKind, profileId),
   openPrompt: openPermissionPrompt,
+  closePrompt: closePermissionPrompt,
 });
 
 // ---------------------------------------------------------------------------
@@ -155,29 +162,35 @@ async function loadActiveProfileFromStorage(): Promise<void> {
  * Store `session` on an existing profile, only while `stillWanted()` holds. The check runs
  * inside the profiles lock, right before the write: a connection that finishes after a
  * logout or disconnect must not bring the session back, and a disconnect that arrives
- * during the write is queued behind it and clears it. Resolves with the written profile,
- * or null when nothing was written.
+ * during the write is queued behind it and clears it. Connecting the profile to another
+ * identity clears its permissions in the same write (updateProfilesForConnect). Resolves
+ * with the written profile and whether permissions were cleared, or null when nothing was
+ * written.
  */
 async function persistProfileSession(
   profileId: string,
   session: Session,
   stillWanted: () => boolean = () => true
-): Promise<Profile | null> {
-  const saved = await updateProfiles((profiles) => {
+): Promise<{ profile: Profile; permissionsCleared: boolean } | null> {
+  const write = await updateProfilesForConnect(profileId, (profiles) => {
     const existing = profiles[profileId];
     if (!existing || !stillWanted()) return null;
     return (profiles[profileId] = { ...existing, session });
   });
-  if (saved && profileId === activeProfileId) activeProfile = saved;
-  return saved;
+  if (!write) return null;
+  // Prompts opened under the previous identity must not decide for the new one.
+  if (write.identityChanged) permissionQueue.cancelProfile(profileId);
+  if (profileId === activeProfileId) activeProfile = write.result;
+  return { profile: write.result, permissionsCleared: write.permissionsCleared };
 }
 
 async function clearProfileSession(profileId: string): Promise<void> {
   const cleared = await updateProfiles((profiles) => {
     const existing = profiles[profileId];
     if (!existing) return null;
-    const { session: _session, ...rest } = existing;
-    return (profiles[profileId] = rest as Profile);
+    // Remembers the session's identity: a later connect to another one clears the
+    // profile's permissions instead of carrying them over (lib/identity-permissions.ts).
+    return (profiles[profileId] = withoutSession(existing));
   });
   if (!cleared) return;
   if (profileId === activeProfileId) {
@@ -185,6 +198,20 @@ async function clearProfileSession(profileId: string): Promise<void> {
     // Close (not just forget) a signer still serving this session, with its sockets.
     if (signerSlot.current?.profileId === profileId) await signerSlot.reset();
   }
+}
+
+/**
+ * Profile whose permissions a connect just cleared because it changed the profile's
+ * identity, until the popup has shown that (TAKE_PERMISSIONS_CLEARED_NOTICE). In memory:
+ * a service-worker restart drops the notice, never the clearing.
+ */
+let permissionsClearedNotice: string | null = null;
+
+/** After a connect that cleared the profile's permissions has installed its signer. */
+function notePermissionsCleared(profileId: string): void {
+  permissionsClearedNotice = profileId;
+  // Every allowed-permission badge belonged to the cleared rules.
+  void clearAllBadges();
 }
 
 // ---------------------------------------------------------------------------
@@ -717,7 +744,13 @@ async function removeProfileCreatedByConnect(profileId: string): Promise<void> {
 async function connectWithBunkerUri(
   uri: string,
   opts?: { asNewProfile?: boolean }
-): Promise<{ success: boolean; signerPubkey?: string; profileId?: string; error?: string }> {
+): Promise<{
+  success: boolean;
+  signerPubkey?: string;
+  profileId?: string;
+  error?: string;
+  permissionsCleared?: boolean;
+}> {
   // Captured before the first await: the generation this connection may install into,
   // and the profile it is for. A switch, disconnect or logout while it connects makes
   // it stale, and then it must neither write a session nor activate a profile.
@@ -784,8 +817,9 @@ async function connectWithBunkerUri(
     // Written only while this connection still belongs to the state it was started for:
     // the check runs inside the profiles lock, right before the write, so a disconnect,
     // logout or removal runs entirely before it (no write) or after it (and undoes it).
-    // A profile removed meanwhile is not recreated.
-    const saved = await updateProfiles((profiles) => {
+    // A profile removed meanwhile is not recreated. Connecting an existing profile to
+    // another identity clears its permissions in the same write (#13).
+    const write = await updateProfilesForConnect(profileId, (profiles) => {
       if (!stillCurrent(profileId)) return null;
       if (createNew) return (profiles[profileId] = { id: profileId, clientSecretHex, session });
       const existing = profiles[profileId];
@@ -797,6 +831,10 @@ async function connectWithBunkerUri(
         session,
       });
     });
+    const saved = write?.result ?? null;
+    const permissionsCleared = write?.permissionsCleared ?? false;
+    // Prompts opened under the previous identity must not decide for the new one.
+    if (write?.identityChanged) permissionQueue.cancelProfile(profileId);
     if (!saved || !stillCurrent(profileId)) {
       // Superseded while the write was in flight (the user switched, disconnected or
       // logged out in those milliseconds). An existing profile's session stays: a
@@ -826,13 +864,15 @@ async function connectWithBunkerUri(
     }
     await setActiveProfileId(profileId);
     invalidateRelayAuthProbeCache();
+    if (permissionsCleared) notePermissionsCleared(profileId);
 
     void fetchKind0ForProfile(profileId, signerPubkey, bp.relays);
 
     console.info(BUNKER_LOG_PREFIX, 'connectWithBunkerUri: success', {
       signerPubkey: signerPubkey.slice(0, 16) + '…',
+      permissionsCleared,
     });
-    return { success: true, signerPubkey, profileId };
+    return { success: true, signerPubkey, profileId, permissionsCleared };
   } catch (e) {
     // A timed-out connect keeps running inside nostr-tools; closing the pool ends it.
     if (signer && pool) await disposeSigner(signer, pool);
@@ -935,6 +975,7 @@ function startNostrConnectConnection(opts?: { asNewProfile?: boolean }): Promise
             }
             installed = await signerSlot.replace(ticket, connected);
             if (!installed) return;
+            if (written.permissionsCleared) notePermissionsCleared(profileId);
           }
 
           invalidateRelayAuthProbeCache();
@@ -996,11 +1037,18 @@ async function openPermissionPrompt(group: PermissionGroup): Promise<number> {
   return win.id;
 }
 
+/** Takes down a prompt window the queue cancelled (see PermissionQueue.cancelProfile). */
+async function closePermissionPrompt(windowId: number): Promise<void> {
+  await chrome.windows.remove(windowId);
+}
+
 async function enforcePermission(
   senderUrl: string | undefined,
   msgType: string,
   params: unknown[] | undefined,
-  profileId: string | null
+  profileId: string | null,
+  /** The profile's identity when the request was made; a prompt decision is tied to it. */
+  signerPubkey: string | undefined
 ): Promise<{ allowed: boolean; error?: string }> {
   const method = NIP07_METHOD_MAP[msgType];
   if (!method) return { allowed: true };
@@ -1033,6 +1081,7 @@ async function enforcePermission(
     eventKind: kind,
     rawEvent: method === 'signEvent' ? params?.[0] : undefined,
     profileId: profileId ?? undefined,
+    signerPubkey,
   });
   return allowed ? { allowed: true } : { allowed: false, error: 'Permission denied' };
 }
@@ -1063,6 +1112,7 @@ const PRIVILEGED_MESSAGE_TYPES = new Set([
   'GET_PERMISSIONS',
   'REMOVE_PERMISSION',
   'REMOVE_DOMAIN_PERMISSIONS',
+  'TAKE_PERMISSIONS_CLEARED_NOTICE',
   'RELAY_AUTH_PROBE',
 ]);
 
@@ -1144,14 +1194,27 @@ chrome.runtime.onMessage.addListener(
           (msg.decision === 'allow_always' || msg.decision === 'deny_always') &&
           !isBareSignEvent
         ) {
-          await setPermission(
-            group.origin,
-            group.method,
-            msg.decision === 'allow_always' ? 'allow' : 'deny',
-            group.method === 'signEvent' ? group.eventKind : undefined,
-            // The profile the requests were made under, not whichever is active now.
-            group.profileId
+          // Only while the profile still has the identity the prompt was opened under: a
+          // prompt can outlive a Disconnect and a connect to another identity, and its rule
+          // would then apply to that one (#13). Otherwise nothing is stored and the whole
+          // group is denied.
+          const stored = await storePromptDecisionIfSameIdentity(
+            group.profileId,
+            group.signerPubkey,
+            () =>
+              setPermission(
+                group.origin,
+                group.method,
+                msg.decision === 'allow_always' ? 'allow' : 'deny',
+                group.method === 'signEvent' ? group.eventKind : undefined,
+                // The profile the requests were made under, not whichever is active now.
+                group.profileId
+              )
           );
+          if (!stored) {
+            permissionQueue.resolve(groupKey, 'deny_once', []);
+            return {};
+          }
           void updateBadgeForTabsWithOrigin(group.origin);
         }
 
@@ -1272,6 +1335,8 @@ chrome.runtime.onMessage.addListener(
         invalidateRelayAuthProbeCache();
 
         const wasActive = targetId === activeProfileId;
+        // Its open and queued prompts decide for nothing any more.
+        permissionQueue.cancelProfile(targetId);
 
         // Only removing the active profile changes the identity requests are served with.
         if (wasActive) await signerSlot.reset();
@@ -1325,6 +1390,15 @@ chrome.runtime.onMessage.addListener(
           activeProfile = renamed;
         }
         return { success: true };
+      }
+
+      // One-shot: whether a connect cleared the active profile's permissions because it
+      // changed the profile's identity. The popup asks after connecting and when it opens.
+      if (msg.type === 'TAKE_PERMISSIONS_CLEARED_NOTICE') {
+        const cleared =
+          permissionsClearedNotice !== null && permissionsClearedNotice === activeProfileId;
+        if (cleared) permissionsClearedNotice = null;
+        return { cleared };
       }
 
       if (msg.type === 'FETCH_PROFILE_METADATA' && msg.profileId) {
@@ -1404,6 +1478,8 @@ chrome.runtime.onMessage.addListener(
         invalidateRelayAuthProbeCache();
         // Also makes connects still in flight inert: none may bring the session back.
         await signerSlot.reset();
+        // Prompts shown for this session must not outlive it (#13).
+        if (activeProfileId) permissionQueue.cancelProfile(activeProfileId);
         if (activeProfileId) await clearProfileSession(activeProfileId);
         return {};
       }
@@ -1412,6 +1488,8 @@ chrome.runtime.onMessage.addListener(
         invalidateRelayAuthProbeCache();
         // Closes the signer, forgets reconnect failures, and makes connects in flight inert.
         await signerSlot.reset();
+        // Prompts shown for this session must not outlive it (#13).
+        if (activeProfileId) permissionQueue.cancelProfile(activeProfileId);
         const profileId = activeProfileId ?? undefined;
         if (activeProfileId) await clearProfileSession(activeProfileId);
         await clearAllPermissions(profileId);
@@ -1492,7 +1570,13 @@ chrome.runtime.onMessage.addListener(
           signEventInput = rawEvent;
         }
 
-        const permResult = await enforcePermission(sender.url, msg.type, msg.params, reqProfileId);
+        const permResult = await enforcePermission(
+          sender.url,
+          msg.type,
+          msg.params,
+          reqProfileId,
+          reqSession.signerPubkey
+        );
         if (!permResult.allowed) {
           return { error: permResult.error ?? 'Permission denied' };
         }
@@ -1576,6 +1660,8 @@ export default defineBackground(() => {
     await migrateToProfiles();
     // Clean up one-time connect secrets stored by earlier versions (idempotent).
     await stripStoredBunkerSecrets();
+    // Record each connected profile's identity before any session can be removed (#13).
+    await migratePermissionsIdentities();
 
     // Load active profile and attempt reconnect
     await loadActiveProfileFromStorage();

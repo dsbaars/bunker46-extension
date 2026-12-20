@@ -392,6 +392,9 @@
   "toastPermissionRemoveFailed": {
     "message": "अनुमति हटाने में विफल"
   },
+  "toastPermissionsClearedNewIdentity": {
+    "message": "अनुमतियाँ साफ़ की गईं: यह प्रोफ़ाइल अब किसी दूसरी पहचान से जुड़ी है।"
+  },
   "toastPermissionRemoved": {
     "message": "अनुमति हटाई गई"
   },

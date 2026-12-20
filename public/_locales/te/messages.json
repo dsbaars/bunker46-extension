@@ -392,6 +392,9 @@
   "toastPermissionRemoveFailed": {
     "message": "అనుమతి తొలగించడం విఫలమైంది"
   },
+  "toastPermissionsClearedNewIdentity": {
+    "message": "అనుమతులు తొలగించబడ్డాయి: ఈ ప్రొఫైల్ ఇప్పుడు వేరే గుర్తింపుకు కనెక్ట్ అయింది."
+  },
   "toastPermissionRemoved": {
     "message": "అనుమతి తొలగించబడింది"
   },

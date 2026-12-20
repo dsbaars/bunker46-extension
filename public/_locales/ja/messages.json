@@ -392,6 +392,9 @@
   "toastPermissionRemoveFailed": {
     "message": "許可の削除に失敗しました"
   },
+  "toastPermissionsClearedNewIdentity": {
+    "message": "許可を消去しました：このプロフィールは別のアイデンティティに接続されています。"
+  },
   "toastPermissionRemoved": {
     "message": "許可を削除しました"
   },

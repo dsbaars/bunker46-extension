@@ -392,6 +392,9 @@
   "toastPermissionRemoveFailed": {
     "message": "Odebrání oprávnění selhalo"
   },
+  "toastPermissionsClearedNewIdentity": {
+    "message": "Oprávnění vymazána: tento profil je nyní připojen k jiné identitě."
+  },
   "toastPermissionRemoved": {
     "message": "Oprávnění odebráno"
   },

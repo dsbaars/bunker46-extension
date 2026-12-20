@@ -392,6 +392,9 @@
   "toastPermissionRemoveFailed": {
     "message": "فشل حذف الإذن"
   },
+  "toastPermissionsClearedNewIdentity": {
+    "message": "تم مسح الأذونات: هذا الملف الشخصي متصل الآن بهوية مختلفة."
+  },
   "toastPermissionRemoved": {
     "message": "تم حذف الإذن"
   },

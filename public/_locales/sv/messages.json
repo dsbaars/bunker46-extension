@@ -392,6 +392,9 @@
   "toastPermissionRemoveFailed": {
     "message": "Det gick inte att ta bort behörighet"
   },
+  "toastPermissionsClearedNewIdentity": {
+    "message": "Behörigheter rensade: den här profilen är nu ansluten till en annan identitet."
+  },
   "toastPermissionRemoved": {
     "message": "Behörighet borttagen"
   },

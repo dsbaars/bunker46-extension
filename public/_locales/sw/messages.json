@@ -392,6 +392,9 @@
   "toastPermissionRemoveFailed": {
     "message": "Kuondoa ruhusa kumeshindwa"
   },
+  "toastPermissionsClearedNewIdentity": {
+    "message": "Ruhusa zimefutwa: wasifu huu sasa umeunganishwa na utambulisho mwingine."
+  },
   "toastPermissionRemoved": {
     "message": "Ruhusa imeondolewa"
   },

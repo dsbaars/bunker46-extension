@@ -392,6 +392,9 @@
   "toastPermissionRemoveFailed": {
     "message": "Neizdevās noņemt atļauju"
   },
+  "toastPermissionsClearedNewIdentity": {
+    "message": "Atļaujas notīrītas: šis profils tagad ir savienots ar citu identitāti."
+  },
   "toastPermissionRemoved": {
     "message": "Atļauja noņemta"
   },

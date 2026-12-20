@@ -392,6 +392,9 @@
   "toastPermissionRemoveFailed": {
     "message": "Nepavyko pašalinti leidimo"
   },
+  "toastPermissionsClearedNewIdentity": {
+    "message": "Leidimai išvalyti: šis profilis dabar prijungtas prie kitos tapatybės."
+  },
   "toastPermissionRemoved": {
     "message": "Leidimas pašalintas"
   },

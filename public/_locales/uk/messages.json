@@ -392,6 +392,9 @@
   "toastPermissionRemoveFailed": {
     "message": "Не вдалося видалити дозвіл"
   },
+  "toastPermissionsClearedNewIdentity": {
+    "message": "Дозволи скинуто: цей профіль тепер підключено до іншої ідентичності."
+  },
   "toastPermissionRemoved": {
     "message": "Дозвіл видалено"
   },

@@ -392,6 +392,9 @@
   "toastPermissionRemoveFailed": {
     "message": "Không thể xóa quyền hạn"
   },
+  "toastPermissionsClearedNewIdentity": {
+    "message": "Đã xóa quyền hạn: hồ sơ này hiện được kết nối với một danh tính khác."
+  },
   "toastPermissionRemoved": {
     "message": "Đã xóa quyền hạn"
   },
