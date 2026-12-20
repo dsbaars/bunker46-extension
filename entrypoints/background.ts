@@ -1216,7 +1216,7 @@ function startNostrConnectConnection(opts?: { asNewProfile?: boolean }): Promise
       (createNew || activeProfileId === profileId);
 
     // Wait for bunker to connect in the background; create/persist profile only on success.
-    // Cancelling, or the usual timeout, ends the wait.
+    // Cancelling, or the usual timeout, ends the wait on every relay (lib/resilient-pool.ts).
     const signal = AbortSignal.any([
       pairing.signal,
       AbortSignal.timeout(BUNKER_CONNECT_TIMEOUT_MS),
@@ -1226,6 +1226,12 @@ function startNostrConnectConnection(opts?: { asNewProfile?: boolean }): Promise
     BunkerSigner.fromURI(clientSecretBytesVal, uri, { pool, skipSwitchRelays: true }, signal)
       .then(
         async (signer) => {
+          // An answer that raced the end of the wait is not taken: once the timeout has
+          // passed, whoever learned the URI meanwhile must not become the remote signer.
+          if (signal.aborted) {
+            await disposeSigner(signer, pool);
+            return;
+          }
           let installed = false;
           try {
             await switchRelaysChecked(signer);
