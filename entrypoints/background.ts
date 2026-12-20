@@ -65,6 +65,7 @@ import type { RelayUiProbeStatus } from '@/lib/relay-ui-probe';
 import { SignerSlot } from '@/lib/signer-slot';
 import {
   migratePermissionsIdentities,
+  storePromptDecisionIfSameIdentity,
   updateProfilesForConnect,
   withoutSession,
 } from '@/lib/identity-permissions';
@@ -146,6 +147,7 @@ const permissionQueue = new PermissionQueue({
   checkPermission: (host, method, eventKind, profileId) =>
     checkPermission(host, method, eventKind, profileId),
   openPrompt: openPermissionPrompt,
+  closePrompt: closePermissionPrompt,
 });
 
 // ---------------------------------------------------------------------------
@@ -182,6 +184,8 @@ async function persistProfileSession(
     return (profiles[profileId] = { ...existing, session });
   });
   if (!write) return null;
+  // Prompts opened under the previous identity must not decide for the new one.
+  if (write.identityChanged) permissionQueue.cancelProfile(profileId);
   if (profileId === activeProfileId) activeProfile = write.result;
   return { profile: write.result, permissionsCleared: write.permissionsCleared };
 }
@@ -778,6 +782,8 @@ async function connectWithBunkerUri(
     });
     const saved = write?.result ?? null;
     const permissionsCleared = write?.permissionsCleared ?? false;
+    // Prompts opened under the previous identity must not decide for the new one.
+    if (write?.identityChanged) permissionQueue.cancelProfile(profileId);
     if (!saved || !stillCurrent(profileId)) {
       // Superseded while the write was in flight (the user switched, disconnected or
       // logged out in those milliseconds). An existing profile's session stays: a
@@ -985,11 +991,18 @@ async function openPermissionPrompt(group: PermissionGroup): Promise<number> {
   return win.id;
 }
 
+/** Takes down a prompt window the queue cancelled (see PermissionQueue.cancelProfile). */
+async function closePermissionPrompt(windowId: number): Promise<void> {
+  await chrome.windows.remove(windowId);
+}
+
 async function enforcePermission(
   senderUrl: string | undefined,
   msgType: string,
   params: unknown[] | undefined,
-  profileId: string | null
+  profileId: string | null,
+  /** The profile's identity when the request was made; a prompt decision is tied to it. */
+  signerPubkey: string | undefined
 ): Promise<{ allowed: boolean; error?: string }> {
   const method = NIP07_METHOD_MAP[msgType];
   if (!method) return { allowed: true };
@@ -1022,6 +1035,7 @@ async function enforcePermission(
     eventKind: kind,
     rawEvent: method === 'signEvent' ? params?.[0] : undefined,
     profileId: profileId ?? undefined,
+    signerPubkey,
   });
   return allowed ? { allowed: true } : { allowed: false, error: 'Permission denied' };
 }
@@ -1133,14 +1147,27 @@ chrome.runtime.onMessage.addListener(
           (msg.decision === 'allow_always' || msg.decision === 'deny_always') &&
           !isBareSignEvent
         ) {
-          await setPermission(
-            group.origin,
-            group.method,
-            msg.decision === 'allow_always' ? 'allow' : 'deny',
-            group.method === 'signEvent' ? group.eventKind : undefined,
-            // The profile the requests were made under, not whichever is active now.
-            group.profileId
+          // Only while the profile still has the identity the prompt was opened under: a
+          // prompt can outlive a Disconnect and a connect to another identity, and its rule
+          // would then apply to that one (#13). Otherwise nothing is stored and the whole
+          // group is denied.
+          const stored = await storePromptDecisionIfSameIdentity(
+            group.profileId,
+            group.signerPubkey,
+            () =>
+              setPermission(
+                group.origin,
+                group.method,
+                msg.decision === 'allow_always' ? 'allow' : 'deny',
+                group.method === 'signEvent' ? group.eventKind : undefined,
+                // The profile the requests were made under, not whichever is active now.
+                group.profileId
+              )
           );
+          if (!stored) {
+            permissionQueue.resolve(groupKey, 'deny_once', []);
+            return {};
+          }
           void updateBadgeForTabsWithOrigin(group.origin);
         }
 
@@ -1292,6 +1319,8 @@ chrome.runtime.onMessage.addListener(
         invalidateRelayAuthProbeCache();
 
         const wasActive = targetId === activeProfileId;
+        // Its open and queued prompts decide for nothing any more.
+        permissionQueue.cancelProfile(targetId);
 
         // Only removing the active profile changes the identity requests are served with.
         if (wasActive) await signerSlot.reset();
@@ -1433,6 +1462,8 @@ chrome.runtime.onMessage.addListener(
         invalidateRelayAuthProbeCache();
         // Also makes connects still in flight inert: none may bring the session back.
         await signerSlot.reset();
+        // Prompts shown for this session must not outlive it (#13).
+        if (activeProfileId) permissionQueue.cancelProfile(activeProfileId);
         if (activeProfileId) await clearProfileSession(activeProfileId);
         return {};
       }
@@ -1441,6 +1472,8 @@ chrome.runtime.onMessage.addListener(
         invalidateRelayAuthProbeCache();
         // Closes the signer, forgets reconnect failures, and makes connects in flight inert.
         await signerSlot.reset();
+        // Prompts shown for this session must not outlive it (#13).
+        if (activeProfileId) permissionQueue.cancelProfile(activeProfileId);
         const profileId = activeProfileId ?? undefined;
         if (activeProfileId) await clearProfileSession(activeProfileId);
         await clearAllPermissions(profileId);
@@ -1521,7 +1554,13 @@ chrome.runtime.onMessage.addListener(
           signEventInput = rawEvent;
         }
 
-        const permResult = await enforcePermission(sender.url, msg.type, msg.params, reqProfileId);
+        const permResult = await enforcePermission(
+          sender.url,
+          msg.type,
+          msg.params,
+          reqProfileId,
+          reqSession.signerPubkey
+        );
         if (!permResult.allowed) {
           return { error: permResult.error ?? 'Permission denied' };
         }

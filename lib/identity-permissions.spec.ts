@@ -1,10 +1,12 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { fakeBrowser } from 'wxt/testing/fake-browser';
 import {
+  mayStorePromptDecision,
   migratePermissionsIdentities,
   permissionsIdentityOf,
   recordPermissionsIdentities,
   shouldClearPermissions,
+  storePromptDecisionIfSameIdentity,
   updateProfilesForConnect,
   withoutSession,
 } from './identity-permissions';
@@ -239,5 +241,72 @@ describe('updateProfilesForConnect', () => {
     await setPermission(ORIGIN, 'getPublicKey', 'allow', undefined, 'Q');
     await updateProfilesForConnect('P', connect(B));
     expect(await checkPermission(ORIGIN, 'getPublicKey', undefined, 'Q')).toBe('allow');
+  });
+});
+
+describe('mayStorePromptDecision', () => {
+  it('allows storing while the profile still has the identity the prompt was opened under', () => {
+    expect(mayStorePromptDecision(A, profile({ session: sessionOf(A) }))).toBe(true);
+    // Disconnected since, but still that identity's permissions.
+    expect(mayStorePromptDecision(A, profile({ permissionsSignerPubkey: A }))).toBe(true);
+  });
+
+  it('refuses after the profile was connected to another identity', () => {
+    expect(mayStorePromptDecision(A, profile({ session: sessionOf(B) }))).toBe(false);
+    expect(mayStorePromptDecision(A, profile({ permissionsSignerPubkey: B }))).toBe(false);
+  });
+
+  it('refuses for a removed profile, an unknown identity, or a prompt without one', () => {
+    expect(mayStorePromptDecision(A, undefined)).toBe(false);
+    expect(mayStorePromptDecision(A, profile())).toBe(false);
+    expect(mayStorePromptDecision(undefined, profile({ session: sessionOf(A) }))).toBe(false);
+  });
+});
+
+describe('storePromptDecisionIfSameIdentity', () => {
+  const ORIGIN = 'https://example.com';
+  const allowAlways = () => setPermission(ORIGIN, 'getPublicKey', 'allow', undefined, 'P');
+
+  it('stores the rule while the identity is unchanged', async () => {
+    await saveProfiles({ P: profile({ session: sessionOf(A) }) });
+    expect(await storePromptDecisionIfSameIdentity('P', A, allowAlways)).toBe(true);
+    expect(await checkPermission(ORIGIN, 'getPublicKey', undefined, 'P')).toBe('allow');
+  });
+
+  it('stores nothing once the profile was connected to another identity', async () => {
+    await saveProfiles({ P: profile({ session: sessionOf(B) }) });
+    const write = vi.fn(allowAlways);
+    expect(await storePromptDecisionIfSameIdentity('P', A, write)).toBe(false);
+    expect(write).not.toHaveBeenCalled();
+    expect(await getPermissions('P')).toEqual({});
+  });
+
+  it('stores nothing for a profile that is gone', async () => {
+    const write = vi.fn(allowAlways);
+    expect(await storePromptDecisionIfSameIdentity('P', A, write)).toBe(false);
+    expect(write).not.toHaveBeenCalled();
+  });
+
+  it('a stale "Allow always" after Disconnect and a connect to B stores nothing', async () => {
+    // The prompt opened while P signed as A; then the user disconnected and connected B.
+    await saveProfiles({ P: profile({ session: sessionOf(A) }) });
+    await updateProfiles((profiles) => (profiles.P = withoutSession(profiles.P!)));
+    await updateProfilesForConnect('P', (profiles) => {
+      return (profiles.P = { ...profiles.P!, session: sessionOf(B) });
+    });
+    expect(await storePromptDecisionIfSameIdentity('P', A, allowAlways)).toBe(false);
+    expect(await getPermissions('P')).toEqual({});
+  });
+
+  it('is ordered against a connect to another identity by the profiles lock', async () => {
+    await saveProfiles({ P: profile({ session: sessionOf(A) }) });
+    // The decision is queued first: it is stored, and the connect then clears it.
+    const decision = storePromptDecisionIfSameIdentity('P', A, allowAlways);
+    const connect = updateProfilesForConnect('P', (profiles) => {
+      return (profiles.P = { ...profiles.P!, session: sessionOf(B) });
+    });
+    expect(await decision).toBe(true);
+    expect((await connect)?.permissionsCleared).toBe(true);
+    expect(await getPermissions('P')).toEqual({});
   });
 });

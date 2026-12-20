@@ -113,7 +113,7 @@ export async function migratePermissionsIdentities(): Promise<void> {
 export function updateProfilesForConnect<T>(
   profileId: string,
   mutate: ProfilesMutator<T>
-): Promise<{ result: T; permissionsCleared: boolean } | null> {
+): Promise<{ result: T; permissionsCleared: boolean; identityChanged: boolean } | null> {
   return withProfilesLock(async () => {
     const profiles = await getProfiles();
     const permissions = await getPermissions(profileId);
@@ -125,6 +125,8 @@ export function updateProfilesForConnect<T>(
     if (result === null || result === undefined) return null;
 
     const nextSignerPubkey = profiles[profileId]?.session?.signerPubkey;
+    // Prompts still open for the previous identity must not decide for this one.
+    const identityChanged = existed && recordedSignerPubkey !== nextSignerPubkey;
     const permissionsCleared =
       existed &&
       !!nextSignerPubkey &&
@@ -133,6 +135,39 @@ export function updateProfilesForConnect<T>(
       [STORAGE_KEY_PROFILES]: profiles,
       ...(permissionsCleared ? { [permissionsStorageKey(profileId)]: {} } : {}),
     });
-    return { result, permissionsCleared };
+    return { result, permissionsCleared, identityChanged };
+  });
+}
+
+/**
+ * Whether a prompt decision may still be stored as a rule: only while the profile has the
+ * identity the prompt's requests were made under. A prompt opened while the profile signed
+ * as A can outlive a Disconnect and a connect to B; its "Allow always" must not become a
+ * rule B is then served under.
+ */
+export function mayStorePromptDecision(
+  groupSignerPubkey: string | undefined,
+  profile: Profile | undefined
+): boolean {
+  return !!groupSignerPubkey && permissionsIdentityOf(profile) === groupSignerPubkey;
+}
+
+/**
+ * Store a prompt decision (`write`) only while the profile still has the identity the
+ * prompt was opened under; resolves with whether it was stored. Runs under the profiles
+ * lock, so it is ordered against updateProfilesForConnect(): it either lands before a
+ * connect to another identity (whose write then clears it) or sees the new identity and
+ * stores nothing.
+ */
+export function storePromptDecisionIfSameIdentity(
+  profileId: string | undefined,
+  groupSignerPubkey: string | undefined,
+  write: () => Promise<void>
+): Promise<boolean> {
+  return withProfilesLock(async () => {
+    const profile = profileId ? (await getProfiles())[profileId] : undefined;
+    if (!mayStorePromptDecision(groupSignerPubkey, profile)) return false;
+    await write();
+    return true;
   });
 }

@@ -49,6 +49,11 @@ export type PermissionGroup = {
   eventKind?: number;
   /** Profile the requests were made under. A rule from this group is stored for it alone. */
   profileId?: string;
+  /**
+   * Identity (the profile's session signerPubkey) the requests were made under. A decision
+   * is only stored while the profile still has this identity.
+   */
+  signerPubkey?: string;
   requests: QueuedRequest[];
   /** Prompt window currently showing this group, or null while it is queued. */
   windowId: number | null;
@@ -64,6 +69,8 @@ export type PermissionQueueDeps = {
   ) => Promise<PermissionDecision | null>;
   /** Open the prompt window for a group and resolve with its window id. */
   openPrompt: (group: PermissionGroup) => Promise<number>;
+  /** Close a prompt window the queue no longer wants on screen (see cancelProfile). */
+  closePrompt?: (windowId: number) => void | Promise<void>;
   createRequestId?: () => string;
   /** Window in which requests are collected before the prompt opens (ms). */
   collectMs?: number;
@@ -109,6 +116,7 @@ export class PermissionQueue {
     eventKind?: number;
     rawEvent?: unknown;
     profileId?: string;
+    signerPubkey?: string;
   }): Promise<boolean> {
     const key = groupKeyFor(input.origin, input.method, input.eventKind, input.profileId);
     // Only pending groups are joinable — never `this.active`, which the user is
@@ -121,6 +129,7 @@ export class PermissionQueue {
         method: input.method,
         eventKind: input.eventKind,
         profileId: input.profileId,
+        signerPubkey: input.signerPubkey,
         requests: [],
         windowId: null,
       };
@@ -170,6 +179,38 @@ export class PermissionQueue {
     return group;
   }
 
+  /**
+   * Deny every group of `profileId`, the one on screen and the queued ones, and close the
+   * prompt window. Used when the profile disconnects, logs out or is connected to another
+   * identity: a decision shown for the previous state must not be taken any more. Returns
+   * the cancelled groups.
+   */
+  cancelProfile(profileId: string): PermissionGroup[] {
+    const cancelled = [...this.groups.values()].filter((g) => g.profileId === profileId);
+    const active = this.active?.profileId === profileId ? this.active : null;
+    for (const group of cancelled) this.finish(group, false);
+    if (active) {
+      this.finish(active, false);
+      if (active.windowId !== null) void this.closePromptQuietly(active.windowId);
+      cancelled.push(active);
+      void this.pump();
+    }
+    return cancelled;
+  }
+
+  private async closePromptQuietly(windowId: number): Promise<void> {
+    try {
+      await this.deps.closePrompt?.(windowId);
+    } catch {
+      /* already closed */
+    }
+  }
+
+  /** True while `group` is still queued, i.e. nothing finished (e.g. cancelled) it. */
+  private isQueued(group: PermissionGroup): boolean {
+    return this.groups.get(group.key) === group;
+  }
+
   private finish(group: PermissionGroup, allowed: boolean, approved?: Set<string>): void {
     // A newer pending group may already own this key; only drop our own entry.
     if (this.groups.get(group.key) === group) this.groups.delete(group.key);
@@ -202,6 +243,8 @@ export class PermissionQueue {
           group.eventKind,
           group.profileId
         );
+        // Cancelled while the check ran: its requests are already denied.
+        if (!this.isQueued(group)) continue;
         if (stored === 'allow' || stored === 'deny') {
           this.finish(group, stored === 'allow');
           continue;
@@ -212,6 +255,11 @@ export class PermissionQueue {
           windowId = await this.deps.openPrompt(group);
         } catch {
           this.finish(group, false);
+          continue;
+        }
+        // Cancelled while its prompt was opening: take the window down again.
+        if (!this.isQueued(group)) {
+          void this.closePromptQuietly(windowId);
           continue;
         }
 
