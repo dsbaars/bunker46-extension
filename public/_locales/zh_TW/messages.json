@@ -219,7 +219,13 @@
     "message": "$1（掃描使用）"
   },
   "reconnectionFailedMessage": {
-    "message": "無法恢復連線。Bunker 可能已撤銷存取權限。"
+    "message": "無法連線到您的簽署者。請檢查網路連線與中繼站，然後再試一次。"
+  },
+  "reconnect": {
+    "message": "重新連線"
+  },
+  "reconnectAutoRetry": {
+    "message": "$1 秒後自動重試"
   },
   "relayNip42AuthFailedTitle": {
     "message": "NIP-42 中繼認證失敗或逾時。"
@@ -306,7 +312,7 @@
     "message": "每行一個中繼器 URL（或以逗號分隔）。用於產生透過 Nostrconnect 連線的 QR/URI。"
   },
   "settingsNostrConnectRelaysPlaceholder": {
-    "message": "wss://relay.nsec.app"
+    "message": "wss://relay.nip46.com"
   },
   "settingsSpecifyNostrConnectRelays": {
     "message": "指定 Nostrconnect 中繼器"

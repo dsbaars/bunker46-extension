@@ -219,7 +219,13 @@
     "message": "$1 (pindai untuk digunakan)"
   },
   "reconnectionFailedMessage": {
-    "message": "Koneksi tidak dapat dipulihkan. Bunker mungkin telah mencabut akses."
+    "message": "Penanda tangan Anda tidak dapat dijangkau. Periksa koneksi dan relay Anda, lalu coba lagi."
+  },
+  "reconnect": {
+    "message": "Hubungkan ulang"
+  },
+  "reconnectAutoRetry": {
+    "message": "Mencoba lagi otomatis dalam $1 dtk"
   },
   "relayNip42AuthFailedTitle": {
     "message": "Autentikasi relay NIP-42 gagal atau habis waktu."
@@ -306,7 +312,7 @@
     "message": "Satu URL relay per baris (atau dipisahkan koma). Digunakan saat membuat QR/URI untuk koneksi via Nostrconnect."
   },
   "settingsNostrConnectRelaysPlaceholder": {
-    "message": "wss://relay.nsec.app"
+    "message": "wss://relay.nip46.com"
   },
   "settingsSpecifyNostrConnectRelays": {
     "message": "Tentukan relay Nostrconnect"

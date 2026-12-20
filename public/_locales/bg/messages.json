@@ -219,7 +219,13 @@
     "message": "$1 (сканирайте за използване)"
   },
   "reconnectionFailedMessage": {
-    "message": "Връзката не можа да бъде възстановена. Bunker може да е отменил достъпа."
+    "message": "Подписващият не е достъпен. Проверете връзката и релетата си, след което опитайте отново."
+  },
+  "reconnect": {
+    "message": "Свържи отново"
+  },
+  "reconnectAutoRetry": {
+    "message": "Автоматичен нов опит след $1 с"
   },
   "relayNip42AuthFailedTitle": {
     "message": "NIP-42 удостоверяването на релето неуспя или изтече времето."
@@ -306,7 +312,7 @@
     "message": "Едно URL на реле на ред (или разделени със запетая). Използва се при генериране на QR/URI за свързване чрез Nostrconnect."
   },
   "settingsNostrConnectRelaysPlaceholder": {
-    "message": "wss://relay.nsec.app"
+    "message": "wss://relay.nip46.com"
   },
   "settingsSpecifyNostrConnectRelays": {
     "message": "Задай Nostrconnect релета"

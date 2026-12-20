@@ -219,7 +219,13 @@
     "message": "$1 (scannen om te gebruiken)"
   },
   "reconnectionFailedMessage": {
-    "message": "Verbinding kon niet worden hersteld. De bunker heeft mogelijk de toegang ingetrokken."
+    "message": "Uw ondertekenaar is niet bereikbaar. Controleer uw verbinding en relays en probeer het opnieuw."
+  },
+  "reconnect": {
+    "message": "Opnieuw verbinden"
+  },
+  "reconnectAutoRetry": {
+    "message": "Automatisch opnieuw proberen over $1 s"
   },
   "relayNip42AuthFailedTitle": {
     "message": "NIP-42-relayauthenticatie mislukt of time-out."
@@ -306,7 +312,7 @@
     "message": "Eén relay-URL per regel (of gescheiden door komma's). Gebruikt bij het genereren van de QR/URI om via Nostrconnect te verbinden."
   },
   "settingsNostrConnectRelaysPlaceholder": {
-    "message": "wss://relay.nsec.app"
+    "message": "wss://relay.nip46.com"
   },
   "settingsSpecifyNostrConnectRelays": {
     "message": "Nostrconnect-relays opgeven"

@@ -219,7 +219,13 @@
     "message": "$1 (відскануйте для використання)"
   },
   "reconnectionFailedMessage": {
-    "message": "Не вдалося відновити з'єднання. Можливо, бункер відкликав доступ."
+    "message": "Не вдалося зв'язатися з вашим підписантом. Перевірте підключення та реле, потім спробуйте ще раз."
+  },
+  "reconnect": {
+    "message": "Перепідключитися"
+  },
+  "reconnectAutoRetry": {
+    "message": "Автоматична повторна спроба через $1 с"
   },
   "relayNip42AuthFailedTitle": {
     "message": "NIP-42 автентифікація на реле не вдалася або час вичерпано."
@@ -306,7 +312,7 @@
     "message": "Один URL ретранслятора на рядок (або через кому). Використовуються при створенні QR/URI для підключення через Nostrconnect."
   },
   "settingsNostrConnectRelaysPlaceholder": {
-    "message": "wss://relay.nsec.app"
+    "message": "wss://relay.nip46.com"
   },
   "settingsSpecifyNostrConnectRelays": {
     "message": "Вказати ретранслятори Nostrconnect"

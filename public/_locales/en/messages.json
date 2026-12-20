@@ -180,7 +180,7 @@
     "message": "Nostr Connect relays"
   },
   "settingsNostrConnectRelaysPlaceholder": {
-    "message": "wss://relay.nsec.app"
+    "message": "wss://relay.nip46.com"
   },
   "settingsNostrConnectRelaysHint": {
     "message": "One relay URL per line (or comma-separated). Used when generating the QR/URI for connecting via Nostrconnect."
@@ -381,7 +381,13 @@
     "message": "Failed to remove profile"
   },
   "reconnectionFailedMessage": {
-    "message": "Connection could not be restored. The bunker may have revoked access."
+    "message": "Could not reach your signer. Check your connection and relays, then try again."
+  },
+  "reconnect": {
+    "message": "Reconnect"
+  },
+  "reconnectAutoRetry": {
+    "message": "Trying again automatically in $1 s"
   },
   "renameProfile": {
     "message": "Rename profile"

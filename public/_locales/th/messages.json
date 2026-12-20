@@ -219,7 +219,13 @@
     "message": "$1 (สแกนเพื่อใช้งาน)"
   },
   "reconnectionFailedMessage": {
-    "message": "ไม่สามารถกู้คืนการเชื่อมต่อได้ bunker อาจเพิกถอนการเข้าถึงแล้ว"
+    "message": "ไม่สามารถติดต่อผู้ลงนามของคุณได้ ตรวจสอบการเชื่อมต่อและรีเลย์ แล้วลองอีกครั้ง"
+  },
+  "reconnect": {
+    "message": "เชื่อมต่อใหม่"
+  },
+  "reconnectAutoRetry": {
+    "message": "จะลองใหม่อัตโนมัติใน $1 วินาที"
   },
   "relayNip42AuthFailedTitle": {
     "message": "การยืนยันตัวตน NIP-42 ของรีเลย์ล้มเหลวหรือหมดเวลา"
@@ -306,7 +312,7 @@
     "message": "URL relay หนึ่งรายการต่อบรรทัด (หรือคั่นด้วยจุลภาค) ใช้เมื่อสร้าง QR/URI สำหรับการเชื่อมต่อผ่าน Nostrconnect"
   },
   "settingsNostrConnectRelaysPlaceholder": {
-    "message": "wss://relay.nsec.app"
+    "message": "wss://relay.nip46.com"
   },
   "settingsSpecifyNostrConnectRelays": {
     "message": "ระบุ nostrconnect relay"

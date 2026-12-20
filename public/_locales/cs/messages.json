@@ -219,7 +219,13 @@
     "message": "$1 (naskenujte pro použití)"
   },
   "reconnectionFailedMessage": {
-    "message": "Připojení se nepodařilo obnovit. Bunker mohl odvolat přístup."
+    "message": "Váš podepisovatel není dostupný. Zkontrolujte připojení a relé a zkuste to znovu."
+  },
+  "reconnect": {
+    "message": "Znovu připojit"
+  },
+  "reconnectAutoRetry": {
+    "message": "Automatický další pokus za $1 s"
   },
   "relayNip42AuthFailedTitle": {
     "message": "NIP-42 ověření relaye selhalo nebo vypršel čas."
@@ -306,7 +312,7 @@
     "message": "Jedna URL přenosového uzlu na řádek (nebo oddělená čárkou). Používá se při generování QR/URI pro připojení přes Nostrconnect."
   },
   "settingsNostrConnectRelaysPlaceholder": {
-    "message": "wss://relay.nsec.app"
+    "message": "wss://relay.nip46.com"
   },
   "settingsSpecifyNostrConnectRelays": {
     "message": "Zadat Nostrconnect přenosové uzly"

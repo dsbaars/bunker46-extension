@@ -219,7 +219,13 @@
     "message": "$1 (skanna til að nota)"
   },
   "reconnectionFailedMessage": {
-    "message": "Tókst ekki að endurreisa tenginguna. Bunker kann að hafa afturkallað aðgang."
+    "message": "Ekki náðist í undirritarann þinn. Athugaðu tenginguna og endurvarpana og reyndu aftur."
+  },
+  "reconnect": {
+    "message": "Tengjast aftur"
+  },
+  "reconnectAutoRetry": {
+    "message": "Reynir sjálfkrafa aftur eftir $1 sek."
   },
   "relayNip42AuthFailedTitle": {
     "message": "NIP-42 miðlunarauðkenning mistókst eða rann út á tíma."
@@ -306,7 +312,7 @@
     "message": "Ein miðlara-URL á línu (eða aðskilin með kommu). Notað þegar QR/URI er búið til fyrir tengingu í gegnum Nostrconnect."
   },
   "settingsNostrConnectRelaysPlaceholder": {
-    "message": "wss://relay.nsec.app"
+    "message": "wss://relay.nip46.com"
   },
   "settingsSpecifyNostrConnectRelays": {
     "message": "Tilgreina Nostrconnect miðlarar"

@@ -8,12 +8,8 @@ import {
   toBunkerURL,
 } from 'nostr-tools/nip46';
 import { bytesToHex } from '@/lib/hex';
-import {
-  DEFAULT_NOSTRCONNECT_RELAYS,
-  KIND0_FALLBACK_RELAYS,
-  NIP46_APP_NAME,
-  PURPLE_PAGES_RELAY,
-} from '@/lib/constants';
+import { KIND0_FALLBACK_RELAYS, NIP46_APP_NAME, PURPLE_PAGES_RELAY } from '@/lib/constants';
+import { getNostrConnectRelays } from '@/lib/nostrconnect-relays';
 import {
   checkPermission,
   setPermission,
@@ -69,8 +65,6 @@ import {
   updateProfilesForConnect,
   withoutSession,
 } from '@/lib/identity-permissions';
-
-const STORAGE_KEY_NOSTRCONNECT_RELAYS = 'nostrConnectRelays';
 
 const NIP07_METHOD_MAP: Record<string, string> = {
   NIP07_GET_PUBLIC_KEY: 'getPublicKey',
@@ -616,6 +610,63 @@ function reconnectFromSession(opts?: { respectCooldown?: boolean }): Promise<boo
   });
 }
 
+/** True when the active profile has a session but no signer created for it. */
+function activeProfileNeedsSigner(): boolean {
+  const session = activeProfile?.session;
+  return !!session && !signerSlot.boundTo(activeProfileId, session.signerPubkey);
+}
+
+/**
+ * Connection state of the active profile, as GET_SESSION and RECONNECT report it to the
+ * popup. Reads state only; starting a reconnect is up to the caller.
+ */
+function sessionStatus() {
+  // The relays a reconnect of the active profile tries (and, after a failure, tried).
+  const sessionRelays = activeProfile?.session?.relays ?? [];
+  if (signerSlot.isReconnecting(activeProfileId)) {
+    return {
+      connected: false,
+      reconnecting: true,
+      reconnectingRelays: sessionRelays,
+      activeProfileId,
+      profileName: activeProfile?.name,
+      profilePicture: activeProfile?.picture,
+    };
+  }
+  if (activeProfile?.session && activeProfileNeedsSigner()) {
+    if (signerSlot.hasFailed(activeProfileId)) {
+      return {
+        connected: false,
+        reconnectionFailed: true,
+        reconnectionFailedRelays: sessionRelays,
+        activeProfileId,
+        profileName: activeProfile.name,
+        profilePicture: activeProfile.picture,
+      };
+    }
+    // No signer and no attempt recorded yet: the caller has just started one, or will.
+    return {
+      connected: false,
+      reconnecting: true,
+      reconnectingRelays: sessionRelays,
+      activeProfileId,
+      profileName: activeProfile.name,
+      profilePicture: activeProfile.picture,
+    };
+  }
+  if (activeProfile?.session) {
+    return {
+      connected: true,
+      signerPubkey: activeProfile.session.signerPubkey,
+      relays: activeProfile.session.relays,
+      profileName: activeProfile.name,
+      profilePicture: activeProfile.picture,
+      activeProfileId,
+    };
+  }
+  return { connected: false, activeProfileId };
+}
+
 /**
  * The connect attempt behind reconnectFromSession(). It works from the `profile` snapshot
  * taken when the attempt started, so a profile switch meanwhile cannot mix one profile's
@@ -865,12 +916,7 @@ function startNostrConnectConnection(opts?: { asNewProfile?: boolean }): Promise
 
     const clientPubkey = getPublicKey(clientSecretBytesVal);
 
-    const data = await chrome.storage.local.get(STORAGE_KEY_NOSTRCONNECT_RELAYS);
-    const stored = data[STORAGE_KEY_NOSTRCONNECT_RELAYS] as string[] | undefined;
-    const relays =
-      Array.isArray(stored) && stored.length > 0
-        ? stored.map((r) => String(r).trim()).filter((r) => r.length > 0)
-        : DEFAULT_NOSTRCONNECT_RELAYS;
+    const { relays } = await getNostrConnectRelays();
 
     // Built after the relay list is known: only these relays may receive a NIP-42 signature.
     const pool = new Nip42ResilientPool(clientSecretBytesVal, relays, {
@@ -1048,6 +1094,7 @@ async function enforcePermission(
 const PRIVILEGED_MESSAGE_TYPES = new Set([
   'PERMISSION_RESPONSE',
   'GET_SESSION',
+  'RECONNECT',
   'CONNECT_BUNKER_URI',
   'CONNECT_VIA_NOSTRCONNECT',
   'GET_PROFILES',
@@ -1211,58 +1258,27 @@ chrome.runtime.onMessage.addListener(
 
       if (msg.type === 'GET_SESSION') {
         await loadActiveProfileFromStorage();
-        // The relays a reconnect of the active profile tries (and, after a failure, tried).
-        const sessionRelays = activeProfile?.session?.relays ?? [];
-        if (signerSlot.isReconnecting(activeProfileId)) {
-          return {
-            connected: false,
-            reconnecting: true,
-            reconnectingRelays: sessionRelays,
-            activeProfileId,
-            profileName: activeProfile?.name,
-            profilePicture: activeProfile?.picture,
-          };
-        }
-        // Connected only with a signer created for this profile and identity.
-        const connectedSigner = signerSlot.boundTo(
-          activeProfileId,
-          activeProfile?.session?.signerPubkey
-        );
-        if (activeProfile?.session && !connectedSigner) {
-          if (signerSlot.hasFailed(activeProfileId)) {
-            return {
-              connected: false,
-              reconnectionFailed: true,
-              reconnectionFailedRelays: sessionRelays,
-              activeProfileId,
-              profileName: activeProfile.name,
-              profilePicture: activeProfile.picture,
-            };
-          }
+        if (activeProfileNeedsSigner()) {
           // Kick off reconnect in the background (shared with any attempt already
-          // running); return reconnecting:true immediately so the popup doesn't block for
-          // 30 s on a slow/failing relay.
+          // running), so the popup doesn't block for 30 s on a slow/failing relay. After a
+          // failure this dials again only once the cooldown has passed: reopening the
+          // popup later retries, while a popup polling GET_SESSION cannot loop.
+          void reconnectFromSession({ respectCooldown: true });
+        }
+        return sessionStatus();
+      }
+
+      if (msg.type === 'RECONNECT') {
+        await loadActiveProfileFromStorage();
+        if (activeProfileNeedsSigner()) {
+          // An explicit request from the popup: forget the failure and its cooldown and
+          // dial now (shared with any attempt already running). Extension pages only, so
+          // a web page cannot use this to skip the cooldown.
+          signerSlot.clearFailure();
+          invalidateRelayAuthProbeCache();
           void reconnectFromSession();
-          return {
-            connected: false,
-            reconnecting: true,
-            reconnectingRelays: sessionRelays,
-            activeProfileId,
-            profileName: activeProfile.name,
-            profilePicture: activeProfile.picture,
-          };
         }
-        if (connectedSigner && activeProfile?.session) {
-          return {
-            connected: true,
-            signerPubkey: activeProfile.session.signerPubkey,
-            relays: activeProfile.session.relays,
-            profileName: activeProfile.name,
-            profilePicture: activeProfile.picture,
-            activeProfileId,
-          };
-        }
-        return { connected: false, activeProfileId };
+        return sessionStatus();
       }
 
       if (msg.type === 'CONNECT_BUNKER_URI' && msg.uri) {
@@ -1636,15 +1652,19 @@ chrome.windows.onRemoved.addListener((windowId: number) => {
   permissionQueue.handleWindowClosed(windowId);
 });
 
-export default defineBackground(async () => {
-  // Run migration (idempotent) before anything else
-  await migrateToProfiles();
-  // Clean up one-time connect secrets stored by earlier versions (idempotent).
-  await stripStoredBunkerSecrets();
-  // Record each connected profile's identity before any session can be removed (#13).
-  await migratePermissionsIdentities();
+// WXT requires a synchronous main(); the listeners above are registered at module load,
+// so only this startup work is async (#7).
+export default defineBackground(() => {
+  void (async () => {
+    // Run migration (idempotent) before anything else
+    await migrateToProfiles();
+    // Clean up one-time connect secrets stored by earlier versions (idempotent).
+    await stripStoredBunkerSecrets();
+    // Record each connected profile's identity before any session can be removed (#13).
+    await migratePermissionsIdentities();
 
-  // Load active profile and attempt reconnect
-  await loadActiveProfileFromStorage();
-  if (activeProfile?.session && !signerSlot.current) void reconnectFromSession();
+    // Load active profile and attempt reconnect
+    await loadActiveProfileFromStorage();
+    if (activeProfile?.session && !signerSlot.current) void reconnectFromSession();
+  })().catch((e) => console.error(BUNKER_LOG_PREFIX, 'background startup failed', e));
 });

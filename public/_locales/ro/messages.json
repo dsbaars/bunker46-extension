@@ -219,7 +219,13 @@
     "message": "$1 (scanați pentru utilizare)"
   },
   "reconnectionFailedMessage": {
-    "message": "Conexiunea nu a putut fi restabilită. Bunker poate fi revocat accesul."
+    "message": "Semnatarul dvs. nu poate fi contactat. Verificați conexiunea și releele, apoi încercați din nou."
+  },
+  "reconnect": {
+    "message": "Reconectare"
+  },
+  "reconnectAutoRetry": {
+    "message": "Reîncercare automată în $1 s"
   },
   "relayNip42AuthFailedTitle": {
     "message": "Autentificarea NIP-42 a relay-ului a eșuat sau a expirat."
@@ -306,7 +312,7 @@
     "message": "Un URL de releu pe linie (sau separate prin virgulă). Utilizat la generarea QR/URI pentru conectare prin Nostrconnect."
   },
   "settingsNostrConnectRelaysPlaceholder": {
-    "message": "wss://relay.nsec.app"
+    "message": "wss://relay.nip46.com"
   },
   "settingsSpecifyNostrConnectRelays": {
     "message": "Specificați relee Nostrconnect"

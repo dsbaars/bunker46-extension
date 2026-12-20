@@ -219,7 +219,13 @@
     "message": "$1 (σαρώστε για χρήση)"
   },
   "reconnectionFailedMessage": {
-    "message": "Η σύνδεση δεν μπόρεσε να αποκατασταθεί. Το bunker ενδέχεται να έχει ανακαλέσει την πρόσβαση."
+    "message": "Δεν ήταν δυνατή η επικοινωνία με τον υπογράφοντά σας. Ελέγξτε τη σύνδεσή σας και τους αναμεταδότες και δοκιμάστε ξανά."
+  },
+  "reconnect": {
+    "message": "Επανασύνδεση"
+  },
+  "reconnectAutoRetry": {
+    "message": "Αυτόματη νέα προσπάθεια σε $1 δ"
   },
   "relayNip42AuthFailedTitle": {
     "message": "Η ταυτοποίηση ρελέ NIP-42 απέτυχε ή έληξε το χρονικό όριο."
@@ -306,7 +312,7 @@
     "message": "Μία διεύθυνση URL αναμεταδότη ανά γραμμή (ή διαχωρισμένες με κόμμα). Χρησιμοποιείται κατά τη δημιουργία QR/URI για σύνδεση μέσω Nostrconnect."
   },
   "settingsNostrConnectRelaysPlaceholder": {
-    "message": "wss://relay.nsec.app"
+    "message": "wss://relay.nip46.com"
   },
   "settingsSpecifyNostrConnectRelays": {
     "message": "Καθορισμός αναμεταδοτών Nostrconnect"

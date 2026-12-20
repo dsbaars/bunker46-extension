@@ -219,7 +219,13 @@
     "message": "$1 (skanni kasutamiseks)"
   },
   "reconnectionFailedMessage": {
-    "message": "Ühendust ei õnnestunud taastada. Bunker võis juurdepääsu tühistada."
+    "message": "Allkirjastajaga ei õnnestunud ühendust saada. Kontrolli ühendust ja releesid ning proovi uuesti."
+  },
+  "reconnect": {
+    "message": "Ühenda uuesti"
+  },
+  "reconnectAutoRetry": {
+    "message": "Automaatne uus katse $1 s pärast"
   },
   "relayNip42AuthFailedTitle": {
     "message": "NIP-42 relee autentimine ebaõnnestus või aegus."
@@ -306,7 +312,7 @@
     "message": "Üks relee URL rea kohta (või komaga eraldatud). Kasutatakse Nostrconnecti kaudu ühendamiseks QR/URI loomisel."
   },
   "settingsNostrConnectRelaysPlaceholder": {
-    "message": "wss://relay.nsec.app"
+    "message": "wss://relay.nip46.com"
   },
   "settingsSpecifyNostrConnectRelays": {
     "message": "Määra Nostrconnecti relee-d"

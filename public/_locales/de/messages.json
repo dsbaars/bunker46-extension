@@ -219,7 +219,13 @@
     "message": "$1 (scannen zum Verwenden)"
   },
   "reconnectionFailedMessage": {
-    "message": "Verbindung konnte nicht wiederhergestellt werden. Der Bunker hat den Zugriff möglicherweise widerrufen."
+    "message": "Ihr Signer ist nicht erreichbar. Prüfen Sie Ihre Verbindung und die Relays und versuchen Sie es erneut."
+  },
+  "reconnect": {
+    "message": "Erneut verbinden"
+  },
+  "reconnectAutoRetry": {
+    "message": "Automatischer neuer Versuch in $1 s"
   },
   "relayNip42AuthFailedTitle": {
     "message": "NIP-42-Relay-Authentifizierung fehlgeschlagen oder Zeitüberschreitung."
@@ -306,7 +312,7 @@
     "message": "Eine Relay-URL pro Zeile (oder kommagetrennt). Wird beim Erzeugen des QR/URI für die Verbindung über Nostrconnect verwendet."
   },
   "settingsNostrConnectRelaysPlaceholder": {
-    "message": "wss://relay.nsec.app"
+    "message": "wss://relay.nip46.com"
   },
   "settingsSpecifyNostrConnectRelays": {
     "message": "Nostrconnect-Relays angeben"

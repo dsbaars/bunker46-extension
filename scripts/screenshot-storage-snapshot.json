@@ -42,7 +42,6 @@
     "relays": ["wss://relay.nsec.app", "wss://relay.damus.io", "wss://nos.lol"],
     "signerPubkey": "52bc9087706bc8c318e50fb5a87e8868a0f0551e6254d6275ff64b4f99c8ad73"
   },
-  "nostrConnectRelays": ["wss://relay.nsec.app"],
   "privacyMode": false,
   "showNostrBadge": true,
   "specifyNostrConnectRelays": false,
