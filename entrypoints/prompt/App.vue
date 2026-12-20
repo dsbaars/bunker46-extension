@@ -185,6 +185,14 @@ async function loadGroup(retries = 1): Promise<void> {
       return loadGroup(retries - 1);
     }
     requests.value = list;
+    // What is asked, from the background: the prompt's URL carries only its random id.
+    if (typeof res?.origin === 'string') origin.value = res.origin;
+    if (typeof res?.method === 'string') method.value = res.method;
+    // Exactly a kind as the background stores it; anything else names no kind.
+    eventKind.value =
+      Number.isInteger(res?.eventKind) && res.eventKind >= 0 && res.eventKind <= 65535
+        ? res.eventKind
+        : null;
     identity.value = res?.identity && typeof res.identity.pubkey === 'string' ? res.identity : null;
     allowAlwaysOffered.value = res?.allowAlways !== false;
     denyAlwaysOffered.value = res?.denyAlways !== false;
@@ -201,19 +209,8 @@ async function loadGroup(retries = 1): Promise<void> {
 }
 
 onMounted(async () => {
-  // The background reads this window's groupKey from its own URL; the prompt never
+  // The background finds this prompt's group by the id in its own URL; the prompt never
   // sends it back.
-  const params = new URLSearchParams(window.location.search);
-  origin.value = params.get('origin') ?? 'unknown';
-  method.value = params.get('method') ?? 'unknown';
-
-  // Exactly a decimal kind, as the background writes it: never parseInt, which reads 1e21
-  // as 1 and would name a different kind than the one the rule is stored for.
-  const kindParam = params.get('eventKind');
-  if (kindParam && /^\d{1,5}$/.test(kindParam) && Number(kindParam) <= 65535) {
-    eventKind.value = Number(kindParam);
-  }
-
   await loadGroup();
 
   await nextTick();

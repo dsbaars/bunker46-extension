@@ -67,7 +67,7 @@ export interface PromptSurfaceApi {
   };
 }
 
-/** `url` with `surface=tab` added, keeping every existing parameter (the prompt's groupKey). */
+/** `url` with `surface=tab` added, keeping every existing parameter (the prompt's id). */
 export function withTabSurface(url: string): string {
   const parsed = new URL(url);
   parsed.searchParams.set(PROMPT_SURFACE_PARAM, PROMPT_SURFACE_TAB);

@@ -467,6 +467,29 @@ describe('permission queue', () => {
     ).resolves.toBe(false);
   });
 
+  it('gives each prompt its own id, and only that prompt decides its group', async () => {
+    const { queue, opened } = makeQueue();
+    const first = queue.request({ origin: 'https://a.example', method: 'getPublicKey' });
+    await settle();
+    const id1 = opened[0]!.promptId!;
+    expect(id1).toMatch(/^[0-9a-f-]{36}$/);
+    expect(queue.getPromptGroup(id1)).toBe(opened[0]);
+    expect(queue.getPromptGroup('not-a-prompt')).toBeUndefined();
+
+    queue.resolvePrompt(id1, 'deny_once');
+    await expect(first).resolves.toBe(false);
+
+    // The same scope again: a new group with the same key, under a new prompt id.
+    const second = queue.request({ origin: 'https://a.example', method: 'getPublicKey' });
+    await settle();
+    expect(opened[1]!.key).toBe(opened[0]!.key);
+    expect(opened[1]!.promptId).not.toBe(id1);
+    // The first prompt, if it is still on screen, can neither see nor decide it.
+    expect(queue.getPromptGroup(id1)).toBeUndefined();
+    expect(queue.resolvePrompt(id1, 'allow_once', allIds(opened[1]!))).toBeNull();
+    expect(await Promise.race([second, Promise.resolve('waiting')])).toBe('waiting');
+  });
+
   it('counts the cap apart for private and normal windows', async () => {
     const { queue } = makeQueue();
     void queue.request({ origin: 'https://a.example', method: 'getPublicKey' });

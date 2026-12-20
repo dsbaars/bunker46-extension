@@ -26,7 +26,7 @@ async function openPrompt(
   }
 ): Promise<void> {
   await page.addInitScript(
-    ({ requests, extras }: { requests: StubRequest[]; extras: GroupExtras }) => {
+    ({ group, extras }: { group: Record<string, unknown>; extras: GroupExtras }) => {
       const w = window as unknown as {
         __sent: unknown[];
         __listeners: ((msg: unknown) => void)[];
@@ -52,29 +52,26 @@ async function openPrompt(
       runtime.sendMessage = async (msg: unknown) => {
         w.__sent.push(msg);
         if ((msg as { type: string }).type === 'GET_PERMISSION_GROUP')
-          return { requests, ...extras };
+          return { ...group, ...extras };
         if ((msg as { type: string }).type === 'PROMPT_KEEPALIVE') return w.__keepaliveReply;
         return {};
       };
       runtime.onMessage.addListener = (fn) => w.__listeners.push(fn);
       runtime.onMessage.removeListener = () => {};
     },
-    { requests: opts.requests, extras: opts.extras ?? {} }
+    {
+      // What the background answers: the prompt's URL carries only its id.
+      group: {
+        origin: opts.origin ?? 'https://client.test',
+        method: opts.method,
+        eventKind: opts.eventKind ?? null,
+        requests: opts.requests,
+      },
+      extras: opts.extras ?? {},
+    }
   );
 
-  const origin = opts.origin ?? 'https://client.test';
-  const scope =
-    opts.method === 'signEvent' && opts.eventKind !== undefined
-      ? `signEvent:${opts.eventKind}`
-      : opts.method;
-  const qs = new URLSearchParams({
-    groupKey: `|${origin}|${scope}`,
-    origin,
-    method: opts.method,
-  });
-  if (opts.eventKind !== undefined) qs.set('eventKind', String(opts.eventKind));
-
-  await page.goto(`chrome-extension://${extensionId}/prompt.html?${qs.toString()}`);
+  await page.goto(`chrome-extension://${extensionId}/prompt.html?id=test-prompt`);
 }
 
 function signRequests(n: number): StubRequest[] {

@@ -41,18 +41,15 @@ async function shootPrompt(context, extensionOrigin, { file, event, collapseRaw 
         msg?.type === 'GET_PERMISSION_GROUP' ? group : {};
     },
     {
+      origin: PROMPT_ORIGIN,
+      method: 'signEvent',
+      eventKind: event.kind,
       requests: [{ requestId: 'screenshot', event }],
       identity: { name: DEMO.name, pubkey: DEMO.pubkey },
     }
   );
   await page.setViewportSize({ width: POPUP_WIDTH, height: 640 });
-  const qs = new URLSearchParams({
-    groupKey: `|${PROMPT_ORIGIN}|signEvent:${event.kind}`,
-    origin: PROMPT_ORIGIN,
-    method: 'signEvent',
-    eventKind: String(event.kind),
-  });
-  await page.goto(`${extensionOrigin}/prompt.html?${qs.toString()}`);
+  await page.goto(`${extensionOrigin}/prompt.html?id=screenshot`);
   // Buttons are dimmed until the prompt has been on screen for a moment.
   await page.locator('[data-testid="prompt-decisions"][data-armed="true"]').waitFor();
   if (collapseRaw) await page.getByRole('button', { name: 'Hide raw message' }).click();
