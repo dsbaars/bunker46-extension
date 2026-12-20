@@ -6,6 +6,13 @@ export default defineConfig({
   modules: ['@wxt-dev/module-vue'],
   vite: () => ({
     plugins: [tailwindcss()],
+    build: {
+      // Extension pages load their chunks from the local package, so preloading gains
+      // nothing; and Chromium refuses Vite's `<link rel="modulepreload" crossorigin>` for
+      // extension resources ("cross-world extension resource mismatch"), logging two
+      // warnings per chunk on every page load (#7).
+      modulePreload: false,
+    },
   }),
   dev: {
     server: {

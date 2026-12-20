@@ -312,7 +312,7 @@
     "message": "En relä-URL per rad (eller kommaavgränsad). Används vid generering av QR/URI för anslutning via Nostrconnect."
   },
   "settingsNostrConnectRelaysPlaceholder": {
-    "message": "wss://relay.nsec.app"
+    "message": "wss://relay.nip46.com"
   },
   "settingsSpecifyNostrConnectRelays": {
     "message": "Ange Nostrconnect-reläer"

@@ -312,7 +312,7 @@
     "message": "Один URL ретранслятора на рядок (або через кому). Використовуються при створенні QR/URI для підключення через Nostrconnect."
   },
   "settingsNostrConnectRelaysPlaceholder": {
-    "message": "wss://relay.nsec.app"
+    "message": "wss://relay.nip46.com"
   },
   "settingsSpecifyNostrConnectRelays": {
     "message": "Вказати ретранслятори Nostrconnect"

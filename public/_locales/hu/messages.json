@@ -312,7 +312,7 @@
     "message": "Soronként egy relay URL (vagy vesszővel elválasztva). A Nostrconnecten keresztüli csatlakozáshoz szükséges QR/URI létrehozásakor használatos."
   },
   "settingsNostrConnectRelaysPlaceholder": {
-    "message": "wss://relay.nsec.app"
+    "message": "wss://relay.nip46.com"
   },
   "settingsSpecifyNostrConnectRelays": {
     "message": "Nostrconnect relay-ek megadása"
