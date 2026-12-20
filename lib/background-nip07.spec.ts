@@ -16,6 +16,7 @@ const H = vi.hoisted(() => ({
   identities: new Map<string, string>(),
   decrypts: [] as { peer: string; text: string }[],
   pings: 0,
+  dialled: [] as string[][],
 }));
 
 vi.mock('nostr-tools/nip46', async (importOriginal) => {
@@ -30,6 +31,7 @@ vi.mock('nostr-tools/nip46', async (importOriginal) => {
     }
     async connect() {
       H.connects++;
+      H.dialled.push([...this.bp.relays]);
       if (H.connectError) throw new Error(H.connectError);
     }
     async ping() {
@@ -163,6 +165,7 @@ beforeEach(() => {
   H.connectError = null;
   H.decrypts.length = 0;
   H.pings = 0;
+  H.dialled.length = 0;
   H.identities.clear();
   H.identities.set(BUNKER, USER);
   store = asyncStorage();
@@ -251,5 +254,19 @@ describe('connecting for a page', () => {
     expect(await again.page({ type: 'NIP07_GET_PUBLIC_KEY' })).toEqual({
       error: 'Not connected to signer. Connect in the extension popup.',
     });
+  });
+
+  it('reconnects only to stored relays that pass the relay check', async () => {
+    const lan = 'ws://192.168.1.1/cgi-bin/admin?action=reboot';
+    seed(rule('getPublicKey', 'allow'));
+    const profiles = store.profiles as Record<string, { session: typeof session }>;
+    profiles.A!.session = {
+      signerPubkey: USER,
+      relays: [lan, RELAY],
+      bunkerUri: `bunker://${BUNKER}?relay=${encodeURIComponent(lan)}&relay=${encodeURIComponent(RELAY)}`,
+    };
+    const bg = await freshBackground();
+    expect(await bg.page({ type: 'NIP07_GET_PUBLIC_KEY' })).toEqual({ result: USER });
+    expect(H.dialled).toEqual([[RELAY]]);
   });
 });

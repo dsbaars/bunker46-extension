@@ -12,6 +12,7 @@ import { KIND0_FALLBACK_RELAYS, NIP46_APP_NAME, PURPLE_PAGES_RELAY } from '@/lib
 import { getNostrConnectRelays } from '@/lib/nostrconnect-relays';
 import { relayPoliciesFromEvent, type RelayPolicies } from '@/lib/nip65';
 import { allowedRelayUrls } from '@/lib/relay-url';
+import { switchRelaysChecked } from '@/lib/nip46-switch-relays';
 import { revealInvisible } from '@/lib/reveal-invisible';
 import { fetchAvatarDataUrl } from '@/lib/avatar';
 import { normalizeBunker46BaseUrl } from '@/lib/bunker46-url';
@@ -507,8 +508,9 @@ function fetchNip65RelayPolicies(
     value: Promise.resolve({}),
   };
   entry.value = (async () => {
-    const relays = normalizedRelayUrls([...sessionRelays, PURPLE_PAGES_RELAY]);
-    const pool = new Nip42ResilientPool(nip46ClientSecret, sessionRelays, {
+    const usable = allowedRelayUrls(sessionRelays);
+    const relays = normalizedRelayUrls([...usable, PURPLE_PAGES_RELAY]);
+    const pool = new Nip42ResilientPool(nip46ClientSecret, usable, {
       maxWaitForConnection: 4_000,
     });
     try {
@@ -724,7 +726,12 @@ async function fetchKind0ForProfile(
   pubkey: string,
   relays: string[]
 ): Promise<void> {
-  const relayList = normalizedRelayUrls([...relays, PURPLE_PAGES_RELAY, ...KIND0_FALLBACK_RELAYS]);
+  const sessionRelays = allowedRelayUrls(relays);
+  const relayList = normalizedRelayUrls([
+    ...sessionRelays,
+    PURPLE_PAGES_RELAY,
+    ...KIND0_FALLBACK_RELAYS,
+  ]);
   if (!relayList.length) return;
   const profiles = await getProfiles();
   const profile = profiles[profileId];
@@ -734,7 +741,7 @@ async function fetchKind0ForProfile(
   // user never chose.
   // Well inside the lookup's own deadline: one relay that never answers the connection must
   // not run the clock out on every other relay's result.
-  const pool = new Nip42ResilientPool(getClientSecretBytes(profile), relays, {
+  const pool = new Nip42ResilientPool(getClientSecretBytes(profile), sessionRelays, {
     maxWaitForConnection: 4_000,
   });
   try {
@@ -883,9 +890,11 @@ async function connectFromSession(
     // Earlier versions stored a NIP-05 address as typed. It is resolved one last time here,
     // accepted only if the signer still reports the same identity, and then pinned.
     let unpinnedInput: string | null = null;
+    // Stored relays are checked again: sessions from earlier versions, or from a switch_relays
+    // answer taken unchecked, may name relays the extension no longer connects to.
     const pinned = parseStoredBunkerPointer(session.bunkerUri);
     if (pinned) {
-      bp = { ...pinned, secret: null };
+      bp = { ...pinned, relays: allowedRelayUrls(pinned.relays), secret: null };
     } else if (session.bunkerUri) {
       const resolved = await parseBunkerInput(session.bunkerUri);
       const resolvedRelays = allowedRelayUrls(resolved?.relays ?? []);
@@ -895,9 +904,15 @@ async function connectFromSession(
     } else {
       bp = {
         pubkey: session.signerPubkey,
-        relays: session.relays,
+        relays: allowedRelayUrls(session.relays),
         secret: null,
       };
+    }
+    if (!bp.relays.length) {
+      console.warn(BUNKER_LOG_PREFIX, 'reconnectFromSession: no usable relay in the session', {
+        relays: session.relays,
+      });
+      return null;
     }
     logRelays = bp.relays;
     console.info(BUNKER_LOG_PREFIX, 'reconnectFromSession: connecting', {
@@ -1206,17 +1221,26 @@ function startNostrConnectConnection(opts?: { asNewProfile?: boolean }): Promise
       pairing.signal,
       AbortSignal.timeout(BUNKER_CONNECT_TIMEOUT_MS),
     ]);
-    BunkerSigner.fromURI(clientSecretBytesVal, uri, { pool }, signal)
+    // nostr-tools would apply the remote signer's switch_relays answer unchecked; it is asked
+    // here instead, with the answer checked (lib/nip46-switch-relays.ts).
+    BunkerSigner.fromURI(clientSecretBytesVal, uri, { pool, skipSwitchRelays: true }, signal)
       .then(
         async (signer) => {
           let installed = false;
           try {
+            await switchRelaysChecked(signer);
             const signerPubkey = await signer.getPublicKey();
+            const sessionRelays = allowedRelayUrls(signer.bp.relays);
             const session: Session = {
               signerPubkey,
-              relays: signer.bp.relays,
+              relays: sessionRelays.length ? sessionRelays : relays,
               // toBunkerURL() embeds bp.secret; the one-time token is not persisted.
-              bunkerUri: stripBunkerUriSecret(toBunkerURL(signer.bp)),
+              bunkerUri: stripBunkerUriSecret(
+                toBunkerURL({
+                  ...signer.bp,
+                  relays: sessionRelays.length ? sessionRelays : relays,
+                })
+              ),
             };
             const connected: ConnectedSigner = { signer, pool, profileId, signerPubkey };
 
@@ -1256,7 +1280,7 @@ function startNostrConnectConnection(opts?: { asNewProfile?: boolean }): Promise
             }
 
             invalidateRelayAuthProbeCache();
-            void fetchKind0ForProfile(profileId, signerPubkey, signer.bp.relays);
+            void fetchKind0ForProfile(profileId, signerPubkey, session.relays);
           } catch {
             // Once installed, the slot owns the signer; otherwise close what was opened.
             if (!installed) await disposeSigner(signer, pool);
@@ -1585,9 +1609,9 @@ chrome.runtime.onMessage.addListener(
       // --- Session / profile management ---
       if (msg.type === 'RELAY_AUTH_PROBE' && Array.isArray(msg.relays)) {
         await loadActiveProfileFromStorage();
-        const raw = msg.relays.filter(
-          (r): r is string => typeof r === 'string' && r.trim().length > 0
-        );
+        // Only relays the extension would connect to for a session (lib/relay-url.ts): the
+        // popup asks about relays from a URI it has not connected yet.
+        const raw = allowedRelayUrls(msg.relays);
         if (!raw.length) return { results: {} as Record<string, RelayUiProbeStatus> };
 
         const secret =
