@@ -8,6 +8,8 @@ export default defineConfig({
   workers: 1,
   reporter: 'html',
   use: {
-    trace: 'on-first-retry',
+    // The first run, kept when it fails. 'on-first-retry' records only the retry: for a flaky
+    // test that is the run that passed, and the failure itself is not in it.
+    trace: 'retain-on-first-failure',
   },
 });
