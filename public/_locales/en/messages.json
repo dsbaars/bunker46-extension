@@ -314,6 +314,9 @@
   "privateWindowRequest": {
     "message": "Requested from a private window"
   },
+  "containerTabRequest": {
+    "message": "Requested from a container tab"
+  },
   "promptNoLongerPending": {
     "message": "This request is no longer pending, so your choice was not saved. The site can ask again."
   },

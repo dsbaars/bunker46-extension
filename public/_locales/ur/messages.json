@@ -263,6 +263,9 @@
   "privateWindowRequest": {
     "message": "نجی ونڈو سے درخواست کی گئی"
   },
+  "containerTabRequest": {
+    "message": "کنٹینر ٹیب سے درخواست کی گئی"
+  },
   "promptNoLongerPending": {
     "message": "یہ درخواست اب زیرِ التوا نہیں ہے، اس لیے آپ کا انتخاب محفوظ نہیں ہوا۔ سائٹ دوبارہ پوچھ سکتی ہے۔"
   },

@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
   MAX_PENDING_GROUPS_PER_ORIGIN,
+  browsingContextFor,
   MAX_PENDING_REQUESTS_PER_ORIGIN,
   PermissionQueue,
   groupKeyFor,
@@ -542,6 +543,52 @@ describe('permission queue', () => {
       eventKind: 1,
     });
     expect(await Promise.race([normal, Promise.resolve('waiting')])).toBe('waiting');
+  });
+
+  it('counts the cap apart per Firefox container, and never groups two containers', async () => {
+    const { queue, opened } = makeQueue();
+    const c1 = 'firefox-container-1';
+    void queue.request({ origin: 'https://a.example', method: 'getPublicKey' });
+    await settle();
+    for (let i = 0; i < MAX_PENDING_REQUESTS_PER_ORIGIN; i++) {
+      void queue.request({
+        origin: 'https://a.example',
+        method: 'getPublicKey',
+        browsingContext: c1,
+      });
+    }
+    await expect(
+      queue.request({ origin: 'https://a.example', method: 'getPublicKey', browsingContext: c1 })
+    ).resolves.toBe(false);
+    // The same site in another container, and in the default one, still waits for the user.
+    for (const browsingContext of ['firefox-container-2', 'default']) {
+      const other = queue.request({
+        origin: 'https://a.example',
+        method: 'signEvent',
+        eventKind: 1,
+        browsingContext,
+      });
+      expect(await Promise.race([other, Promise.resolve('waiting')])).toBe('waiting');
+    }
+    // One decision answers one container only.
+    queue.resolve(opened[0]!.key, 'deny_once', allIds(opened[0]!));
+    await settle();
+    expect(opened[1]!.browsingContext).toBe(c1);
+    expect(opened[1]!.key).toBe(
+      groupKeyFor('https://a.example', 'getPublicKey', undefined, undefined, false, undefined, c1)
+    );
+  });
+
+  it('tells the browsing context of a tab', () => {
+    expect(browsingContextFor(undefined)).toBe('default');
+    expect(browsingContextFor({ incognito: false })).toBe('default');
+    expect(browsingContextFor({ cookieStoreId: 'firefox-default' })).toBe('default');
+    expect(browsingContextFor({ incognito: true, cookieStoreId: 'firefox-private' })).toBe(
+      'private'
+    );
+    expect(browsingContextFor({ cookieStoreId: 'firefox-container-7' })).toBe(
+      'firefox-container-7'
+    );
   });
 
   it('remembers nothing for private windows, and no allow on plain http or for future dates', () => {

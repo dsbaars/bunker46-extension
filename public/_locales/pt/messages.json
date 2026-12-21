@@ -263,6 +263,9 @@
   "privateWindowRequest": {
     "message": "Solicitado a partir de uma janela privada"
   },
+  "containerTabRequest": {
+    "message": "Solicitado a partir de um separador contentor"
+  },
   "promptNoLongerPending": {
     "message": "Este pedido já não está pendente, por isso a sua escolha não foi guardada. O site pode voltar a perguntar."
   },

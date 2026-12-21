@@ -263,6 +263,9 @@
   "privateWindowRequest": {
     "message": "Pyydetty yksityisestä ikkunasta"
   },
+  "containerTabRequest": {
+    "message": "Pyydetty säiliövälilehdeltä"
+  },
   "promptNoLongerPending": {
     "message": "Tämä pyyntö ei ole enää avoinna, joten valintaasi ei tallennettu. Sivusto voi kysyä uudelleen."
   },

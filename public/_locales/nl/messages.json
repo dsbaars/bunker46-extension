@@ -263,6 +263,9 @@
   "privateWindowRequest": {
     "message": "Aangevraagd vanuit een privévenster"
   },
+  "containerTabRequest": {
+    "message": "Aangevraagd vanuit een containertabblad"
+  },
   "promptNoLongerPending": {
     "message": "Dit verzoek staat niet meer open, dus uw keuze is niet opgeslagen. De site kan het opnieuw vragen."
   },

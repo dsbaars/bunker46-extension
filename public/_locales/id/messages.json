@@ -263,6 +263,9 @@
   "privateWindowRequest": {
     "message": "Diminta dari jendela pribadi"
   },
+  "containerTabRequest": {
+    "message": "Diminta dari tab kontainer"
+  },
   "promptNoLongerPending": {
     "message": "Permintaan ini sudah tidak menunggu lagi, jadi pilihan Anda tidak disimpan. Situs dapat meminta lagi."
   },

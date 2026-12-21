@@ -263,6 +263,9 @@
   "privateWindowRequest": {
     "message": "Zahtevano iz zasebnega okna"
   },
+  "containerTabRequest": {
+    "message": "Zahtevano iz zavihka vsebnika"
+  },
   "promptNoLongerPending": {
     "message": "Ta zahteva ne čaka več, zato vaša izbira ni bila shranjena. Spletno mesto lahko vpraša znova."
   },

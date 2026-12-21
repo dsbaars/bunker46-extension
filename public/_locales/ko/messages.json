@@ -263,6 +263,9 @@
   "privateWindowRequest": {
     "message": "비공개 창에서 요청됨"
   },
+  "containerTabRequest": {
+    "message": "컨테이너 탭에서 요청됨"
+  },
   "promptNoLongerPending": {
     "message": "이 요청은 더 이상 대기 중이 아니므로 선택 내용이 저장되지 않았습니다. 사이트에서 다시 요청할 수 있습니다."
   },

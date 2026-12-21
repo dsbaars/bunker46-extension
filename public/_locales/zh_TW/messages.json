@@ -263,6 +263,9 @@
   "privateWindowRequest": {
     "message": "來自私密視窗的請求"
   },
+  "containerTabRequest": {
+    "message": "來自身分分頁的請求"
+  },
   "promptNoLongerPending": {
     "message": "此請求已不再等待處理，因此未儲存您的選擇。該網站可以再次請求。"
   },

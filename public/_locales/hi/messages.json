@@ -263,6 +263,9 @@
   "privateWindowRequest": {
     "message": "एक निजी विंडो से अनुरोध किया गया"
   },
+  "containerTabRequest": {
+    "message": "एक कंटेनर टैब से अनुरोध किया गया"
+  },
   "promptNoLongerPending": {
     "message": "यह अनुरोध अब लंबित नहीं है, इसलिए आपकी पसंद सहेजी नहीं गई। साइट फिर से पूछ सकती है।"
   },

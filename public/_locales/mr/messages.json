@@ -263,6 +263,9 @@
   "privateWindowRequest": {
     "message": "खाजगी विंडोमधून विनंती केली"
   },
+  "containerTabRequest": {
+    "message": "कंटेनर टॅबमधून विनंती केली"
+  },
   "promptNoLongerPending": {
     "message": "ही विनंती आता प्रलंबित नाही, म्हणून तुमची निवड जतन झाली नाही. साइट पुन्हा विचारू शकते."
   },

@@ -263,6 +263,9 @@
   "privateWindowRequest": {
     "message": "Richiesto da una finestra privata"
   },
+  "containerTabRequest": {
+    "message": "Richiesto da una scheda contenitore"
+  },
   "promptNoLongerPending": {
     "message": "Questa richiesta non è più in attesa, quindi la tua scelta non è stata salvata. Il sito può chiedere di nuovo."
   },

@@ -263,6 +263,9 @@
   "privateWindowRequest": {
     "message": "Imeombwa kutoka dirisha la faragha"
   },
+  "containerTabRequest": {
+    "message": "Imeombwa kutoka kichupo cha kontena"
+  },
   "promptNoLongerPending": {
     "message": "Ombi hili halisubiri tena, kwa hiyo chaguo lako halikuhifadhiwa. Tovuti inaweza kuuliza tena."
   },

@@ -14,6 +14,7 @@ import {
   ChevronRight,
   ExternalLink,
   EyeOff,
+  Layers,
   TriangleExclamationPoint,
   UserRound,
 } from '@lucide/vue';
@@ -55,6 +56,8 @@ const allowAlwaysOffered = ref(true);
 const denyAlwaysOffered = ref(true);
 /** Made from a private window. The prompt itself opens in a normal one, so it says so. */
 const fromPrivateWindow = ref(false);
+/** Made from a Firefox container tab: its own prompt, but a remembered decision covers the site. */
+const fromContainer = ref(false);
 
 /**
  * Decisions count only after the prompt has been visible and focused for a moment without a
@@ -205,6 +208,7 @@ async function loadGroup(retries = 1): Promise<void> {
     allowAlwaysOffered.value = res?.allowAlways !== false;
     denyAlwaysOffered.value = res?.denyAlways !== false;
     fromPrivateWindow.value = res?.incognito === true;
+    fromContainer.value = res?.container === true;
     if (pageIndex.value > list.length - 1) pageIndex.value = Math.max(0, list.length - 1);
     skipped.value = skipped.value.filter((id) => list.some((r) => r.requestId === id));
   } catch {
@@ -385,6 +389,14 @@ function closeNotApplied(): void {
       >
         <EyeOff class="size-3.5 shrink-0" aria-hidden="true" />
         {{ t('privateWindowRequest') }}
+      </p>
+      <p
+        v-if="fromContainer"
+        class="flex items-center gap-1.5 text-xs font-medium text-amber-500"
+        data-testid="prompt-container"
+      >
+        <Layers class="size-3.5 shrink-0" aria-hidden="true" />
+        {{ t('containerTabRequest') }}
       </p>
       <p class="text-xs text-muted-foreground text-center">{{ t('promptWantsAccess') }}</p>
       <p
