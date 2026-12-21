@@ -579,6 +579,65 @@ describe('permission queue', () => {
     );
   });
 
+  it('holds back a prompt mayPrompt refuses, and opens it once attention moves', async () => {
+    const opened: PermissionGroup[] = [];
+    let attendedTab = 2;
+    const queue = new PermissionQueue({
+      checkPermission: async () => null,
+      openPrompt: async (group) => {
+        opened.push(group);
+        return { kind: 'window' as const, id: opened.length };
+      },
+      mayPrompt: (group) => group.requests.some((r) => r.tabId === attendedTab),
+      collectMs: 200,
+    });
+    // A page in a background tab asks first, the tab the user looks at second.
+    const background = queue.request({
+      origin: 'https://bg.example',
+      method: 'getPublicKey',
+      tabId: 1,
+    });
+    const looked = queue.request({
+      origin: 'https://fg.example',
+      method: 'getPublicKey',
+      tabId: 2,
+    });
+    await settle();
+    expect(opened.map((g) => g.origin)).toEqual(['https://fg.example']);
+    queue.resolve(opened[0]!.key, 'allow_once', allIds(opened[0]!));
+    await expect(looked).resolves.toBe(true);
+    await settle();
+    // Still held: nothing opens while the user has not gone to tab 1.
+    expect(opened).toHaveLength(1);
+
+    attendedTab = 1;
+    queue.attentionChanged();
+    await settle();
+    expect(opened.map((g) => g.origin)).toEqual(['https://fg.example', 'https://bg.example']);
+    queue.resolve(opened[1]!.key, 'deny_once', allIds(opened[1]!));
+    await expect(background).resolves.toBe(false);
+  });
+
+  it('a held group is still covered by a rule stored meanwhile, without a prompt', async () => {
+    const opened: PermissionGroup[] = [];
+    let rule: PermissionDecision | null = null;
+    const queue = new PermissionQueue({
+      checkPermission: async () => rule,
+      openPrompt: async (group) => {
+        opened.push(group);
+        return { kind: 'window' as const, id: 1 };
+      },
+      mayPrompt: () => false,
+      collectMs: 200,
+    });
+    const held = queue.request({ origin: 'https://a.example', method: 'getPublicKey', tabId: 1 });
+    await settle();
+    rule = 'allow';
+    queue.attentionChanged();
+    await expect(held).resolves.toBe(true);
+    expect(opened).toEqual([]);
+  });
+
   it('tells the browsing context of a tab', () => {
     expect(browsingContextFor(undefined)).toBe('default');
     expect(browsingContextFor({ incognito: false })).toBe('default');
