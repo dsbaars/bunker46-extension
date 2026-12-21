@@ -84,28 +84,51 @@ A permission applies to one web origin: scheme, host and non-default port, as `n
 
 ### Permission flow
 
-1. Content script injects the `window.nostr` bridge into every http(s) page the background allows
-2. Web page calls a NIP-07 method (e.g., `signEvent`)
-3. Content script forwards the request to the background service worker
-4. Background derives the origin from `sender.url`. Opaque origins (`"null"`: `file:`, `data:`,
-   sandboxed frames) and non-http(s) schemes are refused outright — they would otherwise all share
-   one key
-5. Background checks stored permissions via `checkPermission(origin, method)`
-6. If no policy exists: the request joins a group in `lib/permission-queue.ts`, keyed on its
-   profile and permission scope (`origin` + `signEvent:<kind>` or `origin` + method)
-7. After a short collection window, one prompt window opens for that group via
-   `chrome.windows.create`; requests arriving later join the open prompt
-8. User decides: Allow Always, Allow Once, Deny, or Deny Always
-9. "Always" decisions are persisted to `chrome.storage.local`
-10. Every request in the group is resolved or rejected based on that decision, minus any the
-    user skipped in the prompt
-11. The next queued group is re-checked against stored permissions before it gets a prompt, so a
+1. The content script (`entrypoints/page-bridge.ts`, an unlisted script registered in
+   `wxt.config.ts`) asks the background whether the page may have `window.nostr`
+   (`SHOULD_INJECT_NOSTR`). On Chrome the background then injects `public/nostr-provider.js` into
+   the page's main world (`scripting.executeScript`); on Firefox the content script defines
+   `window.nostr` itself (`lib/nip07/firefox-provider.ts`). Pages that may not have it get
+   nothing, and nothing they can detect
+2. A page calls a NIP-07 method (e.g. `signEvent`); the content script forwards it to the background
+3. The background derives the origin from the sender. Opaque origins (`"null"`: `file:`,
+   `data:`, sandboxed documents) and non-http(s) schemes are refused outright — they would all
+   share one key. Privacy mode and the whitelist are checked again on every call
+4. Input is validated before anything else: a `signEvent` is reduced to a NIP-01 event template
+   (`lib/nip07/event-template.ts`), NIP-04/NIP-44 calls must name a hex pubkey and a string
+5. Without a session the request is refused: an approved site is told the signer is not
+   connected, anyone else gets `Permission denied`
+6. With a session the request goes to the permission decision, whether or not the signer is
+   connected right now, so a site without an approval cannot learn the connection state.
+   A stored rule decides at once, unless the request's browsing context or kind withholds it
+   (`groupPolicyFor`): private windows use no remembered rules, an allow is never remembered on
+   plain `http://` (except loopback), and events dated in the future always ask
+7. Otherwise the request joins a group in `lib/permission-queue.ts`, keyed on its profile,
+   permission scope (`origin` + `signEvent:<kind>` or `origin` + method) and browsing context
+   (normal, private window, Firefox container). Each origin may have at most 20 requests in
+   5 groups waiting per browsing context; more are refused at once
+8. After a short collection window (200 ms) a prompt opens for the first group whose tab is the
+   one the user is looking at (the active tab of the focused window). A group from a background
+   tab waits until the user switches to it. The prompt is a popup window (`chrome.windows.create`),
+   or a tab on Firefox for Android, whose URL carries only a random prompt id
+9. User decides: Allow Always, Allow Once, Deny, or Deny Always. "Always" decisions are persisted
+   to `chrome.storage.local`
+10. Every request in the group is resolved or rejected based on that decision, minus any the user
+    skipped in the prompt. A decision that reaches a background with nothing waiting for it any
+    more is reported back as not saved
+11. An allowed request connects to the signer if needed (shared with any reconnect in flight, held
+    back for a while after a failure), then goes to the signer. A NIP-04/NIP-44 call aimed at one
+    of the extension's own NIP-46 client keys is refused here, and the signer's output is checked:
+    a signed event must be valid, signed by the session's identity and match the approved template
+12. The next queued group is re-checked against stored permissions before it gets a prompt, so a
     rule saved in step 9 silently covers the requests waiting behind it
 
-Only one prompt window is open at a time. Clients often fire a burst of identical requests right
-after login (e.g. one NIP-42 auth signature per relay); grouping on the permission scope means such
-a burst is one prompt rather than one window per request, and a grouped decision is never broader
-than the "Allow Always" offered in the same window.
+Only one prompt is open at a time. Clients often fire a burst of identical requests right after
+login (e.g. one NIP-42 auth signature per relay); grouping on the permission scope means such a
+burst is one prompt rather than one window per request, and a grouped decision is never broader
+than the "Allow Always" offered in the same window. A request is dropped when the document that
+made it is gone: its tab closed or loaded a new page (on Chrome a route change in the same
+document keeps it).
 
 ### Permission storage
 
@@ -133,21 +156,35 @@ way by `getNostrWhitelist()`.
 
 ### Prompt window
 
-A 400x380px popup window centered on the last focused browser window. Shows:
+A 400px wide popup window centered on the last focused browser window, resized to its content
+(a tab on Firefox for Android, which has no windows API). Shows:
 
-- Shield icon + "Permission Request" heading
 - The requesting origin in full — scheme, host and port, wrapping rather than truncated. A plain
   `http://` scheme is shown in red next to an open-lock icon; `https://` gets a closed lock
-- The requested method (and event kind for signEvent)
-- A badge with the request count when the prompt covers more than one request
-- Four decision buttons: Allow Always, Allow Once, Deny, Deny Always — they act on the whole group
+- A line when the request comes from a private window or a Firefox container tab
+- The profile and identity the prompt decides for: the profile name and a short npub, set by the
+  background, not by the page
+- The requested method. For `signEvent` the event kind with its name, a link to its NIP and to
+  the registry of kinds (`lib/kinds.ts`), its main details, and a warning for kinds that work as a
+  login elsewhere (22242, 27235, 24242) and for kinds that change data in every app
+- A warning with the date for an event dated in the future, and for decrypting data the user
+  encrypted for themselves. NIP-04/NIP-44 prompts list the other parties
+- For a group, the number of requests; for a `signEvent` group also one line per request,
+  showing what tells it apart from the others (`lib/member-summary.ts`)
+- Four decision buttons: Allow Always, Allow Once, Deny, Deny Always — they act on the whole
+  group. The "Always" buttons are left out where they cannot be remembered (private windows; Allow
+  Always on plain http and for events dated in the future)
 - Closing the window without a decision = deny once, for the whole group
 
+The buttons take a decision only after the prompt has been visible and focused for 750 ms without
+a key being typed, and not from a click or key press that began before that
+(`lib/prompt-arming.ts`). Focus starts on Deny, so a stray Enter declines. If the decision reaches
+the background after the request is gone, the prompt says it was not saved instead of closing.
+
 For grouped `signEvent` requests a pager (`Request 3 of 7`) steps through the individual events, so
-each one can be inspected in the raw message viewer before deciding. `Skip` takes the current
-request out of the batch — it is denied while the rest of the group follows the decision. Groups
-without reviewable content (decrypt, `getPublicKey`) show the count but no pager: their requests
-carry nothing that tells them apart.
+each one can be inspected in the raw message viewer (open by default) before deciding. `Skip` takes
+the current request out of the batch — it is denied while the rest of the group follows the
+decision. Groups without reviewable content (decrypt, `getPublicKey`) show the count but no pager.
 
 ### Permission management
 
