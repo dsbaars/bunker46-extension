@@ -80,6 +80,9 @@ test('loading a new page drops the request and takes its prompt down', async ({
   await setup(context, extensionId);
   const { page, prompt } = await requestWithPrompt(context);
 
+  // The prompt can close before goto() returns, which waits for the new page's load event:
+  // a close event that has already fired never reaches a listener added afterwards.
+  const closed = prompt.waitForEvent('close', { timeout: 10_000 });
   await page.goto(`${SITE}/elsewhere`);
-  await prompt.waitForEvent('close', { timeout: 10_000 });
+  await closed;
 });

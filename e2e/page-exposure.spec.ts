@@ -187,8 +187,10 @@ test('a cancelled nostrconnect: handoff opens nothing', async ({ context, extens
   const confirmation = context.waitForEvent('page', (p) => p.url().includes('/handoff.html'));
   await clickNostrConnect(site);
   const page = await confirmation;
+  // Listen before clicking: the page may close before click() returns.
+  const closed = page.waitForEvent('close');
   await page.getByRole('button', { name: 'Cancel' }).click();
-  await page.waitForEvent('close');
+  await closed;
   await site.waitForTimeout(500);
   expect(requests.filter((u) => u.startsWith(BUNKER46))).toEqual([]);
 });
