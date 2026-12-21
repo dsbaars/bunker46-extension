@@ -1537,7 +1537,7 @@ async function enforcePermission(
     tabId?: number;
     /** The requesting document (Chrome): its requests stay while it exists. */
     documentId?: string;
-    /** signEvent dated in the future: always asked, never covered by a stored allow. */
+    /** signEvent dated in the future: never covered by a stored allow; a stored deny applies. */
     futureDated?: boolean;
   }
 ): Promise<{ allowed: boolean; error?: string }> {

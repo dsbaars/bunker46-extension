@@ -102,7 +102,8 @@ A permission applies to one web origin: scheme, host and non-default port, as `n
    connected right now, so a site without an approval cannot learn the connection state.
    A stored rule decides at once, unless the request's browsing context or kind withholds it
    (`groupPolicyFor`): private windows use no remembered rules, an allow is never remembered on
-   plain `http://` (except loopback), and events dated in the future always ask
+   plain `http://` (except loopback), and a stored allow never covers an event dated in the
+   future (a stored deny still refuses it without a prompt)
 7. Otherwise the request joins a group in `lib/permission-queue.ts`, keyed on its profile,
    permission scope (`origin` + `signEvent:<kind>` or `origin` + method) and browsing context
    (normal, private window, Firefox container). Each origin may have at most 20 requests in
