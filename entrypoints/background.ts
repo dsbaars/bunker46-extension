@@ -1561,8 +1561,9 @@ async function enforcePermission(
 
   // Private windows share stored rules with normal ones, so none apply there; on plain http
   // (other than loopback) a remembered allow would serve whoever is on the network path.
-  // A future-dated event is always shown: once signed it outranks every later version of a
-  // replaceable kind until that date, which no standing approval was given for.
+  // A stored allow never covers a future-dated event: once signed it outranks every later
+  // version of a replaceable kind until that date, which no standing approval was given for.
+  // A stored deny still refuses it without a prompt.
   const policy = groupPolicyFor(origin, { incognito, futureDated });
   const decision = await checkPermission(origin, method, kind, profileId ?? undefined);
   if (decision === 'allow' && policy.rememberAllow) return { allowed: true };
