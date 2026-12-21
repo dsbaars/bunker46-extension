@@ -62,7 +62,8 @@ export default defineConfig({
     // or connect-src: the background is an extension page too and needs its relay sockets.
     // No upgrade-insecure-requests (part of Firefox's default policy): on Firefox it turned a
     // relay on this computer, ws://localhost, into wss:// and broke it. The code itself allows
-    // only wss://, or ws:// to loopback, for relays (lib/relay-url.ts) and https for pictures.
+    // only wss://, or ws:// to loopback (and to the user's own network if they turn that on,
+    // lib/local-network.ts), for relays (lib/relay-url.ts) and https for pictures.
     content_security_policy: {
       extension_pages: "script-src 'self'; object-src 'self'; img-src 'self' data:",
     },
