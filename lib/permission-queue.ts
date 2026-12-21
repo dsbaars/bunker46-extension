@@ -74,8 +74,9 @@ export const DEFAULT_POLICY: GroupPolicy = { rememberAllow: true, rememberDeny: 
 
 /**
  * The policy for a request from `origin`. The background uses it both to decide and to tell
- * which sites already hold an approval, so the two cannot drift apart. A signEvent dated in
- * the future is always asked: once signed it outranks later versions of a replaceable kind.
+ * which sites already hold an approval, so the two cannot drift apart. A stored allow never
+ * covers a signEvent dated in the future, which once signed outranks later versions of a
+ * replaceable kind; a stored deny still refuses it without a prompt.
  */
 export function groupPolicyFor(
   origin: string,
