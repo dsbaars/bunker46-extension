@@ -1,9 +1,28 @@
-import { test as base, chromium, type BrowserContext } from '@playwright/test';
+import { test as base, chromium, type BrowserContext, type Worker } from '@playwright/test';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export const pathToExtension = path.join(__dirname, '..', '..', '.output', 'chrome-mv3');
+
+/**
+ * The extension's service worker, once its startup has set up storage. Tests seed
+ * chrome.storage.local straight from an extension page, behind the background's back. On a
+ * fresh profile the startup (migrateToProfiles) reads storage and, finding no profiles, writes an
+ * empty map: a seed that lands between that read and that write is wiped, and the test goes on
+ * with the active profile id it set but no profile. On a CI runner the startup can take long
+ * enough for that, and a request then got "Permission denied" without any prompt.
+ */
+async function startedServiceWorker(context: BrowserContext): Promise<Worker> {
+  const serviceWorker =
+    context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker'));
+  await serviceWorker.evaluate(async () => {
+    while ((await chrome.storage.local.get('profiles')).profiles === undefined) {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+  });
+  return serviceWorker;
+}
 
 /**
  * Launch the extension in a persistent context with the given locale.
@@ -24,11 +43,7 @@ export async function launchExtensionWithLocale(
       `--lang=${locale}`,
     ],
   });
-  let [serviceWorker] = context.serviceWorkers();
-  if (!serviceWorker) {
-    serviceWorker = await context.waitForEvent('serviceworker');
-  }
-  const extensionId = serviceWorker.url().split('/')[2]!;
+  const extensionId = (await startedServiceWorker(context)).url().split('/')[2]!;
   return { context, extensionId };
 }
 
@@ -48,16 +63,12 @@ export const test = base.extend<{
         '--lang=en',
       ],
     });
+    await startedServiceWorker(context);
     await use(context);
     await context.close();
   },
   extensionId: async ({ context }, use) => {
-    let [serviceWorker] = context.serviceWorkers();
-    if (!serviceWorker) {
-      serviceWorker = await context.waitForEvent('serviceworker');
-    }
-    const extensionId = serviceWorker.url().split('/')[2]!;
-    await use(extensionId);
+    await use((await startedServiceWorker(context)).url().split('/')[2]!);
   },
 });
 
