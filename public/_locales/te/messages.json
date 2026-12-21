@@ -362,6 +362,9 @@
   "toastBunkerUrlInvalid": {
     "message": "https:// URLను నమోదు చేయండి (http:// localhost కోసం మాత్రమే)."
   },
+  "toastBunkerUrlInvalidLocal": {
+    "message": "https:// URL ను నమోదు చేయండి (http:// ఈ కంప్యూటర్ లేదా మీ లోకల్ నెట్‌వర్క్‌కు మాత్రమే)."
+  },
   "settingsBunkerUrlPlaceholder": {
     "message": "https://bunker46.example.com"
   },
@@ -379,6 +382,12 @@
   },
   "settingsNostrConnectRelaysHint": {
     "message": "వరుసకు ఒక రిలే URL (లేదా కామాతో వేరు చేయబడినవి). Nostrconnect ద్వారా కనెక్ట్ చేయడానికి QR/URI రూపొందించేటప్పుడు ఉపయోగించబడుతుంది."
+  },
+  "settingsAllowLocalCleartext": {
+    "message": "నా లోకల్ నెట్‌వర్క్‌లో ఎన్‌క్రిప్ట్ కాని కనెక్షన్‌లు"
+  },
+  "settingsAllowLocalCleartextHint": {
+    "message": "మీ స్వంత నెట్‌వర్క్‌కు (ఉదా. 192.168.x.x లేదా .local పేరు) http:// మరియు ws:// ను అనుమతిస్తుంది, అక్కడ TLS లేకుండా నడిచే Bunker46 లేదా రిలే కోసం. ఆ నెట్‌వర్క్‌లోని ఎవరైనా ఈ ట్రాఫిక్‌ను చదవగలరు, మార్చగలరు, కాబట్టి మీరు నమ్మే నెట్‌వర్క్‌లో మాత్రమే దీన్ని ఆన్ చేయండి."
   },
   "settingsNostrConnectRelaysPlaceholder": {
     "message": "wss://relay.nip46.com"

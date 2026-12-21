@@ -182,6 +182,9 @@
   "toastBunkerUrlInvalid": {
     "message": "Enter an https:// URL (http:// only for localhost)."
   },
+  "toastBunkerUrlInvalidLocal": {
+    "message": "Enter an https:// URL (http:// only for this computer or your local network)."
+  },
   "settingsSpecifyNostrConnectRelays": {
     "message": "Specify nostrconnect relays"
   },
@@ -196,6 +199,12 @@
   },
   "settingsNostrConnectRelaysHint": {
     "message": "One relay URL per line (or comma-separated). Used when generating the QR/URI for connecting via Nostrconnect."
+  },
+  "settingsAllowLocalCleartext": {
+    "message": "Unencrypted connections on my local network"
+  },
+  "settingsAllowLocalCleartextHint": {
+    "message": "Allows http:// and ws:// to your own network (such as 192.168.x.x or a .local name), for a Bunker46 or relay there without TLS. Anyone on that network can read and change this traffic, so turn it on only on a network you trust."
   },
   "choiceOn": {
     "message": "On"

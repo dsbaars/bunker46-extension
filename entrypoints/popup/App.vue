@@ -23,6 +23,10 @@ import { t, getMethodLabel } from '@/lib/i18n';
 import { getPermissionDomains, filterAndPinDomains } from '@/lib/domains';
 import { originFromUrl } from '@/lib/origin';
 import { allowedRelayUrls } from '@/lib/relay-url';
+import {
+  STORAGE_KEY_ALLOW_LOCAL_CLEARTEXT,
+  setLocalNetworkCleartextAllowed,
+} from '@/lib/local-network';
 import { connectErrorText, type ConnectErrorDetail } from '@/lib/bunker-error';
 import { runRelayUiProbes, type RelayUiProbeStatus } from '@/lib/relay-ui-probe';
 import { autoReconnectDelay } from '@/lib/reconnect-backoff';
@@ -44,6 +48,8 @@ const privacyMode = ref(false);
 const showNostrBadge = ref(true);
 const useBunker46 = ref(false);
 const specifyNostrConnectRelays = ref(false);
+/** http:// and ws:// allowed to the user's own network (lib/local-network.ts). */
+const allowLocalCleartext = ref(false);
 const touchedUseBunker46 = ref(false);
 const touchedSpecifyNostrConnectRelays = ref(false);
 type PubkeyFormat = 'npub' | 'hex' | 'nprofile';
@@ -428,7 +434,10 @@ async function loadState() {
       'privacyMode',
       'showNostrBadge',
       'multiProfileEnabled',
+      STORAGE_KEY_ALLOW_LOCAL_CLEARTEXT,
     ]);
+    allowLocalCleartext.value = stored[STORAGE_KEY_ALLOW_LOCAL_CLEARTEXT] === true;
+    setLocalNetworkCleartextAllowed(allowLocalCleartext.value);
     if (stored.bunker46BaseUrl) baseUrl.value = stored.bunker46BaseUrl as string;
     if (!touchedUseBunker46.value) useBunker46.value = stored.useBunker46 === true;
     // Read through the relay-setting migrations, which may turn the switch on for an install
@@ -718,7 +727,7 @@ async function saveRenameProfile() {
 async function saveBaseUrl() {
   const normalized = normalizeBunker46BaseUrl(baseUrl.value);
   if (!normalized) {
-    toast.error(t('toastBunkerUrlInvalid'));
+    toast.error(bunkerUrlInvalidMessage());
     return;
   }
   baseUrl.value = normalized;
@@ -763,6 +772,19 @@ async function setSpecifyNostrConnectRelaysEnabled() {
   const enabled = specifyNostrConnectRelays.value;
   await chrome.storage.local.set({ specifyNostrConnectRelays: enabled });
   toast.success(t('toastSettingsSaved'));
+}
+
+async function setAllowLocalCleartextEnabled() {
+  setLocalNetworkCleartextAllowed(allowLocalCleartext.value);
+  await chrome.storage.local.set({
+    [STORAGE_KEY_ALLOW_LOCAL_CLEARTEXT]: allowLocalCleartext.value,
+  });
+  toast.success(t('toastSettingsSaved'));
+}
+
+/** Why a Bunker46 URL was refused, as far as the local-network setting goes. */
+function bunkerUrlInvalidMessage(): string {
+  return t(allowLocalCleartext.value ? 'toastBunkerUrlInvalidLocal' : 'toastBunkerUrlInvalid');
 }
 
 async function setMultiProfileEnabled() {
@@ -897,7 +919,7 @@ async function copyNostrConnectUri() {
 function openBunker46() {
   const base = normalizeBunker46BaseUrl(baseUrl.value);
   if (!base) {
-    toast.error(t('toastBunkerUrlInvalid'));
+    toast.error(bunkerUrlInvalidMessage());
     return;
   }
   chrome.tabs.create({ url: `${base}/connections` });
@@ -1132,6 +1154,9 @@ onUnmounted(() => {
       :base-url="baseUrl"
       :specify-nostr-connect-relays="specifyNostrConnectRelays"
       :nostr-connect-relays-input="nostrConnectRelaysInput"
+      :allow-local-cleartext="allowLocalCleartext"
+      @update:allow-local-cleartext="allowLocalCleartext = $event"
+      @set-allow-local-cleartext-enabled="setAllowLocalCleartextEnabled"
       @update:multi-profile-enabled="multiProfileEnabled = $event"
       @update:privacy-mode="privacyMode = $event"
       @update:show-nostr-badge="showNostrBadge = $event"

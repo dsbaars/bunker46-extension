@@ -362,6 +362,9 @@
   "toastBunkerUrlInvalid": {
     "message": "Nhập URL https:// (http:// chỉ dành cho localhost)."
   },
+  "toastBunkerUrlInvalidLocal": {
+    "message": "Nhập URL https:// (http:// chỉ cho máy tính này hoặc mạng nội bộ của bạn)."
+  },
   "settingsBunkerUrlPlaceholder": {
     "message": "https://bunker46.example.com"
   },
@@ -379,6 +382,12 @@
   },
   "settingsNostrConnectRelaysHint": {
     "message": "Một URL relay mỗi dòng (hoặc cách nhau bằng dấu phẩy). Dùng khi tạo mã QR/URI để kết nối qua Nostrconnect."
+  },
+  "settingsAllowLocalCleartext": {
+    "message": "Kết nối không mã hóa trong mạng nội bộ của tôi"
+  },
+  "settingsAllowLocalCleartextHint": {
+    "message": "Cho phép http:// và ws:// tới mạng của riêng bạn (như 192.168.x.x hoặc tên .local), dành cho Bunker46 hoặc relay ở đó không có TLS. Bất kỳ ai trong mạng đó đều có thể đọc và thay đổi lưu lượng này, vì vậy chỉ bật trên mạng bạn tin cậy."
   },
   "settingsNostrConnectRelaysPlaceholder": {
     "message": "wss://relay.nip46.com"

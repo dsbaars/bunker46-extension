@@ -319,3 +319,33 @@ describe('switching profiles', () => {
     expect(await bg.popup({ type: 'GET_PERMISSIONS' })).toMatchObject({ permissions: {} });
   });
 });
+
+describe('the local-network setting', () => {
+  const lan = 'ws://192.168.1.10:4869';
+  const lanSession = {
+    signerPubkey: USER,
+    relays: [lan],
+    bunkerUri: `bunker://${BUNKER}?relay=${encodeURIComponent(lan)}`,
+  };
+
+  it('keeps a stored session on an unencrypted local relay from connecting while off', async () => {
+    seed(rule('getPublicKey', 'allow'));
+    (store.profiles as Record<string, { session: unknown }>).A!.session = lanSession;
+    const bg = await freshBackground();
+    await bg.start();
+    expect(await bg.page({ type: 'NIP07_GET_PUBLIC_KEY' })).toEqual({
+      error: 'Not connected to signer. Connect in the extension popup.',
+    });
+    expect(H.dialled).toEqual([]);
+  });
+
+  it('lets it connect once the user allows the local network', async () => {
+    seed(rule('getPublicKey', 'allow'));
+    (store.profiles as Record<string, { session: unknown }>).A!.session = lanSession;
+    store.allowLocalNetworkCleartext = true;
+    const bg = await freshBackground();
+    await bg.start();
+    expect(await bg.page({ type: 'NIP07_GET_PUBLIC_KEY' })).toEqual({ result: USER });
+    expect(H.dialled.at(-1)).toEqual([lan]);
+  });
+});

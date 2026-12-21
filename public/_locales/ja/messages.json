@@ -362,6 +362,9 @@
   "toastBunkerUrlInvalid": {
     "message": "https:// の URL を入力してください（http:// は localhost のみ）。"
   },
+  "toastBunkerUrlInvalidLocal": {
+    "message": "https:// の URL を入力してください(http:// はこのコンピューターかローカルネットワークのみ)。"
+  },
   "settingsBunkerUrlPlaceholder": {
     "message": "https://bunker46.example.com"
   },
@@ -379,6 +382,12 @@
   },
   "settingsNostrConnectRelaysHint": {
     "message": "1 行に 1 つのリレー URL（またはカンマ区切り）。Nostrconnect 経由の接続用 QR/URI 生成時に使用されます。"
+  },
+  "settingsAllowLocalCleartext": {
+    "message": "ローカルネットワークでの暗号化されていない接続"
+  },
+  "settingsAllowLocalCleartextHint": {
+    "message": "自分のネットワーク(192.168.x.x や .local の名前など)への http:// と ws:// を許可します。TLS なしで動く Bunker46 やリレー向けです。そのネットワーク上の誰でもこの通信を読み取り・改ざんできるため、信頼できるネットワークでのみ有効にしてください。"
   },
   "settingsNostrConnectRelaysPlaceholder": {
     "message": "wss://relay.nip46.com"

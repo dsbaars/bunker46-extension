@@ -362,6 +362,9 @@
   "toastBunkerUrlInvalid": {
     "message": "Ievadiet https:// URL (http:// tikai localhost)."
   },
+  "toastBunkerUrlInvalidLocal": {
+    "message": "Ievadiet https:// adresi (http:// tikai šim datoram vai jūsu lokālajam tīklam)."
+  },
   "settingsBunkerUrlPlaceholder": {
     "message": "https://bunker46.example.com"
   },
@@ -379,6 +382,12 @@
   },
   "settingsNostrConnectRelaysHint": {
     "message": "Viens starpnieka URL katrā rindā (vai ar komatu atdalīts). Izmanto, ģenerējot QR/URI savienošanai caur Nostrconnect."
+  },
+  "settingsAllowLocalCleartext": {
+    "message": "Nešifrēti savienojumi manā lokālajā tīklā"
+  },
+  "settingsAllowLocalCleartextHint": {
+    "message": "Atļauj http:// un ws:// uz jūsu pašu tīklu (piemēram, 192.168.x.x vai .local nosaukumu) Bunker46 vai relejam, kas tur darbojas bez TLS. Ikviens šajā tīklā var lasīt un mainīt šo datplūsmu, tāpēc ieslēdziet to tikai tīklā, kuram uzticaties."
   },
   "settingsNostrConnectRelaysPlaceholder": {
     "message": "wss://relay.nip46.com"

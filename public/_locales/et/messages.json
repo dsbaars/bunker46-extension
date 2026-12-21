@@ -362,6 +362,9 @@
   "toastBunkerUrlInvalid": {
     "message": "Sisesta https://-URL (http:// ainult localhosti jaoks)."
   },
+  "toastBunkerUrlInvalidLocal": {
+    "message": "Sisesta https:// URL (http:// ainult selle arvuti või sinu kohtvõrgu jaoks)."
+  },
   "settingsBunkerUrlPlaceholder": {
     "message": "https://bunker46.example.com"
   },
@@ -379,6 +382,12 @@
   },
   "settingsNostrConnectRelaysHint": {
     "message": "Üks relee URL rea kohta (või komaga eraldatud). Kasutatakse Nostrconnecti kaudu ühendamiseks QR/URI loomisel."
+  },
+  "settingsAllowLocalCleartext": {
+    "message": "Krüpteerimata ühendused minu kohtvõrgus"
+  },
+  "settingsAllowLocalCleartextHint": {
+    "message": "Lubab http:// ja ws:// ühendused sinu enda võrku (näiteks 192.168.x.x või .local nimi) seal ilma TLS-ita töötava Bunker46 või relee jaoks. Igaüks selles võrgus saab seda liiklust lugeda ja muuta, seega lülita see sisse ainult võrgus, mida usaldad."
   },
   "settingsNostrConnectRelaysPlaceholder": {
     "message": "wss://relay.nip46.com"

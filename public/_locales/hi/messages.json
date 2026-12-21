@@ -362,6 +362,9 @@
   "toastBunkerUrlInvalid": {
     "message": "एक https:// URL दर्ज करें (http:// केवल localhost के लिए)।"
   },
+  "toastBunkerUrlInvalidLocal": {
+    "message": "एक https:// URL डालें (http:// केवल इस कंप्यूटर या आपके लोकल नेटवर्क के लिए)।"
+  },
   "settingsBunkerUrlPlaceholder": {
     "message": "https://bunker46.example.com"
   },
@@ -379,6 +382,12 @@
   },
   "settingsNostrConnectRelaysHint": {
     "message": "प्रति पंक्ति एक रिले URL (या कॉमा से अलग)। Nostrconnect के ज़रिए कनेक्शन के लिए QR/URI बनाते समय उपयोग किया जाता है।"
+  },
+  "settingsAllowLocalCleartext": {
+    "message": "मेरे लोकल नेटवर्क पर बिना एन्क्रिप्शन वाले कनेक्शन"
+  },
+  "settingsAllowLocalCleartextHint": {
+    "message": "आपके अपने नेटवर्क (जैसे 192.168.x.x या कोई .local नाम) पर http:// और ws:// की अनुमति देता है, वहाँ बिना TLS के चल रहे Bunker46 या रिले के लिए। उस नेटवर्क पर कोई भी यह ट्रैफ़िक पढ़ और बदल सकता है, इसलिए इसे सिर्फ़ भरोसेमंद नेटवर्क पर चालू करें।"
   },
   "settingsNostrConnectRelaysPlaceholder": {
     "message": "wss://relay.nip46.com"

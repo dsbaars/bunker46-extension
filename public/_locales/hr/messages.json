@@ -362,6 +362,9 @@
   "toastBunkerUrlInvalid": {
     "message": "Unesite URL s https:// (http:// samo za localhost)."
   },
+  "toastBunkerUrlInvalidLocal": {
+    "message": "Unesite https:// adresu (http:// samo za ovo računalo ili vašu lokalnu mrežu)."
+  },
   "settingsBunkerUrlPlaceholder": {
     "message": "https://bunker46.example.com"
   },
@@ -379,6 +382,12 @@
   },
   "settingsNostrConnectRelaysHint": {
     "message": "Jedan URL releja po retku (ili odvojen zarezima). Koristi se pri generiranju QR/URI za spajanje putem Nostrconnect."
+  },
+  "settingsAllowLocalCleartext": {
+    "message": "Nešifrirane veze u mojoj lokalnoj mreži"
+  },
+  "settingsAllowLocalCleartextHint": {
+    "message": "Dopušta http:// i ws:// prema vašoj vlastitoj mreži (npr. 192.168.x.x ili naziv .local) za Bunker46 ili relej bez TLS-a. Svatko u toj mreži može čitati i mijenjati taj promet, pa to uključite samo u mreži kojoj vjerujete."
   },
   "settingsNostrConnectRelaysPlaceholder": {
     "message": "wss://relay.nip46.com"

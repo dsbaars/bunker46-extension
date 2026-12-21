@@ -362,6 +362,9 @@
   "toastBunkerUrlInvalid": {
     "message": "Adjon meg egy https:// kezdetű URL-t (http:// csak localhosthoz)."
   },
+  "toastBunkerUrlInvalidLocal": {
+    "message": "Adjon meg egy https:// címet (http:// csak erre a számítógépre vagy a helyi hálózatára)."
+  },
   "settingsBunkerUrlPlaceholder": {
     "message": "https://bunker46.example.com"
   },
@@ -379,6 +382,12 @@
   },
   "settingsNostrConnectRelaysHint": {
     "message": "Soronként egy relay URL (vagy vesszővel elválasztva). A Nostrconnecten keresztüli csatlakozáshoz szükséges QR/URI létrehozásakor használatos."
+  },
+  "settingsAllowLocalCleartext": {
+    "message": "Titkosítatlan kapcsolatok a helyi hálózatomon"
+  },
+  "settingsAllowLocalCleartextHint": {
+    "message": "Engedélyezi a http:// és ws:// kapcsolatokat a saját hálózatára (például 192.168.x.x vagy egy .local név) egy ott TLS nélkül futó Bunker46-hoz vagy reléhez. A hálózaton bárki olvashatja és módosíthatja ezt a forgalmat, ezért csak megbízható hálózaton kapcsolja be."
   },
   "settingsNostrConnectRelaysPlaceholder": {
     "message": "wss://relay.nip46.com"

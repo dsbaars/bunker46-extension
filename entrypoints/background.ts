@@ -12,6 +12,11 @@ import { KIND0_FALLBACK_RELAYS, NIP46_APP_NAME, PURPLE_PAGES_RELAY } from '@/lib
 import { getNostrConnectRelays } from '@/lib/nostrconnect-relays';
 import { relayPoliciesFromEvent, type RelayPolicies } from '@/lib/nip65';
 import { allowedRelayUrls } from '@/lib/relay-url';
+import {
+  STORAGE_KEY_ALLOW_LOCAL_CLEARTEXT,
+  loadLocalNetworkSetting,
+  setLocalNetworkCleartextAllowed,
+} from '@/lib/local-network';
 import { switchRelaysChecked } from '@/lib/nip46-switch-relays';
 import { newestEventWithin } from '@/lib/newest-event';
 import { cleanProfileName } from '@/lib/profile-name';
@@ -362,6 +367,14 @@ chrome.tabs.onRemoved.addListener((tabId: number) => lastHandoffAt.delete(tabId)
  * for the answer any more, so it is denied and its prompt goes away (lib/permission-queue.ts).
  */
 chrome.tabs.onRemoved.addListener((tabId: number) => permissionQueue.cancelTab(tabId));
+
+// The local-network setting (lib/local-network.ts) changes in the popup; follow it here.
+chrome.storage.onChanged.addListener(
+  (changes: Record<string, { newValue?: unknown }>, area: string) => {
+    const change = changes[STORAGE_KEY_ALLOW_LOCAL_CLEARTEXT];
+    if (area === 'local' && change) setLocalNetworkCleartextAllowed(change.newValue === true);
+  }
+);
 const cancelOnNavigation = (tabId: number, changeInfo: { status?: string }) => {
   if (changeInfo.status === 'loading') permissionQueue.cancelTab(tabId);
 };
@@ -2410,6 +2423,9 @@ export default defineBackground(() => {
     // Record each connected profile's identity before any session can be removed (#13).
     await migratePermissionsIdentities();
 
+    // Whether relays and a Bunker46 on the user's own network may be reached without TLS,
+    // before the first reconnect to a stored session.
+    await loadLocalNetworkSetting();
     // Load the active profile; the message listener waits until here.
     await loadActiveProfileFromStorage();
     if (activeProfile?.session && !signerSlot.current) void reconnectFromSession();
