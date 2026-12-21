@@ -274,7 +274,7 @@ const cancelOnNavigation = (tabId: number, changeInfo: { status?: string }) => {
 };
 
 /**
- * Whether a document of `tabId` still exists, asked of its content script (content.ts), which
+ * Whether a document of `tabId` still exists, asked of its content script (page-bridge.ts), which
  * every document with window.nostr has. A document that has gone, or sits in the back/forward
  * cache, does not answer.
  */
