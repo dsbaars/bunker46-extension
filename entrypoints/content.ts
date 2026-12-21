@@ -60,14 +60,19 @@ export default defineContentScript({
     // On Chrome the background injects the provider before it answers, so the provider's
     // first requests can arrive before the answer does. Hold them until then; if the page
     // turns out not to get window.nostr, they are dropped without a reply.
-    const early: Nip07RequestDetail[] = [];
+    // The events are held, not their details: reading the detail of an event the page made
+    // copies it into this world, which runs the page's getters, and so would tell any page
+    // that the extension is there before the background has decided it may know.
+    const early: Event[] = [];
     let bridge: ((detail: Nip07RequestDetail) => void) | null = null;
     let decided = false;
-    const onRequest = (e: Event) => {
+    const forward = (e: Event) => {
       const detail = (e as CustomEvent<Nip07RequestDetail>).detail;
-      if (!detail?.id || !detail.method) return;
-      if (bridge) bridge(detail);
-      else if (!decided && early.length < MAX_EARLY_REQUESTS) early.push(detail);
+      if (bridge && detail?.id && detail.method) bridge(detail);
+    };
+    const onRequest = (e: Event) => {
+      if (bridge) forward(e);
+      else if (!decided && early.length < MAX_EARLY_REQUESTS) early.push(e);
     };
     if (!useFirefoxProvider) document.addEventListener(EVENT_REQUEST, onRequest);
 
@@ -176,6 +181,6 @@ export default defineContentScript({
           sendResponse({ id, error: err instanceof Error ? err.message : 'Unknown error' })
       );
     };
-    for (const detail of early.splice(0)) bridge(detail);
+    for (const e of early.splice(0)) forward(e);
   },
 });
