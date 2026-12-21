@@ -34,6 +34,8 @@
   }
 
   function send(method, params) {
+    var payload = plainCopy(params || []);
+    if (!Array.isArray(payload)) return Promise.reject(new Error('Invalid params'));
     return new Promise(function (resolve, reject) {
       var id = Math.random().toString(36).slice(2) + Date.now();
       var timer;
@@ -74,10 +76,25 @@
       window.addEventListener('message', onMessage);
       document.dispatchEvent(
         new CustomEvent(EVENT_REQ, {
-          detail: { id: id, method: method, params: params || [] },
+          detail: { id: id, method: method, params: payload },
         })
       );
     });
+  }
+
+  /**
+   * A plain JSON copy, made here in the page's own world, or undefined when there is none. The
+   * request crosses to the content script as an event detail, which must be cloneable: a Proxy
+   * (a Vue reactive or Svelte state object, an Immer draft) or a function-valued property made
+   * the clone fail, and the request was dropped without an answer until the 60 s timeout.
+   */
+  function plainCopy(value) {
+    try {
+      var json = JSON.stringify(value);
+      return json === undefined ? undefined : JSON.parse(json);
+    } catch {
+      return undefined;
+    }
   }
 
   function isUint(n, max) {
@@ -111,9 +128,10 @@
       return send('getPublicKey', []);
     },
     signEvent: function (event) {
-      var err = checkEvent(event);
+      var copy = plainCopy(event);
+      var err = checkEvent(copy);
       if (err) return Promise.reject(new Error(err));
-      return send('signEvent', [event]);
+      return send('signEvent', [copy]);
     },
     getRelays: function () {
       return send('getRelays', []);

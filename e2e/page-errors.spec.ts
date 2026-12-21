@@ -87,3 +87,30 @@ test('without a session, only an approved site is told so', async ({ context, ex
   );
   expect(await getPublicKeyError(context, STRANGER)).toBe('Permission denied');
 });
+
+test('a signEvent with a reactive (Proxy) event gets an answer, not a 60 s wait', async ({
+  context,
+  extensionId,
+}) => {
+  await seed(context, extensionId, null);
+  await serve(context);
+  const page = await context.newPage();
+  await page.goto(`${STRANGER}/`);
+  await page.waitForFunction(() => !!(window as unknown as { nostr?: unknown }).nostr);
+  const outcome = await page.evaluate(() => {
+    const nostr = (window as unknown as { nostr: { signEvent: (e: unknown) => Promise<unknown> } })
+      .nostr;
+    const event = new Proxy(
+      { kind: 1, content: 'hi', tags: [], created_at: Math.floor(Date.now() / 1000) },
+      {}
+    );
+    return Promise.race([
+      nostr.signEvent(event).then(
+        () => 'resolved',
+        (e: Error) => e.message
+      ),
+      new Promise((r) => setTimeout(() => r('no answer'), 5000)),
+    ]);
+  });
+  expect(outcome).toBe('Permission denied');
+});
