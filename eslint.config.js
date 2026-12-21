@@ -22,7 +22,7 @@ export default tseslint.config(
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
-    // Runs in the page's main world as a plain script (see entrypoints/content.ts).
+    // Runs in the page's main world as a plain script (see entrypoints/page-bridge.ts).
     files: ['public/**/*.js'],
     languageOptions: { sourceType: 'script', globals: globals.browser },
     rules: { 'no-eval': 'error', 'no-implied-eval': 'error', 'no-new-func': 'error' },

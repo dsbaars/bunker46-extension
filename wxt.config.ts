@@ -4,6 +4,18 @@ import tailwindcss from '@tailwindcss/vite';
 // See https://wxt.dev/api/config.html
 export default defineConfig({
   modules: ['@wxt-dev/module-vue'],
+  hooks: {
+    // The content script is an unlisted script (entrypoints/page-bridge.ts says why), so it
+    // is added to the manifest here: every top frame, from document_start.
+    'build:manifestGenerated': (_wxt, manifest) => {
+      manifest.content_scripts ??= [];
+      manifest.content_scripts.push({
+        matches: ['<all_urls>'],
+        run_at: 'document_start',
+        js: ['page-bridge.js'],
+      });
+    },
+  },
   vite: () => ({
     plugins: [tailwindcss()],
     build: {

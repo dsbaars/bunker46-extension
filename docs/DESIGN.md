@@ -27,7 +27,7 @@ The `nostrconnect:` link handoff is only active where the page may see the exten
 bunker46-extension/
 ├── entrypoints/
 │   ├── background.ts            # NIP-46 client, session, permissions, message handler
-│   ├── content.ts               # Injects window.nostr bridge, intercepts nostrconnect links
+│   ├── page-bridge.ts           # Content script (unlisted, see wxt.config.ts): window.nostr bridge, nostrconnect links
 │   ├── popup/
 │   │   ├── index.html
 │   │   ├── main.ts

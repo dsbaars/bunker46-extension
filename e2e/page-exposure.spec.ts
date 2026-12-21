@@ -25,18 +25,22 @@ const PAGE = `<!doctype html><title>t</title>
  * the content script's world would run the getters, which tells the page the extension is
  * there.
  */
-const PROBE_TYPES = ['nip07-request'];
 const PROBE_PAGE = `<!doctype html><title>probe</title>
 <script>
   window.__hits = [];
+  // The provider's request event, and the event WXT content scripts announce themselves with
+  // (named after the extension id, which is public for a store build).
+  const types = ['nip07-request'];
+  const id = new URLSearchParams(location.search).get('id');
+  if (id) types.push(id + ':content:wxt:content-script-started');
   const probe = (type, when) => document.dispatchEvent(new CustomEvent(type, { detail: {
     get id() { __hits.push(when + ' ' + type); return 'probe'; },
     get method() { return 'probe'; },
     get contentScriptName() { __hits.push(when + ' ' + type); return 'probe'; },
     get messageId() { return 'probe'; },
   } }));
-  for (const type of ${JSON.stringify(PROBE_TYPES)}) probe(type, 'head');
-  addEventListener('load', () => { for (const type of ${JSON.stringify(PROBE_TYPES)}) probe(type, 'load'); });
+  for (const type of types) probe(type, 'head');
+  addEventListener('load', () => { for (const type of types) probe(type, 'load'); });
 </script>`;
 
 async function serve(context: BrowserContext, headers: Record<string, string> = {}) {
@@ -44,7 +48,7 @@ async function serve(context: BrowserContext, headers: Record<string, string> = 
     route.fulfill({ contentType: 'text/html', headers, body: PAGE })
   );
   // Registered last, so it takes precedence over the route above.
-  await context.route(`${SITE}/probe`, (route) =>
+  await context.route(`${SITE}/probe**`, (route) =>
     route.fulfill({ contentType: 'text/html', headers, body: PROBE_PAGE })
   );
   await context.route(`${BUNKER46}/**`, (route) =>
@@ -132,7 +136,7 @@ test('privacy mode: events a page dispatches tell it nothing either', async ({
   await setStorage(context, extensionId, { privacyMode: true });
   await serve(context);
   const page = await context.newPage();
-  await page.goto(`${SITE}/probe`);
+  await page.goto(`${SITE}/probe?id=${extensionId}`);
   expect(await nostrAfterLoad(page)).toBe('undefined');
   expect(await page.evaluate(() => (window as unknown as { __hits: string[] }).__hits)).toEqual([]);
 });

@@ -41,13 +41,26 @@ const METHOD_TO_TYPE: Record<string, string> = {
 
 type Nip07RequestDetail = { id: string; method: string; params?: unknown[] };
 
-export default defineContentScript({
-  matches: ['<all_urls>'],
-  runAt: 'document_start',
-  // WXT otherwise announces this script to the page with a window message that carries the
-  // extension id, which would tell every site the extension is installed.
-  noScriptStartedPostMessage: true,
-  async main(ctx) {
+/**
+ * False once the extension was reloaded, updated or removed and this script is left behind in
+ * the page; it then stops talking to the extension.
+ */
+function isValid(): boolean {
+  try {
+    return chrome.runtime?.id != null;
+  } catch {
+    return false;
+  }
+}
+
+// An unlisted script, registered as the content script in wxt.config.ts, rather than a WXT
+// content script. WXT wraps those in a context that sends a DOM event named after the
+// extension id into every page and keeps listening for it; a page could use that event to
+// detect the extension, privacy mode or not. Its only use, finding an older copy of this
+// script in the same page, does not arise: browsers do not run two copies of a manifest
+// content script in one document.
+export default defineUnlistedScript({
+  async main() {
     // A document served with `CSP: sandbox` has an opaque origin behind an http(s) URL. It
     // must not act as that URL's origin, so it gets nothing (the background checks too).
     if (self.origin !== location.origin) return;
@@ -129,7 +142,7 @@ export default defineContentScript({
     // While any request is pending, ping the background and (Chrome) tell the page it is alive.
     const keepalive = new PendingKeepalive({
       ping: () => {
-        if (!ctx.isValid) return;
+        if (!isValid()) return;
         try {
           void Promise.resolve(chrome.runtime.sendMessage({ type: 'NIP07_KEEPALIVE' })).catch(
             () => {}
@@ -173,7 +186,7 @@ export default defineContentScript({
 
     bridge = ({ id, method, params }) => {
       const sendResponse = (payload: { id: string; error?: string; result?: unknown }) => {
-        if (ctx.isValid) window.postMessage({ type: EVENT_RESPONSE, payload }, '*');
+        if (isValid()) window.postMessage({ type: EVENT_RESPONSE, payload }, '*');
       };
       call(method, params ?? [], id).then(
         (result) => sendResponse({ id, result }),
