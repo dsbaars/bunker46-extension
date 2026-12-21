@@ -23,6 +23,8 @@ export type PendingHandoff = {
   incognito?: boolean;
   /** The tab the link was clicked in. */
   tabId?: number;
+  /** The window the link was clicked in: the import opens there (see openHandoffImport). */
+  windowId?: number;
   /** The confirmation's own window or tab, once open. */
   surface?: { kind: 'window' | 'tab'; id: number };
   expiresAt: number;
