@@ -33,9 +33,76 @@ export function isValidNostrConnectUri(uri: unknown): uri is string {
     return false;
   }
   // The bunker app shows this name on its approval screen; a page must not pass its request
-  // off as coming from this extension.
+  // off as coming from this extension, in any spelling that reads as its name.
   const name = parsed.searchParams.get('name') ?? '';
-  return !/bunker\s*46/i.test(name);
+  return !nameSkeleton(name).includes('bunker46');
+}
+
+/** Letters from other scripts that look like the Latin letters and digits of "Bunker46". */
+const LOOKALIKES: Record<string, string> = {
+  В: 'b',
+  Β: 'b',
+  Ь: 'b',
+  ь: 'b',
+  Ƅ: 'b',
+  ƅ: 'b',
+  υ: 'u',
+  ս: 'u',
+  ʋ: 'u',
+  ᴜ: 'u',
+  ո: 'n',
+  η: 'n',
+  п: 'n',
+  Ν: 'n',
+  ɴ: 'n',
+  к: 'k',
+  К: 'k',
+  κ: 'k',
+  Κ: 'k',
+  ĸ: 'k',
+  е: 'e',
+  Е: 'e',
+  Ε: 'e',
+  ε: 'e',
+  ҽ: 'e',
+  ɛ: 'e',
+  г: 'r',
+  ʀ: 'r',
+  ᴦ: 'r',
+  б: '6',
+  Ꮾ: '6',
+  Ꮞ: '4',
+};
+
+/**
+ * `name` reduced to lower-case Latin letters and digits, for matching a protected name in any
+ * spelling: compatibility forms folded (fullwidth, ligatures), accents and invisible characters
+ * removed, look-alike letters mapped, decimal digits of every script read as 0-9, and everything
+ * else (spaces, dashes, dots, zero-width joiners) dropped.
+ */
+export function nameSkeleton(name: string): string {
+  let out = '';
+  for (const ch of name.normalize('NFKD').replace(/\p{M}/gu, '')) {
+    if (Object.hasOwn(LOOKALIKES, ch)) {
+      out += LOOKALIKES[ch];
+      continue;
+    }
+    if (/\p{Nd}/u.test(ch)) {
+      out += String(decimalDigitValue(ch));
+      continue;
+    }
+    const lower = ch.toLowerCase();
+    if (/^[a-z0-9]$/.test(lower)) out += lower;
+  }
+  return out;
+}
+
+/** Unicode decimal digits come in runs of ten, from zero up. */
+function decimalDigitValue(ch: string): number {
+  const cp = ch.codePointAt(0)!;
+  let first = cp;
+  while (/\p{Nd}/u.test(String.fromCodePoint(first - 1))) first--;
+  return (cp - first) % 10;
 }
 
 /** What a valid nostrconnect URI asks for, for the handoff confirmation to show. */
