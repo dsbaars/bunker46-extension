@@ -106,11 +106,16 @@ const ORIGIN = 'https://site.example';
 async function freshBackground() {
   vi.resetModules();
   const add = vi.spyOn(chrome.runtime.onMessage, 'addListener');
+  const addChanged = vi.spyOn(chrome.storage.onChanged, 'addListener');
   const mod = (await import('@/entrypoints/background')) as unknown as {
     default: { main: () => void };
   };
   const listener = add.mock.calls.at(-1)![0] as unknown as Listener;
   add.mockRestore();
+  const changeListeners = addChanged.mock.calls.map(
+    (c) => c[0] as unknown as (changes: Record<string, unknown>, area: string) => void
+  );
+  addChanged.mockRestore();
   const popup = { url: chrome.runtime.getURL('popup.html') };
   const page = { url: `${ORIGIN}/app`, origin: ORIGIN, tab: { id: 7 } };
   const call = (msg: unknown, sender: unknown) =>
@@ -125,6 +130,13 @@ async function freshBackground() {
     },
     popup: (msg: unknown) => call(msg, popup),
     page: (msg: unknown) => call(msg, page),
+    /** Stores a setting, as the popup does, and reports the change to the background. */
+    setSetting: async (key: string, value: unknown) => {
+      const oldValue = store[key];
+      store[key] = value;
+      for (const fn of changeListeners) fn({ [key]: { oldValue, newValue: value } }, 'local');
+      await new Promise((r) => setTimeout(r, 150));
+    },
   };
 }
 
@@ -337,6 +349,45 @@ describe('the local-network setting', () => {
       error: 'Not connected to signer. Connect in the extension popup.',
     });
     expect(H.dialled).toEqual([]);
+  });
+
+  it('connects it as soon as the user turns the setting on', async () => {
+    seed(rule('getPublicKey', 'allow'));
+    (store.profiles as Record<string, { session: unknown }>).A!.session = lanSession;
+    const bg = await freshBackground();
+    await bg.start();
+    expect(H.dialled).toEqual([]);
+    await bg.setSetting('allowLocalNetworkCleartext', true);
+    // Connected by the change itself, not by a later request.
+    expect(H.dialled).toEqual([[lan]]);
+    expect(await bg.page({ type: 'NIP07_GET_PUBLIC_KEY' })).toEqual({ result: USER });
+  });
+
+  it('closes a signer on a local relay when the user turns the setting off', async () => {
+    seed(rule('getPublicKey', 'allow'));
+    (store.profiles as Record<string, { session: unknown }>).A!.session = lanSession;
+    store.allowLocalNetworkCleartext = true;
+    const bg = await freshBackground();
+    await bg.start();
+    expect(await bg.page({ type: 'NIP07_GET_PUBLIC_KEY' })).toEqual({ result: USER });
+    const dialled = H.dialled.length;
+    await bg.setSetting('allowLocalNetworkCleartext', false);
+    expect(await bg.page({ type: 'NIP07_GET_PUBLIC_KEY' })).toEqual({
+      error: 'Not connected to signer. Connect in the extension popup.',
+    });
+    expect(H.dialled).toHaveLength(dialled);
+  });
+
+  it('keeps a signer on allowed relays when the setting changes', async () => {
+    seed(rule('getPublicKey', 'allow'));
+    const bg = await freshBackground();
+    await bg.start();
+    expect(await bg.page({ type: 'NIP07_GET_PUBLIC_KEY' })).toEqual({ result: USER });
+    const dialled = H.dialled.length;
+    await bg.setSetting('allowLocalNetworkCleartext', true);
+    await bg.setSetting('allowLocalNetworkCleartext', false);
+    expect(H.dialled).toHaveLength(dialled);
+    expect(await bg.page({ type: 'NIP07_GET_PUBLIC_KEY' })).toEqual({ result: USER });
   });
 
   it('lets it connect once the user allows the local network', async () => {

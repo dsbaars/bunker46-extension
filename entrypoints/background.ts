@@ -11,7 +11,7 @@ import { bytesToHex } from '@/lib/hex';
 import { KIND0_FALLBACK_RELAYS, NIP46_APP_NAME, PURPLE_PAGES_RELAY } from '@/lib/constants';
 import { getNostrConnectRelays } from '@/lib/nostrconnect-relays';
 import { relayPoliciesFromEvent, type RelayPolicies } from '@/lib/nip65';
-import { allowedRelayUrls } from '@/lib/relay-url';
+import { allowedRelayUrls, isAllowedRelayUrl } from '@/lib/relay-url';
 import {
   STORAGE_KEY_ALLOW_LOCAL_CLEARTEXT,
   loadLocalNetworkSetting,
@@ -372,9 +372,34 @@ chrome.tabs.onRemoved.addListener((tabId: number) => permissionQueue.cancelTab(t
 chrome.storage.onChanged.addListener(
   (changes: Record<string, { newValue?: unknown }>, area: string) => {
     const change = changes[STORAGE_KEY_ALLOW_LOCAL_CLEARTEXT];
-    if (area === 'local' && change) setLocalNetworkCleartextAllowed(change.newValue === true);
+    if (area !== 'local' || !change) return;
+    setLocalNetworkCleartextAllowed(change.newValue === true);
+    void applyLocalNetworkSetting().catch((e) =>
+      console.warn(BUNKER_LOG_PREFIX, 'could not apply the local-network setting', e)
+    );
   }
 );
+
+/**
+ * Applies a change of the local-network setting to the session in use, not only to the next
+ * connection. Turned on, a session that could not connect because of it tries again now.
+ * Turned off, a signer connected over a relay that is no longer allowed is closed, and the
+ * session reconnects over the relays that still are, if any.
+ */
+async function applyLocalNetworkSetting(): Promise<void> {
+  await startupDone;
+  await loadActiveProfileFromStorage();
+  const session = activeProfile?.session;
+  if (!session) return;
+  const installed = signerSlot.boundTo(activeProfileId, session.signerPubkey);
+  if (installed) {
+    if (installed.signer.bp.relays.every((relay) => isAllowedRelayUrl(relay))) return;
+    await signerSlot.reset();
+  } else {
+    signerSlot.clearFailure();
+  }
+  await reconnectFromSession({ respectCooldown: true });
+}
 const cancelOnNavigation = (tabId: number, changeInfo: { status?: string }) => {
   if (changeInfo.status === 'loading') permissionQueue.cancelTab(tabId);
 };
