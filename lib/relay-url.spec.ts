@@ -43,3 +43,17 @@ describe('allowedRelayUrls', () => {
     expect(allowedRelayUrls(many)).toHaveLength(MAX_RELAYS);
   });
 });
+
+describe('allowedRelayUrls and what the pool dials', () => {
+  it('refuses URLs the pool would not dial as checked', () => {
+    expect(
+      allowedRelayUrls([
+        'wss:relay.example.com',
+        'ws:127.0.0.1:7777',
+        'ws:\\\\127.0.0.1:7777',
+        'wss://ok.example',
+        'ws://127.0.0.1:7777/path',
+      ])
+    ).toEqual(['wss://ok.example', 'ws://127.0.0.1:7777/path']);
+  });
+});

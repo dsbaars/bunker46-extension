@@ -952,7 +952,8 @@ function activeProfileNeedsSigner(): boolean {
  */
 function sessionStatus() {
   // The relays a reconnect of the active profile tries (and, after a failure, tried).
-  const sessionRelays = activeProfile?.session?.relays ?? [];
+  // The relays a reconnect would use: stored ones pass the relay check again (lib/relay-url.ts).
+  const sessionRelays = allowedRelayUrls(activeProfile?.session?.relays ?? []);
   if (signerSlot.isReconnecting(activeProfileId)) {
     return {
       connected: false,
@@ -988,7 +989,7 @@ function sessionStatus() {
     return {
       connected: true,
       signerPubkey: activeProfile.session.signerPubkey,
-      relays: activeProfile.session.relays,
+      relays: allowedRelayUrls(activeProfile.session.relays),
       profileName: cleanProfileName(activeProfile.name),
       profilePicture: activeProfile.picture,
       activeProfileId,
@@ -1882,7 +1883,7 @@ chrome.runtime.onMessage.addListener(
           profileName: cleanProfileName(target.name),
           profilePicture: target.picture,
           hasSession: Boolean(target.session?.signerPubkey),
-          reconnectingRelays: target.session?.relays ?? [],
+          reconnectingRelays: allowedRelayUrls(target.session?.relays ?? []),
         };
       }
 
