@@ -237,6 +237,34 @@ function watchAttention(on: boolean): void {
 const HANDOFF_WINDOW_SIZE = { width: 400, height: 560 } as const;
 type HandoffSurface = NonNullable<PendingHandoff['surface']>;
 
+/**
+ * Opens the confirmed import in the window the link was clicked in. Without a window, Chrome
+ * picks a normal one, so a link from a private window put the page's whole nostrconnect URI,
+ * secret included, into the normal profile's history and session files; Firefox picks the
+ * last-focused window, which may be a private one. In a private window the user may have to
+ * sign in to Bunker46 there. If that window is gone, a private link opens in a new private
+ * window, never a normal one.
+ */
+async function openHandoffImport(url: string, handoff: PendingHandoff): Promise<void> {
+  if (handoff.windowId !== undefined) {
+    try {
+      await chrome.tabs.create({ windowId: handoff.windowId, url });
+      return;
+    } catch {
+      /* the window was closed meanwhile */
+    }
+  }
+  if (handoff.incognito) {
+    try {
+      await chrome.windows?.create?.({ incognito: true, url });
+    } catch {
+      /* not allowed to open one */
+    }
+    return;
+  }
+  await chrome.tabs.create({ url });
+}
+
 async function readHandoff(id: string): Promise<PendingHandoff | null> {
   const key = HANDOFF_STORAGE_PREFIX + id;
   const entry = (await chrome.storage.session.get(key))[key] as PendingHandoff | undefined;
@@ -1639,7 +1667,7 @@ chrome.runtime.onMessage.addListener(
       url?: string;
       /** The sending document's real origin; differs from url's for an opaque origin. */
       origin?: string;
-      tab?: { id?: number; incognito?: boolean; cookieStoreId?: string };
+      tab?: { id?: number; windowId?: number; incognito?: boolean; cookieStoreId?: string };
       frameId?: number;
       documentId?: string;
     },
@@ -2044,9 +2072,10 @@ chrome.runtime.onMessage.addListener(
         const data = await chrome.storage.local.get(['useBunker46', 'bunker46BaseUrl']);
         const base = normalizeBunker46BaseUrl(data.bunker46BaseUrl);
         if (msg.decision === 'open' && data.useBunker46 === true && base) {
-          await chrome.tabs.create({
-            url: `${base}/connections?import=${encodeURIComponent(handoff.uri)}`,
-          });
+          await openHandoffImport(
+            `${base}/connections?import=${encodeURIComponent(handoff.uri)}`,
+            handoff
+          );
         } else if (handoff.surface?.kind === 'tab' && handoff.tabId !== undefined) {
           // Firefox for Android: back to the page the link was on.
           void Promise.resolve(chrome.tabs.update(handoff.tabId, { active: true })).catch(() => {});
@@ -2086,6 +2115,7 @@ chrome.runtime.onMessage.addListener(
           // The confirmation opens in a normal window; it says when the link was not.
           incognito: sender.tab?.incognito === true,
           tabId,
+          windowId: sender.tab?.windowId,
           expiresAt: Date.now() + HANDOFF_TTL_MS,
         };
         await chrome.storage.session.set({ [key]: pending });
