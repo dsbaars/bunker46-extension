@@ -342,7 +342,7 @@
     "message": "wants to connect an app to your signer"
   },
   "handoffClaimedApp": {
-    "message": "The site calls the app"
+    "message": "The site says the app is called"
   },
   "handoffUnnamed": {
     "message": "No name given"

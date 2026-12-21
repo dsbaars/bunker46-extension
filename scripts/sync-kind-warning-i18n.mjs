@@ -266,7 +266,7 @@ const T = {
   },
   vi: {
     credential:
-      'Loại này hoạt động như một lần đăng nhập. Nếu bạn chấp thuận, trang này có thể đăng nhập với danh nghĩa của bạn ở bất cứ đâu chấp nhận loại này, không chỉ trên relay hay máy chủ của chính nó.',
+      'Loại này hoạt động như thông tin đăng nhập. Nếu bạn chấp thuận, trang này có thể đăng nhập với danh nghĩa của bạn ở bất cứ đâu chấp nhận loại này, không chỉ trên relay hay máy chủ của chính nó.',
     everywhere:
       'Loại này thay đổi dữ liệu mà mọi ứng dụng Nostr của bạn sử dụng, chẳng hạn hồ sơ, danh sách theo dõi, relay, ví hoặc việc xóa. Tác động không chỉ giới hạn ở trang này.',
   },

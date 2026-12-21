@@ -208,7 +208,7 @@ const T = {
   },
   sw: {
     failed:
-      'Haikuwezekana kumfikia msimamizi wako. Angalia muunganisho wako na relay, kisha ujaribu tena.',
+      'Haikuwezekana kufikia kitia sahihi chako. Angalia muunganisho wako na relay, kisha ujaribu tena.',
     reconnect: 'Unganisha tena',
     autoRetry: 'Itajaribu tena kiotomatiki baada ya sekunde $1',
   },
