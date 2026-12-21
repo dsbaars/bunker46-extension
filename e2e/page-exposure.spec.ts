@@ -192,3 +192,29 @@ test('a cancelled nostrconnect: handoff opens nothing', async ({ context, extens
   await site.waitForTimeout(500);
   expect(requests.filter((u) => u.startsWith(BUNKER46))).toEqual([]);
 });
+
+test('typing into the page underneath cannot reach and press "Open in Bunker46"', async ({
+  context,
+  extensionId,
+}) => {
+  await setStorage(context, extensionId, { useBunker46: true, bunker46BaseUrl: BUNKER46 });
+  await serve(context);
+  const site = await context.newPage();
+  await site.goto(`${SITE}/`);
+  await nostrAfterLoad(site);
+  const requests: string[] = [];
+  context.on('request', (r) => requests.push(r.url()));
+  const confirmation = context.waitForEvent('page', (p) => p.url().includes('/handoff.html'));
+  await clickNostrConnect(site);
+  const page = await confirmation;
+  const decisions = page.getByTestId('handoff-decisions');
+  await expect(decisions).toHaveAttribute('data-armed', 'true');
+  // Someone still typing when the confirmation opened: the keys land on "Open", and the Enter
+  // that ends their input would press it.
+  await page.getByRole('button', { name: 'Open in Bunker46' }).focus();
+  await page.keyboard.type('hunter2', { delay: 40 });
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(500);
+  expect(requests.filter((u) => u.startsWith(BUNKER46))).toEqual([]);
+  await expect(decisions).toHaveAttribute('data-armed', 'true');
+});

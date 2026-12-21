@@ -60,6 +60,15 @@ window.addEventListener('blur', () => arming.setFocused(false));
 document.addEventListener('visibilitychange', () =>
   arming.setVisible(document.visibilityState === 'visible')
 );
+// As in the prompt: keys typed into the page this confirmation opened over must not reach
+// "Open" and press it, so any key other than Enter or Space starts the wait again.
+window.addEventListener(
+  'keydown',
+  (e) => {
+    if (e.key !== 'Enter' && e.key !== ' ') arming.restart();
+  },
+  true
+);
 function notePress(e: PointerEvent | KeyboardEvent): void {
   if (e instanceof KeyboardEvent && e.key !== 'Enter' && e.key !== ' ') return;
   arming.notePressStart();
