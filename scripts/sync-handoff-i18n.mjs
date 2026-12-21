@@ -30,7 +30,7 @@ const T = {
   en: [
     'Connection request',
     'wants to connect an app to your signer',
-    'The site calls the app',
+    'The site says the app is called',
     'No name given',
     'This website is not the site that is asking.',
     'Permissions it asks for',
@@ -126,7 +126,7 @@ const T = {
   es: [
     'Solicitud de conexión',
     'quiere conectar una app con tu firmante',
-    'El sitio llama a la app',
+    'El sitio dice que la app se llama',
     'Sin nombre',
     'Este sitio web no es el que hace la solicitud.',
     'Permisos que solicita',
@@ -162,7 +162,7 @@ const T = {
   fi: [
     'Yhteyspyyntö',
     'haluaa yhdistää sovelluksen allekirjoittajaasi',
-    'Sivusto kutsuu sovellusta',
+    'Sivuston mukaan sovelluksen nimi on',
     'Nimeä ei annettu',
     'Tämä verkkosivusto ei ole pyynnön tekijä.',
     'Pyydetyt oikeudet',
@@ -174,7 +174,7 @@ const T = {
   fr: [
     'Demande de connexion',
     'veut connecter une application à votre signataire',
-    "Le site appelle l'application",
+    "Le site dit que l'application s'appelle",
     'Aucun nom indiqué',
     "Ce site web n'est pas le site qui fait la demande.",
     'Autorisations demandées',
@@ -258,7 +258,7 @@ const T = {
   it: [
     'Richiesta di connessione',
     "vuole collegare un'app al tuo firmatario",
-    "Il sito chiama l'app",
+    "Il sito dice che l'app si chiama",
     'Nessun nome indicato',
     'Questo sito web non è quello che fa la richiesta.',
     'Autorizzazioni richieste',
@@ -357,7 +357,7 @@ const T = {
     'Witryna nazywa aplikację',
     'Nie podano nazwy',
     'Ta witryna nie jest tą, która prosi.',
-    'Wymagane uprawnienia',
+    'Uprawnienia, o które prosi',
     'Przekaźniki',
     'Otworzy się w',
     'Otwórz w Bunker46',
@@ -366,7 +366,7 @@ const T = {
   pt: [
     'Pedido de ligação',
     'quer ligar uma app ao seu assinador',
-    'O site chama a app',
+    'O site diz que a app se chama',
     'Sem nome indicado',
     'Este site não é o site que faz o pedido.',
     'Permissões pedidas',
@@ -437,7 +437,7 @@ const T = {
   ],
   sw: [
     'Ombi la muunganisho',
-    'inataka kuunganisha programu na msimamizi wako',
+    'inataka kuunganisha programu na kitia sahihi chako',
     'Tovuti inaiita programu',
     'Hakuna jina lililotolewa',
     'Tovuti hii si ile inayoomba.',

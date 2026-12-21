@@ -225,7 +225,7 @@
     "message": "quiere conectar una app con tu firmante"
   },
   "handoffClaimedApp": {
-    "message": "El sitio llama a la app"
+    "message": "El sitio dice que la app se llama"
   },
   "handoffUnnamed": {
     "message": "Sin nombre"

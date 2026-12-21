@@ -234,7 +234,7 @@
     "message": "Ta witryna nie jest tą, która prosi."
   },
   "handoffPerms": {
-    "message": "Wymagane uprawnienia"
+    "message": "Uprawnienia, o które prosi"
   },
   "handoffRelays": {
     "message": "Przekaźniki"

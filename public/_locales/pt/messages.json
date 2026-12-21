@@ -225,7 +225,7 @@
     "message": "quer ligar uma app ao seu assinador"
   },
   "handoffClaimedApp": {
-    "message": "O site chama a app"
+    "message": "O site diz que a app se chama"
   },
   "handoffUnnamed": {
     "message": "Sem nome indicado"

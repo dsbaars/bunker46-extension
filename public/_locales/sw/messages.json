@@ -12,7 +12,7 @@
     "message": "Inaruhusiwa"
   },
   "appSubtitle": {
-    "message": "Msimamizi wa Mbali NIP-07"
+    "message": "Kitia Sahihi cha Mbali NIP-07"
   },
   "cancel": {
     "message": "Ghairi"
@@ -33,7 +33,7 @@
     "message": "Unganisha kupitia Bunker URI"
   },
   "connectViaBunkerUriDesc": {
-    "message": "Bandika URI ya bunker:// kutoka kwa msimamizi wako wa mbali ili kuunganisha"
+    "message": "Bandika URI ya bunker:// kutoka kwa kitia sahihi chako cha mbali ili kuunganisha"
   },
   "connected": {
     "message": "Imeunganishwa"
@@ -75,7 +75,7 @@
     "message": "Imeshindwa kuanza muunganisho"
   },
   "extDescription": {
-    "message": "Msimamizi wa mbali NIP-07 kupitia NIP-46 / Bunker46"
+    "message": "Kitia sahihi cha mbali NIP-07 kupitia NIP-46 / Bunker46"
   },
   "extName": {
     "message": "Bunker46"
@@ -93,7 +93,7 @@
     "message": "Toka"
   },
   "logoutConfirmDescription": {
-    "message": "Hii itakata muunganisho kutoka kwa msimamizi wako na kufuta ruhusa zote na orodha nyeupe ya hali ya faragha. Utahitaji kuunganisha tena na kuruhusu tovuti upya."
+    "message": "Hii itakata muunganisho kutoka kwa kitia sahihi chako na kufuta ruhusa zote na orodha nyeupe ya hali ya faragha. Utahitaji kuunganisha tena na kuruhusu tovuti upya."
   },
   "logoutConfirmTitle": {
     "message": "Toka kabisa?"
@@ -105,22 +105,22 @@
     "message": "Pata Relays"
   },
   "method_nip04_decrypt": {
-    "message": "NIP-04 Ficha"
-  },
-  "method_nip04_encrypt": {
     "message": "NIP-04 Simbua"
   },
+  "method_nip04_encrypt": {
+    "message": "NIP-04 Simba kwa njia fiche"
+  },
   "method_nip44_decrypt": {
-    "message": "NIP-44 Ficha"
+    "message": "NIP-44 Simbua"
   },
   "method_nip04_decrypt_self": {
-    "message": "NIP-04 Ficha (data yako mwenyewe)"
+    "message": "NIP-04 Simbua (data yako mwenyewe)"
   },
   "method_nip44_decrypt_self": {
-    "message": "NIP-44 Ficha (data yako mwenyewe)"
+    "message": "NIP-44 Simbua (data yako mwenyewe)"
   },
   "method_nip44_encrypt": {
-    "message": "NIP-44 Simbua"
+    "message": "NIP-44 Simba kwa njia fiche"
   },
   "method_signEvent": {
     "message": "Saini Tukio"
@@ -162,7 +162,7 @@
     "message": "Fichua window.nostr kwenye vikoa vilivyoidhinishwa pekee (kichupo cha Ruhusa); hupunguza ufuatiliaji wa alama ya kidole."
   },
   "privacyModeSitesHint": {
-    "message": "Tovuti haziwezi kugundua kifunio, kwa hivyo baadhi hazitaonyesha \"Ingia na Nostr\" mpaka uziongeze katika Ruhusa."
+    "message": "Tovuti haziwezi kugundua kiendelezi, kwa hivyo baadhi hazitaonyesha \"Ingia na Nostr\" mpaka uziongeze katika Ruhusa."
   },
   "promptAllowAlways": {
     "message": "Ruhusu Daima"
@@ -222,7 +222,7 @@
     "message": "Ombi la muunganisho"
   },
   "handoffWantsToConnect": {
-    "message": "inataka kuunganisha programu na msimamizi wako"
+    "message": "inataka kuunganisha programu na kitia sahihi chako"
   },
   "handoffClaimedApp": {
     "message": "Tovuti inaiita programu"
@@ -276,7 +276,7 @@
     "message": "$1 (scan kutumia)"
   },
   "reconnectionFailedMessage": {
-    "message": "Haikuwezekana kumfikia msimamizi wako. Angalia muunganisho wako na relay, kisha ujaribu tena."
+    "message": "Haikuwezekana kufikia kitia sahihi chako. Angalia muunganisho wako na relay, kisha ujaribu tena."
   },
   "reconnect": {
     "message": "Unganisha tena"
@@ -387,7 +387,7 @@
     "message": "Shughulikia viungo vya nostrconnect: na elekeza kwa mfano wako wa Bunker46."
   },
   "showBadge": {
-    "message": "Onyesha beji kwenye aikoni ya kifunio"
+    "message": "Onyesha beji kwenye aikoni ya kiendelezi"
   },
   "showBadgeHint": {
     "message": "Imewashwa, aikoni inaonyesha idadi ya ruhusa zilizotolewa kwa kichupo cha sasa (mfano 1, 2)."
@@ -399,10 +399,10 @@
     "message": "Onyesha msimbo wa QR"
   },
   "signerDescription": {
-    "message": "Maombi yote ya NIP-07 kutoka kurasa za wavuti yanasafirishwa kwa msimamizi huu wa mbali kupitia NIP-46. Hakuna funguo za siri zilizohifadhiwa kwenye kifunio."
+    "message": "Maombi yote ya NIP-07 kutoka kurasa za wavuti yanatumwa kwa kitia sahihi hiki cha mbali kupitia NIP-46. Hakuna funguo za siri zilizohifadhiwa kwenye kiendelezi."
   },
   "signerKey": {
-    "message": "Ufunguo wa Msimamizi"
+    "message": "Ufunguo wa Kitia Sahihi"
   },
   "switchProfile": {
     "message": "Badilisha wasifu"

@@ -225,7 +225,7 @@
     "message": "haluaa yhdistää sovelluksen allekirjoittajaasi"
   },
   "handoffClaimedApp": {
-    "message": "Sivusto kutsuu sovellusta"
+    "message": "Sivuston mukaan sovelluksen nimi on"
   },
   "handoffUnnamed": {
     "message": "Nimeä ei annettu"
