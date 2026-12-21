@@ -140,6 +140,13 @@ export type PermissionQueueDeps = {
    * burst of prompts does not flip back and forth between page and prompt.
    */
   onIdle?: () => void;
+  /**
+   * Whether a group that needs the user may open its prompt now. A group that may not stays
+   * queued, and is looked at again on attentionChanged(). The background lets a prompt open
+   * only for a request from the tab the user is looking at: a page in a background tab could
+   * otherwise pull focus to a prompt, and take it away again by navigating, whenever it likes.
+   */
+  mayPrompt?: (group: PermissionGroup) => boolean | Promise<boolean>;
   createRequestId?: () => string;
   createPromptId?: () => string;
   /** Window in which requests are collected before the prompt opens (ms). */
@@ -198,6 +205,8 @@ export class PermissionQueue {
   private active: PermissionGroup | null = null;
   private collectTimer: ReturnType<typeof setTimeout> | null = null;
   private pumping = false;
+  /** attentionChanged() arrived while a pump ran: look at the held groups again after it. */
+  private pumpAgain = false;
 
   constructor(deps: PermissionQueueDeps) {
     this.deps = deps;
@@ -429,12 +438,21 @@ export class PermissionQueue {
     }, this.collectMs);
   }
 
+  /** The user moved to another tab or window: groups held back by mayPrompt may open now. */
+  attentionChanged(): void {
+    if (this.pumping) this.pumpAgain = true;
+    else void this.pump();
+  }
+
   private async pump(): Promise<void> {
     if (this.pumping || this.active !== null) return;
     this.pumping = true;
+    this.pumpAgain = false;
+    // Groups mayPrompt held back in this pass; they stay queued, in order.
+    const held = new Set<PermissionGroup>();
     try {
       for (;;) {
-        const group = this.groups.values().next().value;
+        const group = [...this.groups.values()].find((g) => !held.has(g));
         if (!group) break;
 
         // A rule saved in an earlier prompt may already cover this group.
@@ -452,6 +470,20 @@ export class PermissionQueue {
         ) {
           this.finish(group, stored === 'allow');
           continue;
+        }
+
+        if (this.deps.mayPrompt) {
+          let may = true;
+          try {
+            may = await this.deps.mayPrompt(group);
+          } catch {
+            may = true;
+          }
+          if (!this.isQueued(group)) continue;
+          if (!may) {
+            held.add(group);
+            continue;
+          }
         }
 
         let prompt: PromptHandle;
@@ -477,6 +509,10 @@ export class PermissionQueue {
       }
     } finally {
       this.pumping = false;
+    }
+    if (this.active === null && this.pumpAgain) {
+      void this.pump();
+      return;
     }
     if (this.active === null && this.groups.size === 0) this.deps.onIdle?.();
   }

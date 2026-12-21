@@ -172,8 +172,63 @@ const permissionQueue = new PermissionQueue({
   // Cancelled groups (disconnect, logout, another identity) take their prompt down too:
   // a window as well as a tab (Firefox for Android).
   closePrompt: (prompt) => promptSurface.cancel(prompt),
-  onIdle: () => void promptSurface.returnFocus(),
+  // A prompt opens only for a request from the tab the user is looking at. Opened for a page
+  // in a background tab, it would take focus from whatever the user is in, and the page could
+  // take it away again by navigating: a signal any other page, a private window's included,
+  // can read from its own focus events. Such a request waits until the user goes to its tab.
+  mayPrompt: async (group) => {
+    const tabs = group.requests.map((r) => r.tabId).filter((id) => id !== undefined);
+    if (!tabs.length) return true;
+    const attended = await attendedTabId();
+    if (attended !== undefined && tabs.includes(attended)) return true;
+    watchAttention(true);
+    return false;
+  },
+  onIdle: () => {
+    watchAttention(false);
+    void promptSurface.returnFocus();
+  },
 });
+
+/**
+ * The tab the user is looking at: the active tab of the focused normal window. None when the
+ * browser does not have the focus, or the focused window is one the extension cannot see (a
+ * private window it is not allowed in: Firefox then refuses the lookup, Chrome reports an older
+ * window that is not focused).
+ */
+async function attendedTabId(): Promise<number | undefined> {
+  try {
+    if (chrome.windows?.getLastFocused) {
+      const win = await chrome.windows.getLastFocused({ populate: true, windowTypes: ['normal'] });
+      if (!win.focused) return undefined;
+      return win.tabs?.find((t: { active?: boolean }) => t.active)?.id;
+    }
+    // Firefox for Android has no windows API.
+    const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+    return tab?.id;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Tab and window changes, watched only while a request waits for its tab. Watched always, every
+ * tab switch would wake Firefox's event page, and with it a reconnect to the bunker; while a
+ * request waits, the page that made it keeps the background alive anyway.
+ */
+let watchingAttention = false;
+const onAttention = () => permissionQueue.attentionChanged();
+function watchAttention(on: boolean): void {
+  if (on === watchingAttention) return;
+  watchingAttention = on;
+  if (on) {
+    chrome.tabs.onActivated.addListener(onAttention);
+    chrome.windows?.onFocusChanged?.addListener(onAttention);
+  } else {
+    chrome.tabs.onActivated.removeListener(onAttention);
+    chrome.windows?.onFocusChanged?.removeListener(onAttention);
+  }
+}
 
 // ---------------------------------------------------------------------------
 // nostrconnect: handoff confirmation (lib/handoff.ts)
