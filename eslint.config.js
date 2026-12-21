@@ -3,19 +3,20 @@ import tseslint from 'typescript-eslint';
 import pluginVue from 'eslint-plugin-vue';
 import globals from 'globals';
 import eslintConfigPrettier from 'eslint-config-prettier/flat';
+import { includeIgnoreFile } from 'eslint/config';
+import { fileURLToPath } from 'node:url';
+
+const gitignorePath = fileURLToPath(new URL('.gitignore', import.meta.url));
 
 export default tseslint.config(
+  // Whatever git ignores (build output, reports, agent worktrees), ESLint skips too.
+  includeIgnoreFile(gitignorePath, { gitignoreResolution: true }),
   {
     ignores: [
-      '.output/**',
-      'node_modules/**',
       // public/ holds the main-world provider (linted below) and static assets.
       'public/**/*.json',
       '*.min.js',
-      '.wxt/**',
       'scripts/**',
-      'playwright-report/**',
-      'test-results/**',
       '.cursor/**',
     ],
   },

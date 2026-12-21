@@ -16,6 +16,9 @@ stats-*.json
 .wxt
 web-ext.config.ts
 
+# Agent worktrees: full checkouts of other branches. ESLint and Prettier read this file too.
+.claude/worktrees/
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
