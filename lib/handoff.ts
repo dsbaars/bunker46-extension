@@ -64,9 +64,10 @@ export function claimedUrlMatchesOrigin(claimedUrl: string | undefined, origin: 
   try {
     const claimed = new URL(claimedUrl).hostname;
     const actual = new URL(origin).hostname;
-    // The same host, or one a subdomain of the other. No guessing at registrable domains:
-    // evil.co.uk and example.co.uk are different sites.
-    return claimed === actual || claimed.endsWith(`.${actual}`) || actual.endsWith(`.${claimed}`);
+    // The same host, or a subdomain of the site's own host. Not a parent of the site's host:
+    // that would let evil.github.io claim github.io, or evil.co.uk claim co.uk, with no warning,
+    // and without a public suffix list a registrable domain cannot be told from a public suffix.
+    return claimed === actual || claimed.endsWith(`.${actual}`);
   } catch {
     return false;
   }

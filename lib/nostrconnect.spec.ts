@@ -68,7 +68,21 @@ describe('isValidNostrConnectUri', () => {
 
   it('refuses a URI that claims to come from Bunker46', () => {
     const pk = 'a'.repeat(64);
-    for (const name of ['Bunker46 Extension', 'bunker 46', 'BUNKER46']) {
+    for (const name of [
+      'Bunker46 Extension',
+      'bunker 46',
+      'BUNKER46',
+      'Bunker\u200b46 Extension',
+      'Bun\u00adker46',
+      'Bunker\u206046',
+      'Bunker４６ Extension',
+      '\u0412unker46 Extension',
+      'Bunker-46 Extension',
+      'Bunker.46',
+      'B u n k e r _ 4 6',
+      'Bünker46',
+      'Bunker\u0664\u0666',
+    ]) {
       expect(
         isValidNostrConnectUri(
           `nostrconnect://${pk}?relay=wss%3A%2F%2Fr.example&name=${encodeURIComponent(name)}`

@@ -48,5 +48,14 @@ describe('claimedUrlMatchesOrigin', () => {
     expect(claimedUrlMatchesOrigin('https://primal.net', 'https://evil.example')).toBe(false);
     expect(claimedUrlMatchesOrigin('not a url', 'https://evil.example')).toBe(false);
     expect(claimedUrlMatchesOrigin('https://example.co.uk', 'https://evil.co.uk')).toBe(false);
+    // A parent of the site's host could be a public suffix: no match without a warning.
+    for (const [claimed, site] of [
+      ['https://github.io', 'https://evil.github.io'],
+      ['https://co.uk', 'https://evil.co.uk'],
+      ['https://com', 'https://evil.com'],
+      ['https://primal.net', 'https://app.primal.net'],
+    ] as const) {
+      expect(claimedUrlMatchesOrigin(claimed, site)).toBe(false);
+    }
   });
 });
