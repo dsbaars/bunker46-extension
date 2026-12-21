@@ -19,9 +19,33 @@ const PAGE = `<!doctype html><title>t</title>
 </script>
 <a id="nc" href="${NOSTRCONNECT}">connect</a>`;
 
+/**
+ * Dispatches the events the extension's content script listens for, with getters in their
+ * detail, from the first moment page script runs and again after load. Copying the detail into
+ * the content script's world would run the getters, which tells the page the extension is
+ * there.
+ */
+const PROBE_TYPES = ['nip07-request'];
+const PROBE_PAGE = `<!doctype html><title>probe</title>
+<script>
+  window.__hits = [];
+  const probe = (type, when) => document.dispatchEvent(new CustomEvent(type, { detail: {
+    get id() { __hits.push(when + ' ' + type); return 'probe'; },
+    get method() { return 'probe'; },
+    get contentScriptName() { __hits.push(when + ' ' + type); return 'probe'; },
+    get messageId() { return 'probe'; },
+  } }));
+  for (const type of ${JSON.stringify(PROBE_TYPES)}) probe(type, 'head');
+  addEventListener('load', () => { for (const type of ${JSON.stringify(PROBE_TYPES)}) probe(type, 'load'); });
+</script>`;
+
 async function serve(context: BrowserContext, headers: Record<string, string> = {}) {
   await context.route(`${SITE}/**`, (route) =>
     route.fulfill({ contentType: 'text/html', headers, body: PAGE })
+  );
+  // Registered last, so it takes precedence over the route above.
+  await context.route(`${SITE}/probe`, (route) =>
+    route.fulfill({ contentType: 'text/html', headers, body: PROBE_PAGE })
   );
   await context.route(`${BUNKER46}/**`, (route) =>
     route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>bunker46</title>' })
@@ -99,6 +123,18 @@ test('privacy mode leaves a non-whitelisted page with nothing to detect', async 
   expect(msgs).toEqual([]);
   // The nostrconnect: link behaves as without the extension.
   expect(await clickNostrConnect(page)).toBe(false);
+});
+
+test('privacy mode: events a page dispatches tell it nothing either', async ({
+  context,
+  extensionId,
+}) => {
+  await setStorage(context, extensionId, { privacyMode: true });
+  await serve(context);
+  const page = await context.newPage();
+  await page.goto(`${SITE}/probe`);
+  expect(await nostrAfterLoad(page)).toBe('undefined');
+  expect(await page.evaluate(() => (window as unknown as { __hits: string[] }).__hits)).toEqual([]);
 });
 
 test('a CSP-sandboxed document does not act as its URL origin', async ({ context }) => {
