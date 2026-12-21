@@ -479,7 +479,7 @@ function closeNotApplied(): void {
       </div>
     </div>
 
-    <!-- Dated in the future: never covered by a standing approval, always asked -->
+    <!-- Dated in the future: never covered by a standing approval -->
     <div
       v-if="futureDate"
       role="note"
