@@ -35,6 +35,15 @@
   "errorConnectionFailed": {
     "message": "Connection failed"
   },
+  "remoteSignerSaid": {
+    "message": "The remote signer said \"$1\""
+  },
+  "relaySaid": {
+    "message": "$1 said \"$2\""
+  },
+  "signerNoAckOnAnyRelay": {
+    "message": "The signer did not acknowledge the connect request on any relay (each relay rejected it)."
+  },
   "errorGenerateUri": {
     "message": "Failed to generate connection URI"
   },

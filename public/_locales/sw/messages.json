@@ -65,6 +65,15 @@
   "errorConnectionFailed": {
     "message": "Muunganisho umeshindwa"
   },
+  "remoteSignerSaid": {
+    "message": "Kitia sahihi cha mbali kilisema: \"$1\""
+  },
+  "relaySaid": {
+    "message": "$1 ilisema: \"$2\""
+  },
+  "signerNoAckOnAnyRelay": {
+    "message": "Kitia sahihi hakikuthibitisha ombi la kuunganisha kwenye relay yoyote (kila relay ililikataa)."
+  },
   "errorGenerateUri": {
     "message": "Imeshindwa kuunda URI ya muunganisho"
   },

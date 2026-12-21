@@ -65,6 +65,15 @@
   "errorConnectionFailed": {
     "message": "Ühendus ebaõnnestus"
   },
+  "remoteSignerSaid": {
+    "message": "Kaugallkirjastaja ütles: \"$1\""
+  },
+  "relaySaid": {
+    "message": "$1 ütles: \"$2\""
+  },
+  "signerNoAckOnAnyRelay": {
+    "message": "Allkirjastaja ei kinnitanud ühendustaotlust üheski relees (iga relee lükkas selle tagasi)."
+  },
   "errorGenerateUri": {
     "message": "Ühenduse URI loomine ebaõnnestus"
   },

@@ -65,6 +65,15 @@
   "errorConnectionFailed": {
     "message": "Помилка підключення"
   },
+  "remoteSignerSaid": {
+    "message": "Віддалений підписант відповів: \"$1\""
+  },
+  "relaySaid": {
+    "message": "$1 відповів: \"$2\""
+  },
+  "signerNoAckOnAnyRelay": {
+    "message": "Підписант не підтвердив запит на підключення на жодному релеї (кожен релей його відхилив)."
+  },
   "errorGenerateUri": {
     "message": "Не вдалося створити URI підключення"
   },

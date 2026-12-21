@@ -65,6 +65,15 @@
   "errorConnectionFailed": {
     "message": "Verbindung fehlgeschlagen"
   },
+  "remoteSignerSaid": {
+    "message": "Der Remote-Signer sagte: \"$1\""
+  },
+  "relaySaid": {
+    "message": "$1 sagte: \"$2\""
+  },
+  "signerNoAckOnAnyRelay": {
+    "message": "Der Signer hat die Verbindungsanfrage auf keinem Relay bestätigt (jedes Relay hat sie abgelehnt)."
+  },
   "errorGenerateUri": {
     "message": "Verbindungs-URI konnte nicht erstellt werden"
   },

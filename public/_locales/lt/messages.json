@@ -65,6 +65,15 @@
   "errorConnectionFailed": {
     "message": "Ryšys nepavyko"
   },
+  "remoteSignerSaid": {
+    "message": "Nuotolinis pasirašytojas atsakė: \"$1\""
+  },
+  "relaySaid": {
+    "message": "$1 atsakė: \"$2\""
+  },
+  "signerNoAckOnAnyRelay": {
+    "message": "Pasirašytojas nepatvirtino prisijungimo užklausos jokiame relėje (kiekviena relė ją atmetė)."
+  },
   "errorGenerateUri": {
     "message": "Nepavyko sugeneruoti ryšio URI"
   },

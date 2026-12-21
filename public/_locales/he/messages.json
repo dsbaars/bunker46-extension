@@ -65,6 +65,15 @@
   "errorConnectionFailed": {
     "message": "החיבור נכשל"
   },
+  "remoteSignerSaid": {
+    "message": "החותם המרוחק אמר: \"$1\""
+  },
+  "relaySaid": {
+    "message": "$1 אמר: \"$2\""
+  },
+  "signerNoAckOnAnyRelay": {
+    "message": "החותם לא אישר את בקשת החיבור באף ממסר (כל ממסר דחה אותה)."
+  },
   "errorGenerateUri": {
     "message": "יצירת URI לחיבור נכשלה"
   },

@@ -65,6 +65,15 @@
   "errorConnectionFailed": {
     "message": "Tenging mistókst"
   },
+  "remoteSignerSaid": {
+    "message": "Fjarundirritarinn sagði: \"$1\""
+  },
+  "relaySaid": {
+    "message": "$1 sagði: \"$2\""
+  },
+  "signerNoAckOnAnyRelay": {
+    "message": "Undirritarinn staðfesti ekki tengibeiðnina á neinu endurvarpi (hvert endurvarp hafnaði henni)."
+  },
   "errorGenerateUri": {
     "message": "Tókst ekki að búa til tengingar-URI"
   },

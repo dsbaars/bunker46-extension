@@ -65,6 +65,15 @@
   "errorConnectionFailed": {
     "message": "Connessione non riuscita"
   },
+  "remoteSignerSaid": {
+    "message": "Il firmatario remoto ha detto: \"$1\""
+  },
+  "relaySaid": {
+    "message": "$1 ha detto: \"$2\""
+  },
+  "signerNoAckOnAnyRelay": {
+    "message": "Il firmatario non ha confermato la richiesta di connessione su nessun relay (ogni relay l'ha rifiutata)."
+  },
   "errorGenerateUri": {
     "message": "Impossibile generare l'URI di connessione"
   },

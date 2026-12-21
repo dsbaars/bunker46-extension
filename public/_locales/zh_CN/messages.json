@@ -65,6 +65,15 @@
   "errorConnectionFailed": {
     "message": "连接失败"
   },
+  "remoteSignerSaid": {
+    "message": "远程签名器回复:“$1”"
+  },
+  "relaySaid": {
+    "message": "$1 回复:“$2”"
+  },
+  "signerNoAckOnAnyRelay": {
+    "message": "签名器未在任何中继上确认连接请求(每个中继都拒绝了它)。"
+  },
   "errorGenerateUri": {
     "message": "生成连接 URI 失败"
   },

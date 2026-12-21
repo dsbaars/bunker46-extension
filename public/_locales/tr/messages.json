@@ -65,6 +65,15 @@
   "errorConnectionFailed": {
     "message": "Bağlantı başarısız"
   },
+  "remoteSignerSaid": {
+    "message": "Uzak imzalayıcı şunu söyledi: \"$1\""
+  },
+  "relaySaid": {
+    "message": "$1 şunu söyledi: \"$2\""
+  },
+  "signerNoAckOnAnyRelay": {
+    "message": "İmzalayıcı bağlantı isteğini hiçbir rölede onaylamadı (her röle reddetti)."
+  },
   "errorGenerateUri": {
     "message": "Bağlantı URI'si oluşturulamadı"
   },

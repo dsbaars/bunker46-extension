@@ -65,6 +65,15 @@
   "errorConnectionFailed": {
     "message": "Veza nije uspjela"
   },
+  "remoteSignerSaid": {
+    "message": "Udaljeni potpisnik je rekao: \"$1\""
+  },
+  "relaySaid": {
+    "message": "$1 je rekao: \"$2\""
+  },
+  "signerNoAckOnAnyRelay": {
+    "message": "Potpisnik nije potvrdio zahtjev za povezivanje ni na jednom releju (svaki relej ga je odbio)."
+  },
   "errorGenerateUri": {
     "message": "Nije uspjelo generiranje URI veze"
   },

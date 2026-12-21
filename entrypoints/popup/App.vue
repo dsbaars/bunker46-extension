@@ -23,6 +23,7 @@ import { t, getMethodLabel } from '@/lib/i18n';
 import { getPermissionDomains, filterAndPinDomains } from '@/lib/domains';
 import { originFromUrl } from '@/lib/origin';
 import { allowedRelayUrls } from '@/lib/relay-url';
+import { connectErrorText, type ConnectErrorDetail } from '@/lib/bunker-error';
 import { runRelayUiProbes, type RelayUiProbeStatus } from '@/lib/relay-ui-probe';
 import { autoReconnectDelay } from '@/lib/reconnect-backoff';
 import { normalizeBunker46BaseUrl } from '@/lib/bunker46-url';
@@ -540,6 +541,7 @@ async function connectWithBunkerUri() {
       success?: boolean;
       signerPubkey?: string;
       error?: string;
+      errorDetail?: ConnectErrorDetail;
     } = await chrome.runtime.sendMessage({
       type: 'CONNECT_BUNKER_URI',
       uri,
@@ -564,7 +566,9 @@ async function connectWithBunkerUri() {
       probeRelaysUi(signerRelays.value);
       void notifyIfPermissionsCleared();
     } else {
-      errorMessage.value = res?.error || t('errorConnectionFailed');
+      errorMessage.value = res?.errorDetail
+        ? connectErrorText(res.errorDetail, t)
+        : res?.error || t('errorConnectionFailed');
     }
   } catch (e) {
     errorMessage.value = e instanceof Error ? e.message : t('errorConnectionFailed');

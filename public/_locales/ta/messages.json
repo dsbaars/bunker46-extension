@@ -65,6 +65,15 @@
   "errorConnectionFailed": {
     "message": "இணைப்பு தோல்வியடைந்தது"
   },
+  "remoteSignerSaid": {
+    "message": "தொலைநிலை கையொப்பமிடுபவர் சொன்னது: \"$1\""
+  },
+  "relaySaid": {
+    "message": "$1 சொன்னது: \"$2\""
+  },
+  "signerNoAckOnAnyRelay": {
+    "message": "கையொப்பமிடுபவர் எந்த ரிலேயிலும் இணைப்புக் கோரிக்கையை உறுதிப்படுத்தவில்லை (ஒவ்வொரு ரிலேயும் அதை நிராகரித்தது)."
+  },
   "errorGenerateUri": {
     "message": "இணைப்பு URI உருவாக்கத் தோல்வி"
   },

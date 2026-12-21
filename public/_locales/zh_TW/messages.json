@@ -65,6 +65,15 @@
   "errorConnectionFailed": {
     "message": "連線失敗"
   },
+  "remoteSignerSaid": {
+    "message": "遠端簽署者回覆:「$1」"
+  },
+  "relaySaid": {
+    "message": "$1 回覆:「$2」"
+  },
+  "signerNoAckOnAnyRelay": {
+    "message": "簽署者未在任何中繼上確認連線請求(每個中繼都拒絕了它)。"
+  },
   "errorGenerateUri": {
     "message": "產生連線 URI 失敗"
   },

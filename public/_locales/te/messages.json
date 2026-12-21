@@ -65,6 +65,15 @@
   "errorConnectionFailed": {
     "message": "కనెక్షన్ విఫలమైంది"
   },
+  "remoteSignerSaid": {
+    "message": "రిమోట్ సైనర్ చెప్పింది: \"$1\""
+  },
+  "relaySaid": {
+    "message": "$1 చెప్పింది: \"$2\""
+  },
+  "signerNoAckOnAnyRelay": {
+    "message": "సైనర్ ఏ రిలేలోనూ కనెక్ట్ అభ్యర్థనను ధృవీకరించలేదు (ప్రతి రిలే దాన్ని తిరస్కరించింది)."
+  },
   "errorGenerateUri": {
     "message": "కనెక్షన్ URI రూపొందించడం విఫలమైంది"
   },

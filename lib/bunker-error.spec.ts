@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   RemoteSignerError,
+  connectErrorText,
+  describeBunkerConnectionError,
   formatBunkerConnectionError,
   fromRemoteSigner,
   relayText,
@@ -56,5 +58,29 @@ describe('relayText', () => {
   it('makes control and invisible characters harmless', () => {
     expect(relayText('a\nb\u0007c')).toBe('a b c');
     expect(relayText('x\u202ey')).not.toContain('\u202e');
+  });
+});
+
+describe('connectErrorText', () => {
+  const t = (key: string, ...subs: string[]) => `${key}(${subs.join('|')})`;
+
+  it("puts the label around the signer's words in the user's language", () => {
+    const detail = describeBunkerConnectionError(new RemoteSignerError('nope'), RELAYS);
+    expect(detail).toEqual({ kind: 'remoteSigner', said: 'nope' });
+    expect(connectErrorText(detail!, t)).toBe('remoteSignerSaid(nope)');
+  });
+
+  it('labels each relay rejection with its host', () => {
+    const detail = describeBunkerConnectionError(
+      new AggregateError([new Error('rate limited')]),
+      RELAYS
+    );
+    expect(connectErrorText(detail!, t)).toBe(
+      'signerNoAckOnAnyRelay() relaySaid(relay.example/|rate limited)'
+    );
+  });
+
+  it("has no detail for the extension's own messages", () => {
+    expect(describeBunkerConnectionError(new Error('Connection timed out.'), RELAYS)).toBeNull();
   });
 });

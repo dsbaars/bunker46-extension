@@ -65,6 +65,15 @@
   "errorConnectionFailed": {
     "message": "Tilkobling mislyktes"
   },
+  "remoteSignerSaid": {
+    "message": "Den eksterne signereren sa: \"$1\""
+  },
+  "relaySaid": {
+    "message": "$1 sa: \"$2\""
+  },
+  "signerNoAckOnAnyRelay": {
+    "message": "Signereren bekreftet ikke tilkoblingsforespørselen på noe relé (hvert relé avviste den)."
+  },
   "errorGenerateUri": {
     "message": "Kunne ikke generere tilkoblings-URI"
   },
