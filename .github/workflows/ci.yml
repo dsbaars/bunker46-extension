@@ -108,6 +108,17 @@ jobs:
       - name: E2E tests
         run: pnpm run test:e2e
 
+      # What a failed attempt left behind: its trace (the pages and the background's console)
+      # and error context. Not only when the job fails: a flaky test passes on retry and leaves
+      # it green. A run without a failed attempt leaves nothing, and nothing is uploaded.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: e2e-test-results-${{ github.run_attempt }}
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 14
+
   # Builds the release files with a read-only token, and hands them to release-publish.
   release-build:
     runs-on: ubuntu-latest
