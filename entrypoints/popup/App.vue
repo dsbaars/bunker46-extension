@@ -218,7 +218,10 @@ function shouldSkipRelayProbe(
  * NIP-42-aware probe via background (signs with NIP-46 client secret when session relays match).
  * Falls back to popup WebSocket-only probe if messaging fails.
  */
-function probeRelaysUi(relays: string[]) {
+function probeRelaysUi(list: string[]) {
+  // Only relays the extension would connect to for a session (lib/relay-url.ts), also for the
+  // fallback probe, which opens a socket to each.
+  const relays = allowedRelayUrls(list);
   if (!relays.length) return;
   const initial: Record<string, RelayUiProbeStatus> = {};
   for (const r of relays) initial[r] = 'nip42_pending';
