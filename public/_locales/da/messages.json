@@ -263,6 +263,9 @@
   "privateWindowRequest": {
     "message": "Anmodet fra et privat vindue"
   },
+  "containerTabRequest": {
+    "message": "Anmodet fra et container-faneblad"
+  },
   "promptNoLongerPending": {
     "message": "Denne anmodning venter ikke længere, så dit valg blev ikke gemt. Siden kan spørge igen."
   },

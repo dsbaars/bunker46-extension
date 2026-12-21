@@ -263,6 +263,9 @@
   "privateWindowRequest": {
     "message": "Taotletud privaatsest aknast"
   },
+  "containerTabRequest": {
+    "message": "Taotletud konteineri kaardilt"
+  },
   "promptNoLongerPending": {
     "message": "See taotlus ei oota enam vastust, seega sinu valikut ei salvestatud. Sait võib uuesti küsida."
   },

@@ -263,6 +263,9 @@
   "privateWindowRequest": {
     "message": "Solicitat dintr-o fereastră privată"
   },
+  "containerTabRequest": {
+    "message": "Solicitat dintr-o filă container"
+  },
   "promptNoLongerPending": {
     "message": "Această solicitare nu mai este în așteptare, așa că alegerea dvs. nu a fost salvată. Site-ul poate întreba din nou."
   },

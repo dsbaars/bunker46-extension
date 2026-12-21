@@ -263,6 +263,9 @@
   "privateWindowRequest": {
     "message": "Privát ablakból kérve"
   },
+  "containerTabRequest": {
+    "message": "Konténerlapról kérve"
+  },
   "promptNoLongerPending": {
     "message": "Ez a kérés már nem várakozik, ezért a választása nem lett mentve. A webhely újra kérdezhet."
   },

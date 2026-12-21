@@ -29,7 +29,12 @@ import {
   cryptoScope,
 } from '@/lib/permissions';
 import type { DomainPolicies } from '@/lib/permissions';
-import { PermissionQueue, groupPolicyFor, isPromptDecision } from '@/lib/permission-queue';
+import {
+  PermissionQueue,
+  browsingContextFor,
+  groupPolicyFor,
+  isPromptDecision,
+} from '@/lib/permission-queue';
 import {
   PromptSurface,
   isTabSurface,
@@ -1431,6 +1436,8 @@ async function enforcePermission(
     stillCurrent: () => boolean;
     /** Made from a private window: no "always" rule is used or stored for it. */
     incognito?: boolean;
+    /** Private window, Firefox container or default (browsingContextFor). */
+    browsingContext?: string;
     /** The requesting tab: the request is dropped when it closes or loads a new page. */
     tabId?: number;
     /** The requesting document (Chrome): its requests stay while it exists. */
@@ -1439,7 +1446,14 @@ async function enforcePermission(
     futureDated?: boolean;
   }
 ): Promise<{ allowed: boolean; error?: string }> {
-  const { stillCurrent, incognito = false, tabId, documentId, futureDated = false } = opts;
+  const {
+    stillCurrent,
+    incognito = false,
+    browsingContext,
+    tabId,
+    documentId,
+    futureDated = false,
+  } = opts;
 
   let kind: number | undefined;
   if (method === 'signEvent') {
@@ -1479,6 +1493,7 @@ async function enforcePermission(
     profileId: profileId ?? undefined,
     signerPubkey,
     incognito,
+    browsingContext,
     policy,
     tabId,
     documentId,
@@ -1569,7 +1584,7 @@ chrome.runtime.onMessage.addListener(
       url?: string;
       /** The sending document's real origin; differs from url's for an opaque origin. */
       origin?: string;
-      tab?: { id?: number; incognito?: boolean };
+      tab?: { id?: number; incognito?: boolean; cookieStoreId?: string };
       frameId?: number;
       documentId?: string;
     },
@@ -2071,6 +2086,7 @@ chrome.runtime.onMessage.addListener(
           denyAlways: group.policy.rememberDeny,
           // The prompt opens in a normal window; it says when the request did not come from one.
           incognito: group.incognito === true,
+          container: group.browsingContext.startsWith('firefox-container-'),
         };
       }
 
@@ -2174,6 +2190,7 @@ chrome.runtime.onMessage.addListener(
             stillCurrent: () =>
               activeProfileId === reqProfileId && signerSlot.generation === reqGeneration,
             incognito,
+            browsingContext: browsingContextFor(sender.tab),
             tabId: sender.tab?.id,
             documentId: import.meta.env.FIREFOX ? undefined : sender.documentId,
             futureDated,

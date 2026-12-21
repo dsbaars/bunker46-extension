@@ -12,6 +12,7 @@ type GroupExtras = {
   allowAlways?: boolean;
   denyAlways?: boolean;
   incognito?: boolean;
+  container?: boolean;
 };
 
 async function openPrompt(
@@ -457,6 +458,16 @@ test('a request from a private window says so', async ({ page, extensionId }) =>
   await expect(page.getByTestId('prompt-private-window')).toHaveText(
     'Requested from a private window'
   );
+});
+
+test('a request from a Firefox container tab says so', async ({ page, extensionId }) => {
+  await openPrompt(page, extensionId, {
+    method: 'getPublicKey',
+    requests: signRequests(1),
+    extras: { container: true },
+  });
+  await expect(page.getByTestId('prompt-container')).toHaveText('Requested from a container tab');
+  await expect(page.getByTestId('prompt-private-window')).toHaveCount(0);
 });
 
 test('a request from a normal window has no private-window line', async ({ page, extensionId }) => {

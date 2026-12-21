@@ -263,6 +263,9 @@
   "privateWindowRequest": {
     "message": "Vyžádáno ze soukromého okna"
   },
+  "containerTabRequest": {
+    "message": "Vyžádáno z kontejnerového panelu"
+  },
   "promptNoLongerPending": {
     "message": "Tento požadavek už nečeká na vyřízení, proto vaše volba nebyla uložena. Stránka se může zeptat znovu."
   },

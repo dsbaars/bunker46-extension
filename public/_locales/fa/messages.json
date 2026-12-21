@@ -263,6 +263,9 @@
   "privateWindowRequest": {
     "message": "درخواست‌شده از یک پنجرهٔ خصوصی"
   },
+  "containerTabRequest": {
+    "message": "درخواست‌شده از یک زبانهٔ محفظه"
+  },
   "promptNoLongerPending": {
     "message": "این درخواست دیگر در انتظار نیست، بنابراین انتخاب شما ذخیره نشد. سایت می‌تواند دوباره درخواست کند."
   },

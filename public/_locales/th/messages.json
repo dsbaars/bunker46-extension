@@ -263,6 +263,9 @@
   "privateWindowRequest": {
     "message": "ขอจากหน้าต่างส่วนตัว"
   },
+  "containerTabRequest": {
+    "message": "ขอจากแท็บคอนเทนเนอร์"
+  },
   "promptNoLongerPending": {
     "message": "คำขอนี้ไม่ได้รอการตอบอีกต่อไป จึงไม่ได้บันทึกตัวเลือกของคุณ ไซต์สามารถขอใหม่ได้"
   },

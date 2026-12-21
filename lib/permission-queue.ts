@@ -54,9 +54,10 @@ export type QueuedRequest = {
 /**
  * A page may have this many requests waiting (not on screen) at once, in at most this many
  * groups; anything beyond is denied at once. Without a cap a page could queue one prompt per
- * kind, and keep them coming after it is gone. Private and normal windows count apart: with
- * one shared cap, a site could fill it from a private window and see its normal-window page
- * get an instant refusal, which links the two visits.
+ * kind, and keep them coming after it is gone. Each browsing context counts apart (private
+ * windows, Firefox containers; see browsingContextFor): with one shared cap, a site could fill
+ * it from one context and see its page in another get an instant refusal, which links the two
+ * visits.
  */
 export const MAX_PENDING_REQUESTS_PER_ORIGIN = 20;
 export const MAX_PENDING_GROUPS_PER_ORIGIN = 5;
@@ -103,6 +104,11 @@ export type PermissionGroup = {
   signerPubkey?: string;
   /** Made from a private (incognito) window. Such requests never share a group with others. */
   incognito?: boolean;
+  /**
+   * The browsing context the requests came from (see browsingContextFor). Requests from two
+   * contexts never share a group, and each context has its own pending limit.
+   */
+  browsingContext: string;
   policy: GroupPolicy;
   requests: QueuedRequest[];
   /** Prompt (window, or tab where there is no windows API) showing this group, or null while queued. */
@@ -150,12 +156,31 @@ export function groupKeyFor(
   profileId?: string,
   incognito = false,
   /** Requests that must not share a prompt with ordinary ones, e.g. 'future' (dated ahead). */
-  variant?: string
+  variant?: string,
+  /** A browsing context other than the default or private one, e.g. a Firefox container. */
+  browsingContext?: string
 ): string {
   let key = `${profileId ?? ''}|${origin}|${methodKey(method, eventKind)}`;
   if (incognito) key += '|incognito';
   if (variant) key += `|${variant}`;
+  if (browsingContext && browsingContext !== 'default' && browsingContext !== 'private') {
+    key += `|in:${browsingContext}`;
+  }
   return key;
+}
+
+/**
+ * The browsing context a request is kept apart in: 'private' for a private (incognito) window,
+ * the cookie store of a Firefox container tab ('firefox-container-N'), else 'default'. Sites can
+ * use any state shared between contexts, such as a common pending limit, to link a user's visits
+ * across them; containers exist to keep those visits apart.
+ */
+export function browsingContextFor(
+  tab: { incognito?: boolean; cookieStoreId?: unknown } | undefined
+): string {
+  if (tab?.incognito === true) return 'private';
+  const store = tab?.cookieStoreId;
+  return typeof store === 'string' && store.startsWith('firefox-container-') ? store : 'default';
 }
 
 function defaultRequestId(): string {
@@ -191,25 +216,29 @@ export class PermissionQueue {
     profileId?: string;
     signerPubkey?: string;
     incognito?: boolean;
+    /** See browsingContextFor; defaults to 'private' or 'default' by `incognito`. */
+    browsingContext?: string;
     policy?: GroupPolicy;
     tabId?: number;
     documentId?: string;
     variant?: string;
   }): Promise<boolean> {
+    const incognito = input.incognito === true;
+    const browsingContext = input.browsingContext ?? (incognito ? 'private' : 'default');
     const key = groupKeyFor(
       input.origin,
       input.method,
       input.eventKind,
       input.profileId,
       input.incognito,
-      input.variant
+      input.variant,
+      browsingContext
     );
     // Only pending groups are joinable — never `this.active`, which the user is
     // looking at right now.
     let group = this.groups.get(key);
-    const incognito = input.incognito === true;
     const pending = [...this.groups.values()].filter(
-      (g) => g.origin === input.origin && (g.incognito === true) === incognito
+      (g) => g.origin === input.origin && g.browsingContext === browsingContext
     );
     const pendingRequests = pending.reduce((n, g) => n + g.requests.length, 0);
     if (
@@ -227,6 +256,7 @@ export class PermissionQueue {
         profileId: input.profileId,
         signerPubkey: input.signerPubkey,
         incognito: input.incognito,
+        browsingContext,
         policy: input.policy ?? DEFAULT_POLICY,
         requests: [],
         prompt: null,

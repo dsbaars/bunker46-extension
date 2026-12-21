@@ -263,6 +263,9 @@
   "privateWindowRequest": {
     "message": "Zatraženo iz privatnog prozora"
   },
+  "containerTabRequest": {
+    "message": "Zatraženo iz kartice spremnika"
+  },
   "promptNoLongerPending": {
     "message": "Ovaj zahtjev više ne čeka odgovor, pa vaš odabir nije spremljen. Stranica može ponovno pitati."
   },

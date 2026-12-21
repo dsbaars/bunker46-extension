@@ -263,6 +263,9 @@
   "privateWindowRequest": {
     "message": "Begärt från ett privat fönster"
   },
+  "containerTabRequest": {
+    "message": "Begärt från en innehållsflik"
+  },
   "promptNoLongerPending": {
     "message": "Den här begäran väntar inte längre, så ditt val sparades inte. Webbplatsen kan fråga igen."
   },

@@ -263,6 +263,9 @@
   "privateWindowRequest": {
     "message": "プライベートウィンドウからのリクエスト"
   },
+  "containerTabRequest": {
+    "message": "コンテナータブからのリクエスト"
+  },
   "promptNoLongerPending": {
     "message": "このリクエストはすでに保留中ではないため、選択内容は保存されませんでした。サイトは再度リクエストできます。"
   },

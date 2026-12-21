@@ -263,6 +263,9 @@
   "privateWindowRequest": {
     "message": "Paprašyta iš privataus lango"
   },
+  "containerTabRequest": {
+    "message": "Paprašyta iš konteinerio kortelės"
+  },
   "promptNoLongerPending": {
     "message": "Ši užklausa nebelaukia atsakymo, todėl jūsų pasirinkimas neišsaugotas. Svetainė gali paklausti dar kartą."
   },

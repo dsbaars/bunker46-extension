@@ -263,6 +263,9 @@
   "privateWindowRequest": {
     "message": "Żądanie z okna prywatnego"
   },
+  "containerTabRequest": {
+    "message": "Żądanie z karty z kontenera"
+  },
   "promptNoLongerPending": {
     "message": "To żądanie już nie czeka na odpowiedź, więc twój wybór nie został zapisany. Strona może zapytać ponownie."
   },

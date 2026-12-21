@@ -263,6 +263,9 @@
   "privateWindowRequest": {
     "message": "Beðið um úr huliðsglugga"
   },
+  "containerTabRequest": {
+    "message": "Beðið um úr gámaflipa"
+  },
   "promptNoLongerPending": {
     "message": "Þessi beiðni bíður ekki lengur, svo val þitt var ekki vistað. Vefsvæðið getur spurt aftur."
   },
