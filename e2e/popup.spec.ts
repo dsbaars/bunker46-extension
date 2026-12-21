@@ -83,6 +83,38 @@ test('Settings tab shows Use Bunker46 switch and Bunker46 URL section is not ren
   await expect(page.getByTestId('settings-bunker46-url-section')).toBeVisible();
 });
 
+test('an http:// Bunker46 on the local network is accepted only with the local-network setting', async ({
+  page,
+  extensionId,
+}) => {
+  await page.goto(`chrome-extension://${extensionId}/popup.html`);
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await page.getByRole('switch', { name: /Use Bunker46/i }).click();
+  const input = page.getByTestId('settings-bunker46-url-input');
+  const save = page
+    .getByTestId('settings-bunker46-url-section')
+    .getByRole('button', { name: 'Save' });
+  const stored = () =>
+    page.evaluate(async () => (await chrome.storage.local.get('bunker46BaseUrl')).bunker46BaseUrl);
+
+  await input.fill('http://192.168.1.20:3000');
+  await save.click();
+  await expect(page.getByText('Enter an https:// URL (http:// only for localhost).')).toBeVisible();
+  expect(await stored()).toBeUndefined();
+
+  const local = page.getByTestId('settings-local-cleartext').getByRole('switch');
+  await local.click();
+  await expect(local).toHaveAttribute('aria-checked', 'true');
+  await save.click();
+  await expect.poll(stored).toBe('http://192.168.1.20:3000');
+  expect(
+    await page.evaluate(
+      async () =>
+        (await chrome.storage.local.get('allowLocalNetworkCleartext')).allowLocalNetworkCleartext
+    )
+  ).toBe(true);
+});
+
 test('window.nostr is present on a web page and exposes NIP-07 methods', async ({ page }) => {
   await page.goto('https://example.com');
   await page.waitForFunction(

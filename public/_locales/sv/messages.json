@@ -362,6 +362,9 @@
   "toastBunkerUrlInvalid": {
     "message": "Ange en https://-URL (http:// endast för localhost)."
   },
+  "toastBunkerUrlInvalidLocal": {
+    "message": "Ange en https://-adress (http:// bara för den här datorn eller ditt lokala nätverk)."
+  },
   "settingsBunkerUrlPlaceholder": {
     "message": "https://bunker46.example.com"
   },
@@ -379,6 +382,12 @@
   },
   "settingsNostrConnectRelaysHint": {
     "message": "En relä-URL per rad (eller kommaavgränsad). Används vid generering av QR/URI för anslutning via Nostrconnect."
+  },
+  "settingsAllowLocalCleartext": {
+    "message": "Okrypterade anslutningar i mitt lokala nätverk"
+  },
+  "settingsAllowLocalCleartextHint": {
+    "message": "Tillåter http:// och ws:// till ditt eget nätverk (till exempel 192.168.x.x eller ett .local-namn) för en Bunker46 eller ett relä där utan TLS. Alla i det nätverket kan läsa och ändra trafiken, så slå bara på det i ett nätverk du litar på."
   },
   "settingsNostrConnectRelaysPlaceholder": {
     "message": "wss://relay.nip46.com"

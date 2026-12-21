@@ -362,6 +362,9 @@
   "toastBunkerUrlInvalid": {
     "message": "https:// ile başlayan bir URL girin (http:// yalnızca localhost için)."
   },
+  "toastBunkerUrlInvalidLocal": {
+    "message": "Bir https:// URL girin (http:// yalnızca bu bilgisayar veya yerel ağınız için)."
+  },
   "settingsBunkerUrlPlaceholder": {
     "message": "https://bunker46.example.com"
   },
@@ -379,6 +382,12 @@
   },
   "settingsNostrConnectRelaysHint": {
     "message": "Her satıra bir aktarıcı URL'si (veya virgülle ayrılmış). Nostrconnect üzerinden bağlantı için QR/URI oluştururken kullanılır."
+  },
+  "settingsAllowLocalCleartext": {
+    "message": "Yerel ağımda şifrelenmemiş bağlantılar"
+  },
+  "settingsAllowLocalCleartextHint": {
+    "message": "Kendi ağınıza (ör. 192.168.x.x veya bir .local adı) http:// ve ws:// bağlantılarına izin verir; orada TLS olmadan çalışan bir Bunker46 veya röle için. O ağdaki herkes bu trafiği okuyabilir ve değiştirebilir, bu yüzden yalnızca güvendiğiniz bir ağda açın."
   },
   "settingsNostrConnectRelaysPlaceholder": {
     "message": "wss://relay.nip46.com"

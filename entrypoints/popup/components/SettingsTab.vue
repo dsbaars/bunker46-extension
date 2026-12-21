@@ -14,6 +14,7 @@ defineProps<{
   baseUrl: string;
   specifyNostrConnectRelays: boolean;
   nostrConnectRelaysInput: string;
+  allowLocalCleartext: boolean;
 }>();
 
 defineEmits<{
@@ -31,6 +32,8 @@ defineEmits<{
   (e: 'save-base-url'): void;
   (e: 'set-specify-nostr-connect-relays-enabled'): void;
   (e: 'save-nostr-connect-relays'): void;
+  (e: 'update:allow-local-cleartext', value: boolean): void;
+  (e: 'set-allow-local-cleartext-enabled'): void;
 }>();
 </script>
 
@@ -130,5 +133,17 @@ defineEmits<{
         </Button>
       </div>
     </ChoiceCard>
+
+    <ChoiceCard
+      :model-value="allowLocalCleartext"
+      data-testid="settings-local-cleartext"
+      :label="t('settingsAllowLocalCleartext')"
+      :description="t('settingsAllowLocalCleartextHint')"
+      hide-slot-content
+      @update:model-value="
+        $emit('update:allow-local-cleartext', !!$event);
+        $emit('set-allow-local-cleartext-enabled');
+      "
+    />
   </div>
 </template>

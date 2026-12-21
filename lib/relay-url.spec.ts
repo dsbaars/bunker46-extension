@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
+import { setLocalNetworkCleartextAllowed } from './local-network';
 import { allowedRelayUrls, isAllowedRelayUrl, MAX_RELAYS } from './relay-url';
 
 describe('isAllowedRelayUrl', () => {
@@ -55,5 +56,16 @@ describe('allowedRelayUrls and what the pool dials', () => {
         'ws://127.0.0.1:7777/path',
       ])
     ).toEqual(['wss://ok.example', 'ws://127.0.0.1:7777/path']);
+  });
+});
+
+describe('ws:// to the local network', () => {
+  afterEach(() => setLocalNetworkCleartextAllowed(false));
+
+  it('is refused unless the user allows it, and public hosts stay refused', () => {
+    const urls = ['ws://192.168.1.10:4869', 'ws://bunker.local', 'ws://relay.example.com'];
+    expect(allowedRelayUrls(urls)).toEqual([]);
+    setLocalNetworkCleartextAllowed(true);
+    expect(allowedRelayUrls(urls)).toEqual(['ws://192.168.1.10:4869', 'ws://bunker.local']);
   });
 });

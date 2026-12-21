@@ -362,6 +362,9 @@
   "toastBunkerUrlInvalid": {
     "message": "https:// URL ஐ உள்ளிடவும் (http:// localhost-க்கு மட்டும்)."
   },
+  "toastBunkerUrlInvalidLocal": {
+    "message": "https:// URL ஐ உள்ளிடவும் (http:// இந்தக் கணினி அல்லது உங்கள் உள்ளூர் நெட்வொர்க்கிற்கு மட்டும்)."
+  },
   "settingsBunkerUrlPlaceholder": {
     "message": "https://bunker46.example.com"
   },
@@ -379,6 +382,12 @@
   },
   "settingsNostrConnectRelaysHint": {
     "message": "வரிக்கு ஒரு ரிலே URL (அல்லது கமாவால் பிரிக்கப்பட்டது). Nostrconnect வழியாக இணைக்க QR/URI உருவாக்கும்போது பயன்படுத்தப்படுகிறது."
+  },
+  "settingsAllowLocalCleartext": {
+    "message": "என் உள்ளூர் நெட்வொர்க்கில் என்க்ரிப்ட் செய்யப்படாத இணைப்புகள்"
+  },
+  "settingsAllowLocalCleartextHint": {
+    "message": "உங்கள் சொந்த நெட்வொர்க்கிற்கு (எ.கா. 192.168.x.x அல்லது .local பெயர்) http:// மற்றும் ws:// இணைப்புகளை அனுமதிக்கிறது, அங்கு TLS இல்லாமல் இயங்கும் Bunker46 அல்லது ரிலேவுக்காக. அந்த நெட்வொர்க்கில் உள்ள யார் வேண்டுமானாலும் இந்தப் போக்குவரத்தைப் படிக்கவும் மாற்றவும் முடியும், எனவே நம்பகமான நெட்வொர்க்கில் மட்டும் இதை இயக்கவும்."
   },
   "settingsNostrConnectRelaysPlaceholder": {
     "message": "wss://relay.nip46.com"

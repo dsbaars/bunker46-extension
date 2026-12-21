@@ -362,6 +362,9 @@
   "toastBunkerUrlInvalid": {
     "message": "Введите URL с https:// (http:// только для localhost)."
   },
+  "toastBunkerUrlInvalidLocal": {
+    "message": "Введите адрес https:// (http:// только для этого компьютера или вашей локальной сети)."
+  },
   "settingsBunkerUrlPlaceholder": {
     "message": "https://bunker46.example.com"
   },
@@ -379,6 +382,12 @@
   },
   "settingsNostrConnectRelaysHint": {
     "message": "Один URL ретранслятора на строку (или через запятую). Используются при создании QR/URI для подключения через Nostrconnect."
+  },
+  "settingsAllowLocalCleartext": {
+    "message": "Незашифрованные подключения в моей локальной сети"
+  },
+  "settingsAllowLocalCleartextHint": {
+    "message": "Разрешает http:// и ws:// к вашей собственной сети (например, 192.168.x.x или имя .local) для Bunker46 или релея без TLS. Любой в этой сети может читать и изменять этот трафик, поэтому включайте это только в сети, которой доверяете."
   },
   "settingsNostrConnectRelaysPlaceholder": {
     "message": "wss://relay.nip46.com"

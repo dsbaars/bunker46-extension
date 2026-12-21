@@ -362,6 +362,9 @@
   "toastBunkerUrlInvalid": {
     "message": "Sláðu inn https:// vefslóð (http:// aðeins fyrir localhost)."
   },
+  "toastBunkerUrlInvalidLocal": {
+    "message": "Sláðu inn https://-slóð (http:// aðeins fyrir þessa tölvu eða staðarnetið þitt)."
+  },
   "settingsBunkerUrlPlaceholder": {
     "message": "https://bunker46.example.com"
   },
@@ -379,6 +382,12 @@
   },
   "settingsNostrConnectRelaysHint": {
     "message": "Ein miðlara-URL á línu (eða aðskilin með kommu). Notað þegar QR/URI er búið til fyrir tengingu í gegnum Nostrconnect."
+  },
+  "settingsAllowLocalCleartext": {
+    "message": "Ódulkóðaðar tengingar á staðarnetinu mínu"
+  },
+  "settingsAllowLocalCleartextHint": {
+    "message": "Leyfir http:// og ws:// inn á þitt eigið net (t.d. 192.168.x.x eða .local-nafn) fyrir Bunker46 eða endurvarpa þar án TLS. Hver sem er á því neti getur lesið og breytt þessari umferð, svo kveiktu aðeins á þessu á neti sem þú treystir."
   },
   "settingsNostrConnectRelaysPlaceholder": {
     "message": "wss://relay.nip46.com"

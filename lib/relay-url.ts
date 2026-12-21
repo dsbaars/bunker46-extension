@@ -1,24 +1,17 @@
 import { normalizeURL } from 'nostr-tools/utils';
+import { mayUseCleartext } from '@/lib/local-network';
 
 /**
  * Which relay URLs the extension connects to when they come from outside: a pasted bunker URI,
  * a NIP-05 document, or the nostrconnect relay setting.
  *
- * Only wss:// to any host, or ws:// to this machine (loopback, for a local relay or bunker).
- * Plain ws:// elsewhere would carry NIP-42 AUTH signatures and the pubkeys in subscriptions in
- * cleartext, and lets a pasted URI point the extension at hosts on the user's network. URLs
- * with credentials are refused, and at most MAX_RELAYS are used.
+ * Only wss:// to any host, or ws:// to this machine (loopback, for a local relay or bunker), and
+ * to the user's own network when they allow that in Settings (lib/local-network.ts). Plain ws://
+ * elsewhere would carry NIP-42 AUTH signatures and the pubkeys in subscriptions in cleartext,
+ * and lets a pasted URI point the extension at hosts on the user's network. URLs with
+ * credentials are refused, and at most MAX_RELAYS are used.
  */
 export const MAX_RELAYS = 10;
-
-function isLoopbackHost(host: string): boolean {
-  return (
-    host === 'localhost' ||
-    host.endsWith('.localhost') ||
-    host === '[::1]' ||
-    /^127(?:\.\d{1,3}){3}$/.test(host)
-  );
-}
 
 export function isAllowedRelayUrl(url: unknown): url is string {
   if (typeof url !== 'string') return false;
@@ -30,7 +23,7 @@ export function isAllowedRelayUrl(url: unknown): url is string {
   }
   if (parsed.username || parsed.password || !parsed.hostname) return false;
   if (parsed.protocol === 'wss:') return true;
-  return parsed.protocol === 'ws:' && isLoopbackHost(parsed.hostname);
+  return parsed.protocol === 'ws:' && mayUseCleartext(parsed.hostname);
 }
 
 /**

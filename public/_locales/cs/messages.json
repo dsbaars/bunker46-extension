@@ -362,6 +362,9 @@
   "toastBunkerUrlInvalid": {
     "message": "Zadejte adresu URL s https:// (http:// jen pro localhost)."
   },
+  "toastBunkerUrlInvalidLocal": {
+    "message": "Zadejte adresu https:// (http:// jen pro tento počítač nebo vaši místní síť)."
+  },
   "settingsBunkerUrlPlaceholder": {
     "message": "https://bunker46.example.com"
   },
@@ -379,6 +382,12 @@
   },
   "settingsNostrConnectRelaysHint": {
     "message": "Jedna URL přenosového uzlu na řádek (nebo oddělená čárkou). Používá se při generování QR/URI pro připojení přes Nostrconnect."
+  },
+  "settingsAllowLocalCleartext": {
+    "message": "Nešifrovaná připojení v mé místní síti"
+  },
+  "settingsAllowLocalCleartextHint": {
+    "message": "Povolí http:// a ws:// do vaší vlastní sítě (například 192.168.x.x nebo název .local) pro Bunker46 nebo relay bez TLS. Kdokoli v té síti může tento provoz číst a měnit, proto to zapínejte jen v síti, které důvěřujete."
   },
   "settingsNostrConnectRelaysPlaceholder": {
     "message": "wss://relay.nip46.com"

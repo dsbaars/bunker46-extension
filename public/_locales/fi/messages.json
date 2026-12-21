@@ -362,6 +362,9 @@
   "toastBunkerUrlInvalid": {
     "message": "Anna https://-URL-osoite (http:// vain localhostille)."
   },
+  "toastBunkerUrlInvalidLocal": {
+    "message": "Anna https://-osoite (http:// vain tälle tietokoneelle tai lähiverkkoosi)."
+  },
   "settingsBunkerUrlPlaceholder": {
     "message": "https://bunker46.example.com"
   },
@@ -379,6 +382,12 @@
   },
   "settingsNostrConnectRelaysHint": {
     "message": "Yksi välittäjä-URL per rivi (tai pilkulla erotettu). Käytetään QR/URI:n luomiseen Nostrconnect-yhteyttä varten."
+  },
+  "settingsAllowLocalCleartext": {
+    "message": "Salaamattomat yhteydet lähiverkossani"
+  },
+  "settingsAllowLocalCleartextHint": {
+    "message": "Sallii http://- ja ws://-yhteydet omaan verkkoosi (esimerkiksi 192.168.x.x tai .local-nimi) siellä ilman TLS:ää toimivaan Bunker46:een tai välittimeen. Kuka tahansa siinä verkossa voi lukea ja muuttaa tätä liikennettä, joten ota se käyttöön vain verkossa, johon luotat."
   },
   "settingsNostrConnectRelaysPlaceholder": {
     "message": "wss://relay.nip46.com"

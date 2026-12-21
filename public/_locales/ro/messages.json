@@ -362,6 +362,9 @@
   "toastBunkerUrlInvalid": {
     "message": "Introduceți un URL https:// (http:// doar pentru localhost)."
   },
+  "toastBunkerUrlInvalidLocal": {
+    "message": "Introduceți un URL https:// (http:// doar pentru acest computer sau rețeaua dvs. locală)."
+  },
   "settingsBunkerUrlPlaceholder": {
     "message": "https://bunker46.example.com"
   },
@@ -379,6 +382,12 @@
   },
   "settingsNostrConnectRelaysHint": {
     "message": "Un URL de releu pe linie (sau separate prin virgulă). Utilizat la generarea QR/URI pentru conectare prin Nostrconnect."
+  },
+  "settingsAllowLocalCleartext": {
+    "message": "Conexiuni necriptate în rețeaua mea locală"
+  },
+  "settingsAllowLocalCleartextHint": {
+    "message": "Permite http:// și ws:// către propria rețea (de exemplu 192.168.x.x sau un nume .local), pentru un Bunker46 sau un releu de acolo fără TLS. Oricine din acea rețea poate citi și modifica acest trafic, așa că activați-l doar într-o rețea în care aveți încredere."
   },
   "settingsNostrConnectRelaysPlaceholder": {
     "message": "wss://relay.nip46.com"

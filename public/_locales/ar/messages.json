@@ -362,6 +362,9 @@
   "toastBunkerUrlInvalid": {
     "message": "أدخل عنوان URL يبدأ بـ https:// (http:// فقط لـ localhost)."
   },
+  "toastBunkerUrlInvalidLocal": {
+    "message": "أدخل عنوان URL يبدأ بـ https://‎ (‏http://‎ فقط لهذا الكمبيوتر أو لشبكتك المحلية)."
+  },
   "settingsBunkerUrlPlaceholder": {
     "message": "https://bunker46.example.com"
   },
@@ -379,6 +382,12 @@
   },
   "settingsNostrConnectRelaysHint": {
     "message": "رابط مرحّل واحد في كل سطر (أو مفصولة بفواصل). تُستخدم عند إنشاء QR/URI للاتصال عبر Nostrconnect."
+  },
+  "settingsAllowLocalCleartext": {
+    "message": "اتصالات غير مشفّرة على شبكتي المحلية"
+  },
+  "settingsAllowLocalCleartextHint": {
+    "message": "يسمح بـ http:// وws:// إلى شبكتك الخاصة (مثل 192.168.x.x أو اسم ‎.local)، لخادم Bunker46 أو ترحيل هناك بدون TLS. يستطيع أي شخص على تلك الشبكة قراءة هذه البيانات وتغييرها، فلا تفعّله إلا على شبكة تثق بها."
   },
   "settingsNostrConnectRelaysPlaceholder": {
     "message": "wss://relay.nip46.com"

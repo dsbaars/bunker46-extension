@@ -362,6 +362,9 @@
   "toastBunkerUrlInvalid": {
     "message": "请输入 https:// 网址（http:// 仅限 localhost）。"
   },
+  "toastBunkerUrlInvalidLocal": {
+    "message": "请输入 https:// 网址(http:// 仅限本机或你的本地网络)。"
+  },
   "settingsBunkerUrlPlaceholder": {
     "message": "https://bunker46.example.com"
   },
@@ -379,6 +382,12 @@
   },
   "settingsNostrConnectRelaysHint": {
     "message": "每行一个中继 URL（或用逗号分隔）。用于生成通过 Nostrconnect 连接的二维码/URI。"
+  },
+  "settingsAllowLocalCleartext": {
+    "message": "在我的本地网络中使用未加密连接"
+  },
+  "settingsAllowLocalCleartextHint": {
+    "message": "允许通过 http:// 和 ws:// 连接到你自己的网络(如 192.168.x.x 或 .local 名称),用于那里未启用 TLS 的 Bunker46 或中继。该网络中的任何人都能读取和篡改这些流量,因此只应在你信任的网络中开启。"
   },
   "settingsNostrConnectRelaysPlaceholder": {
     "message": "wss://relay.nip46.com"

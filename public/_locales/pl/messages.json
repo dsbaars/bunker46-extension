@@ -362,6 +362,9 @@
   "toastBunkerUrlInvalid": {
     "message": "Wpisz adres URL z https:// (http:// tylko dla localhost)."
   },
+  "toastBunkerUrlInvalidLocal": {
+    "message": "Wpisz adres https:// (http:// tylko dla tego komputera lub Twojej sieci lokalnej)."
+  },
   "settingsBunkerUrlPlaceholder": {
     "message": "https://bunker46.example.com"
   },
@@ -379,6 +382,12 @@
   },
   "settingsNostrConnectRelaysHint": {
     "message": "Jeden adres URL przekaźnika na linię (lub oddzielony przecinkami). Używany podczas generowania QR/URI do połączenia przez Nostrconnect."
+  },
+  "settingsAllowLocalCleartext": {
+    "message": "Nieszyfrowane połączenia w mojej sieci lokalnej"
+  },
+  "settingsAllowLocalCleartextHint": {
+    "message": "Zezwala na http:// i ws:// do Twojej własnej sieci (np. 192.168.x.x lub nazwa .local) dla Bunker46 lub przekaźnika bez TLS. Każdy w tej sieci może odczytać i zmienić ten ruch, więc włączaj to tylko w zaufanej sieci."
   },
   "settingsNostrConnectRelaysPlaceholder": {
     "message": "wss://relay.nip46.com"

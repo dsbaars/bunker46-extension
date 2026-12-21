@@ -362,6 +362,9 @@
   "toastBunkerUrlInvalid": {
     "message": "Masukkan URL https:// (http:// hanya untuk localhost)."
   },
+  "toastBunkerUrlInvalidLocal": {
+    "message": "Masukkan URL https:// (http:// hanya untuk komputer ini atau jaringan lokal Anda)."
+  },
   "settingsBunkerUrlPlaceholder": {
     "message": "https://bunker46.example.com"
   },
@@ -379,6 +382,12 @@
   },
   "settingsNostrConnectRelaysHint": {
     "message": "Satu URL relay per baris (atau dipisahkan koma). Digunakan saat membuat QR/URI untuk koneksi via Nostrconnect."
+  },
+  "settingsAllowLocalCleartext": {
+    "message": "Koneksi tanpa enkripsi di jaringan lokal saya"
+  },
+  "settingsAllowLocalCleartextHint": {
+    "message": "Mengizinkan http:// dan ws:// ke jaringan Anda sendiri (seperti 192.168.x.x atau nama .local), untuk Bunker46 atau relay di sana tanpa TLS. Siapa pun di jaringan itu dapat membaca dan mengubah lalu lintas ini, jadi aktifkan hanya di jaringan yang Anda percayai."
   },
   "settingsNostrConnectRelaysPlaceholder": {
     "message": "wss://relay.nip46.com"

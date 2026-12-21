@@ -362,6 +362,9 @@
   "toastBunkerUrlInvalid": {
     "message": "Weka URL ya https:// (http:// kwa localhost pekee)."
   },
+  "toastBunkerUrlInvalidLocal": {
+    "message": "Weka URL ya https:// (http:// kwa kompyuta hii au mtandao wako wa ndani tu)."
+  },
   "settingsBunkerUrlPlaceholder": {
     "message": "https://bunker46.example.com"
   },
@@ -379,6 +382,12 @@
   },
   "settingsNostrConnectRelaysHint": {
     "message": "URL moja ya relay kwa kila mstari (au kutenganishwa kwa koma). Hutumiwa wakati wa kuunda QR/URI ya kuunganisha kupitia Nostrconnect."
+  },
+  "settingsAllowLocalCleartext": {
+    "message": "Miunganisho isiyosimbwa kwenye mtandao wangu wa ndani"
+  },
+  "settingsAllowLocalCleartextHint": {
+    "message": "Inaruhusu http:// na ws:// kwenda mtandao wako mwenyewe (kama 192.168.x.x au jina la .local), kwa Bunker46 au relay iliyoko huko bila TLS. Mtu yeyote kwenye mtandao huo anaweza kusoma na kubadilisha trafiki hii, kwa hivyo iwashe tu kwenye mtandao unaouamini."
   },
   "settingsNostrConnectRelaysPlaceholder": {
     "message": "wss://relay.nip46.com"

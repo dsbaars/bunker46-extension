@@ -362,6 +362,9 @@
   "toastBunkerUrlInvalid": {
     "message": "הזן כתובת URL עם https:// (http:// רק עבור localhost)."
   },
+  "toastBunkerUrlInvalidLocal": {
+    "message": "הזן כתובת https://‎ (‏http://‎ רק למחשב הזה או לרשת המקומית שלך)."
+  },
   "settingsBunkerUrlPlaceholder": {
     "message": "https://bunker46.example.com"
   },
@@ -379,6 +382,12 @@
   },
   "settingsNostrConnectRelaysHint": {
     "message": "כתובת URL אחת של ממסר בכל שורה (או מופרדות בפסיקים). משמש בעת יצירת QR/URI להתחברות דרך Nostrconnect."
+  },
+  "settingsAllowLocalCleartext": {
+    "message": "חיבורים לא מוצפנים ברשת המקומית שלי"
+  },
+  "settingsAllowLocalCleartextHint": {
+    "message": "מאפשר http:// ו-ws:// לרשת שלך (למשל 192.168.x.x או שם ‎.local), עבור Bunker46 או ממסר שם ללא TLS. כל מי שנמצא ברשת הזו יכול לקרוא ולשנות את התעבורה הזו, לכן הפעל זאת רק ברשת שאתה סומך עליה."
   },
   "settingsNostrConnectRelaysPlaceholder": {
     "message": "wss://relay.nip46.com"

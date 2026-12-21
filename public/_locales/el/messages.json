@@ -362,6 +362,9 @@
   "toastBunkerUrlInvalid": {
     "message": "Εισαγάγετε μια διεύθυνση URL με https:// (http:// μόνο για localhost)."
   },
+  "toastBunkerUrlInvalidLocal": {
+    "message": "Εισαγάγετε διεύθυνση https:// (http:// μόνο για αυτόν τον υπολογιστή ή το τοπικό σας δίκτυο)."
+  },
   "settingsBunkerUrlPlaceholder": {
     "message": "https://bunker46.example.com"
   },
@@ -379,6 +382,12 @@
   },
   "settingsNostrConnectRelaysHint": {
     "message": "Μία διεύθυνση URL αναμεταδότη ανά γραμμή (ή διαχωρισμένες με κόμμα). Χρησιμοποιείται κατά τη δημιουργία QR/URI για σύνδεση μέσω Nostrconnect."
+  },
+  "settingsAllowLocalCleartext": {
+    "message": "Μη κρυπτογραφημένες συνδέσεις στο τοπικό μου δίκτυο"
+  },
+  "settingsAllowLocalCleartextHint": {
+    "message": "Επιτρέπει http:// και ws:// προς το δικό σας δίκτυο (π.χ. 192.168.x.x ή όνομα .local), για ένα Bunker46 ή relay εκεί χωρίς TLS. Οποιοσδήποτε σε αυτό το δίκτυο μπορεί να διαβάσει και να αλλάξει αυτή την κίνηση, γι’ αυτό ενεργοποιήστε το μόνο σε δίκτυο που εμπιστεύεστε."
   },
   "settingsNostrConnectRelaysPlaceholder": {
     "message": "wss://relay.nip46.com"
