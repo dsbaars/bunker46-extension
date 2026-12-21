@@ -72,7 +72,7 @@ leaks, a page DoS-ing the extension. Info: hardening.
   content-script context, so WXT sends no DOM event or window message into pages.
 - **Web-accessible resources:** none ([wxt.config.ts:53-56](../wxt.config.ts#L53-L56)).
 - **CSP:** `extension_pages: "script-src 'self'; object-src 'self'; img-src 'self' data:"` on both
-  browsers ([wxt.config.ts:66-68](../wxt.config.ts#L66-L68)). No `connect-src`, because the
+  browsers ([wxt.config.ts:67-69](../wxt.config.ts#L67-L69)). No `connect-src`, because the
   background needs its relay sockets. No `upgrade-insecure-requests`: on Firefox it turned
   `ws://localhost` relays into `wss://`.
 - **Firefox:** gecko id `@bunker46-extension`, `data_collection_permissions: required: ['none']`,
