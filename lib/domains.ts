@@ -7,6 +7,15 @@ export function getPermissionDomains(permissionKeys: string[], whitelist: string
 }
 
 /**
+ * An origin as the permissions list shows it. https is the norm and is left out
+ * (`https://snort.social` shows as `snort.social`); any other scheme, which in practice is
+ * plain http, stays visible so an unencrypted site cannot pass for its https twin.
+ */
+export function displayOrigin(origin: string): string {
+  return origin.startsWith('https://') ? origin.slice('https://'.length) : origin;
+}
+
+/**
  * Filter `domains` by `query` (case-insensitive substring match) and pin
  * `currentDomain` to the top of the result when it appears in the list.
  *

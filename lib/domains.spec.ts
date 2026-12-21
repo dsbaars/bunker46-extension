@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { getPermissionDomains, filterAndPinDomains } from './domains';
+import { getPermissionDomains, filterAndPinDomains, displayOrigin } from './domains';
 
 describe('getPermissionDomains', () => {
   it('returns sorted unique domains from permissions and whitelist', () => {
@@ -97,5 +97,23 @@ describe('filterAndPinDomains', () => {
       const result = filterAndPinDomains(domains, 'github', 'zap.stream');
       expect(result).toEqual([]);
     });
+  });
+});
+
+describe('displayOrigin', () => {
+  it('leaves out https://', () => {
+    expect(displayOrigin('https://snort.social')).toBe('snort.social');
+  });
+
+  it('keeps the port of an https origin', () => {
+    expect(displayOrigin('https://localhost:8443')).toBe('localhost:8443');
+  });
+
+  it('keeps http:// visible', () => {
+    expect(displayOrigin('http://192.168.1.5:3000')).toBe('http://192.168.1.5:3000');
+  });
+
+  it('only strips a leading https://', () => {
+    expect(displayOrigin('http://https.example')).toBe('http://https.example');
   });
 });
