@@ -33,15 +33,17 @@ export async function fetchAvatarDataUrl(
   }
   if (parsed.protocol !== 'https:' || parsed.username || parsed.password) return null;
   try {
+    // No redirects. Followed, every hop is requested before the last one can be checked: an
+    // https URL could send the extension on to plain http, on the user's network as well, and an
+    // https -> http -> https chain let whoever answered the http hop pick the picture. A picture
+    // behind a redirect is not shown.
     const res = await fetchImpl(parsed.toString(), {
       credentials: 'omit',
-      redirect: 'follow',
+      redirect: 'error',
       referrerPolicy: 'no-referrer',
       signal: AbortSignal.timeout(AVATAR_TIMEOUT_MS),
     });
     if (!res.ok) return null;
-    // Redirects are followed (image hosts often send you on to a CDN), but the last hop must be
-    // https as well: an http hop could hand back bytes anyone on the network chose.
     if (new URL(res.url || parsed.toString()).protocol !== 'https:') return null;
     const type = (res.headers.get('content-type') ?? '').split(';')[0]!.trim().toLowerCase();
     if (!IMAGE_TYPES.has(type)) return null;

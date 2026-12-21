@@ -60,12 +60,11 @@ export default defineConfig({
     // Extension pages load images only from the extension or data: URLs: profile pictures are
     // fetched once by the background (lib/avatar.ts), not on every popup open. No default-src
     // or connect-src: the background is an extension page too and needs its relay sockets.
-    // Firefox's default policy upgrades insecure requests; a custom one must say so itself.
+    // No upgrade-insecure-requests (part of Firefox's default policy): on Firefox it turned a
+    // relay on this computer, ws://localhost, into wss:// and broke it. The code itself allows
+    // only wss://, or ws:// to loopback, for relays (lib/relay-url.ts) and https for pictures.
     content_security_policy: {
-      extension_pages:
-        browser === 'firefox'
-          ? "script-src 'self'; object-src 'self'; img-src 'self' data:; upgrade-insecure-requests"
-          : "script-src 'self'; object-src 'self'; img-src 'self' data:",
+      extension_pages: "script-src 'self'; object-src 'self'; img-src 'self' data:",
     },
     ...(browser === 'firefox' && {
       browser_specific_settings: {

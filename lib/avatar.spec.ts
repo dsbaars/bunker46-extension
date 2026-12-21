@@ -46,18 +46,23 @@ describe('fetchAvatarDataUrl', () => {
     ).resolves.toBeNull();
   });
 
-  it('follows redirects that stay on https and refuses one that ends on http', async () => {
+  it('follows no redirect: every hop would be requested before it could be checked', async () => {
+    const plain = vi.fn().mockResolvedValue(response(new Uint8Array([1, 2, 3]), 'image/png'));
+    await fetchAvatarDataUrl('https://cdn.example/me.png', plain as unknown as typeof fetch);
+    expect(plain.mock.calls[0]![1]).toMatchObject({ redirect: 'error' });
+    // fetch rejects a redirect with redirect: 'error'.
+    const redirecting = vi.fn().mockRejectedValue(new TypeError('Failed to fetch'));
+    await expect(
+      fetchAvatarDataUrl('https://cdn.example/me.png', redirecting as unknown as typeof fetch)
+    ).resolves.toBeNull();
+  });
+
+  it('still refuses a response whose final URL is not https', async () => {
     const redirected = (url: string) => {
       const res = response(new Uint8Array([1, 2, 3]), 'image/png');
       Object.defineProperty(res, 'url', { value: url });
       return res;
     };
-    const toHttps = vi.fn().mockResolvedValue(redirected('https://cdn2.example/me.png'));
-    await expect(
-      fetchAvatarDataUrl('https://cdn.example/me.png', toHttps as unknown as typeof fetch)
-    ).resolves.toBe('data:image/png;base64,AQID');
-    expect(toHttps.mock.calls[0]![1]).toMatchObject({ redirect: 'follow' });
-
     const toHttp = vi.fn().mockResolvedValue(redirected('http://cdn2.example/me.png'));
     await expect(
       fetchAvatarDataUrl('https://cdn.example/me.png', toHttp as unknown as typeof fetch)
