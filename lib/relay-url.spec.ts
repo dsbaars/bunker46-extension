@@ -63,9 +63,18 @@ describe('ws:// to the local network', () => {
   afterEach(() => setLocalNetworkCleartextAllowed(false));
 
   it('is refused unless the user allows it, and public hosts stay refused', () => {
-    const urls = ['ws://192.168.1.10:4869', 'ws://bunker.local', 'ws://relay.example.com'];
+    const urls = [
+      'ws://192.168.1.10:4869',
+      'ws://bunker.local',
+      'ws://nas.lan.:7777',
+      'ws://relay.example.com',
+    ];
     expect(allowedRelayUrls(urls)).toEqual([]);
     setLocalNetworkCleartextAllowed(true);
-    expect(allowedRelayUrls(urls)).toEqual(['ws://192.168.1.10:4869', 'ws://bunker.local']);
+    expect(allowedRelayUrls(urls)).toEqual([
+      'ws://192.168.1.10:4869',
+      'ws://bunker.local',
+      'ws://nas.lan.:7777',
+    ]);
   });
 });

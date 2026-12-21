@@ -23,6 +23,11 @@ describe('isLocalNetworkHost', () => {
       'ws://relay.home.arpa',
       'ws://box.internal',
       'ws://nas:7777',
+      // Absolute names, with the dot at the end the URL parser keeps.
+      'ws://bunker.local.',
+      'ws://nas.lan.',
+      'ws://relay.home.arpa.',
+      'ws://box.internal.',
     ]) {
       expect(isLocalNetworkHost(host(url)), url).toBe(true);
     }
@@ -47,6 +52,7 @@ describe('mayUseCleartext', () => {
 
   it('allows only this computer until the user allows the local network', () => {
     expect(isLoopbackHost(host('ws://127.0.0.1'))).toBe(true);
+    expect(isLoopbackHost(host('ws://localhost.:7777'))).toBe(true);
     expect(mayUseCleartext(host('ws://localhost:7777'))).toBe(true);
     expect(mayUseCleartext(host('ws://192.168.1.10'))).toBe(false);
     setLocalNetworkCleartextAllowed(true);

@@ -27,8 +27,17 @@ export async function loadLocalNetworkSetting(): Promise<boolean> {
   return allowLocal;
 }
 
+/**
+ * A DNS name may be written absolute, with a dot at the end ("bunker.local."), which the URL
+ * parser keeps. It names the same host.
+ */
+function withoutTrailingDot(host: string): string {
+  return host.endsWith('.') ? host.slice(0, -1) : host;
+}
+
 /** `host` as URL.hostname gives it: lower case, IPv6 in brackets. */
-export function isLoopbackHost(host: string): boolean {
+export function isLoopbackHost(name: string): boolean {
+  const host = withoutTrailingDot(name);
   return (
     host === 'localhost' ||
     host.endsWith('.localhost') ||
@@ -42,7 +51,8 @@ export function isLoopbackHost(host: string): boolean {
  * 192.168/16, 169.254/16), a unique-local or link-local IPv6 address (fc00::/7, fe80::/10), a
  * name under .local, .lan, .home.arpa or .internal, or a name without a dot (local DNS).
  */
-export function isLocalNetworkHost(host: string): boolean {
+export function isLocalNetworkHost(name: string): boolean {
+  const host = withoutTrailingDot(name);
   const v4 = /^(\d{1,3})\.(\d{1,3})\.\d{1,3}\.\d{1,3}$/.exec(host);
   if (v4) {
     const [a, b] = [Number(v4[1]), Number(v4[2])];
