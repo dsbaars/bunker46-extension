@@ -65,6 +65,15 @@
   "errorConnectionFailed": {
     "message": "接続に失敗しました"
   },
+  "remoteSignerSaid": {
+    "message": "リモート署名者の応答:「$1」"
+  },
+  "relaySaid": {
+    "message": "$1 の応答:「$2」"
+  },
+  "signerNoAckOnAnyRelay": {
+    "message": "署名者はどのリレーでも接続リクエストを確認しませんでした(すべてのリレーが拒否しました)。"
+  },
   "errorGenerateUri": {
     "message": "接続 URI の生成に失敗しました"
   },

@@ -44,27 +44,62 @@ function safeNormalize(url: string): string {
 }
 
 /**
- * The connect error as the popup shows it. Words a relay or the remote signer chose are
- * labelled as theirs, quoted and cut short; the extension's own messages are shown as they are.
- * nostr-tools publishes the connect RPC with Promise.any over the relays, so when every relay
- * rejects the publish the error is an AggregateError, one reason per relay.
+ * Words a relay or the remote signer chose, apart from the label around them, so the popup can
+ * put that label in the user's language (connectErrorText). Null for the extension's own
+ * messages.
  */
-export function formatBunkerConnectionError(e: unknown, relays: string[]): string {
+export type ConnectErrorDetail =
+  | { kind: 'remoteSigner'; said: string }
+  | { kind: 'relays'; lines: { host: string; said: string }[] };
+
+export function describeBunkerConnectionError(
+  e: unknown,
+  relays: string[]
+): ConnectErrorDetail | null {
   const urls = [...new Set(relays.map(safeNormalize))];
+  // nostr-tools publishes the connect RPC with Promise.any over the relays, so when every relay
+  // rejects the publish the error is an AggregateError, one reason per relay.
   if (typeof AggregateError !== 'undefined' && e instanceof AggregateError) {
     const inner = Array.isArray(e.errors) ? e.errors : [];
     if (inner.length > 0) {
-      const lines = inner.map((err, i) => {
-        const host = (urls[i] ?? `#${i + 1}`).replace(/^wss:\/\//i, '').replace(/^ws:\/\//i, '');
-        return `${host} said "${relayText(err instanceof Error ? err.message : String(err))}"`;
-      });
-      return (
-        `Signer did not acknowledge the connect request on any relay ` +
-        `(each relay rejected the publish). ${lines.join(' · ')}`
-      );
+      return {
+        kind: 'relays',
+        lines: inner.map((err, i) => ({
+          host: (urls[i] ?? `#${i + 1}`).replace(/^wss?:\/\//i, ''),
+          said: relayText(err instanceof Error ? err.message : String(err)),
+        })),
+      };
     }
   }
-  if (e instanceof RemoteSignerError) return `The remote signer said "${relayText(e.message)}"`;
+  if (e instanceof RemoteSignerError) return { kind: 'remoteSigner', said: relayText(e.message) };
+  return null;
+}
+
+/**
+ * The connect error in English, for the background console and as the popup's fallback. Words
+ * a relay or the remote signer chose are labelled as theirs, quoted and cut short; the
+ * extension's own messages are shown as they are.
+ */
+export function formatBunkerConnectionError(e: unknown, relays: string[]): string {
+  const detail = describeBunkerConnectionError(e, relays);
+  if (detail?.kind === 'relays') {
+    const lines = detail.lines.map((l) => `${l.host} said "${l.said}"`);
+    return (
+      `Signer did not acknowledge the connect request on any relay ` +
+      `(each relay rejected the publish). ${lines.join(' · ')}`
+    );
+  }
+  if (detail?.kind === 'remoteSigner') return `The remote signer said "${detail.said}"`;
   if (e instanceof Error) return relayText(e.message, 200);
   return typeof e === 'string' ? relayText(e, 200) : 'Connection failed';
+}
+
+/** A connect error detail as the popup shows it, with the labels translated by `t`. */
+export function connectErrorText(
+  detail: ConnectErrorDetail,
+  t: (key: string, ...substitutions: string[]) => string
+): string {
+  if (detail.kind === 'remoteSigner') return t('remoteSignerSaid', detail.said);
+  const lines = detail.lines.map((l) => t('relaySaid', l.host, l.said));
+  return `${t('signerNoAckOnAnyRelay')} ${lines.join(' · ')}`;
 }

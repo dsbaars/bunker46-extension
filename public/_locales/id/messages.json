@@ -65,6 +65,15 @@
   "errorConnectionFailed": {
     "message": "Koneksi gagal"
   },
+  "remoteSignerSaid": {
+    "message": "Penanda tangan jarak jauh berkata: \"$1\""
+  },
+  "relaySaid": {
+    "message": "$1 berkata: \"$2\""
+  },
+  "signerNoAckOnAnyRelay": {
+    "message": "Penanda tangan tidak mengonfirmasi permintaan koneksi di relay mana pun (setiap relay menolaknya)."
+  },
   "errorGenerateUri": {
     "message": "Gagal membuat URI koneksi"
   },

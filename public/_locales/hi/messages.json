@@ -65,6 +65,15 @@
   "errorConnectionFailed": {
     "message": "कनेक्शन विफल"
   },
+  "remoteSignerSaid": {
+    "message": "रिमोट साइनर ने कहा: \"$1\""
+  },
+  "relaySaid": {
+    "message": "$1 ने कहा: \"$2\""
+  },
+  "signerNoAckOnAnyRelay": {
+    "message": "साइनर ने किसी भी रिले पर कनेक्ट अनुरोध की पुष्टि नहीं की (हर रिले ने इसे अस्वीकार किया)।"
+  },
   "errorGenerateUri": {
     "message": "कनेक्शन URI बनाने में विफल"
   },

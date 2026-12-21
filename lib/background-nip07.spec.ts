@@ -294,6 +294,7 @@ describe('connecting a bunker', () => {
     const res = await bg.popup({ type: 'CONNECT_BUNKER_URI', uri: BUNKER_URI });
     expect(res).toMatchObject({ success: false });
     expect(String(res.error)).toMatch(/^The remote signer said "Bunker46 security notice/);
+    expect(res.errorDetail).toMatchObject({ kind: 'remoteSigner' });
     expect(String(res.error)).not.toContain('within 10 minutes');
   });
 });

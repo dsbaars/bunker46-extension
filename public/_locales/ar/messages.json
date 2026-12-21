@@ -65,6 +65,15 @@
   "errorConnectionFailed": {
     "message": "فشل الاتصال"
   },
+  "remoteSignerSaid": {
+    "message": "قال الموقّع البعيد: \"$1\""
+  },
+  "relaySaid": {
+    "message": "قال $1: \"$2\""
+  },
+  "signerNoAckOnAnyRelay": {
+    "message": "لم يؤكد الموقّع طلب الاتصال على أي ترحيل (رفضه كل ترحيل)."
+  },
   "errorGenerateUri": {
     "message": "فشل إنشاء URI الاتصال"
   },

@@ -65,6 +65,15 @@
   "errorConnectionFailed": {
     "message": "Η σύνδεση απέτυχε"
   },
+  "remoteSignerSaid": {
+    "message": "Ο απομακρυσμένος υπογράφων είπε: \"$1\""
+  },
+  "relaySaid": {
+    "message": "Το $1 είπε: \"$2\""
+  },
+  "signerNoAckOnAnyRelay": {
+    "message": "Ο υπογράφων δεν επιβεβαίωσε το αίτημα σύνδεσης σε κανένα relay (κάθε relay το απέρριψε)."
+  },
   "errorGenerateUri": {
     "message": "Αποτυχία δημιουργίας URI σύνδεσης"
   },

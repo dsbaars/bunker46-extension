@@ -65,6 +65,15 @@
   "errorConnectionFailed": {
     "message": "Połączenie nie powiodło się"
   },
+  "remoteSignerSaid": {
+    "message": "Zdalny podpisujący odpowiedział: \"$1\""
+  },
+  "relaySaid": {
+    "message": "$1 odpowiedział: \"$2\""
+  },
+  "signerNoAckOnAnyRelay": {
+    "message": "Podpisujący nie potwierdził prośby o połączenie na żadnym przekaźniku (każdy przekaźnik ją odrzucił)."
+  },
   "errorGenerateUri": {
     "message": "Nie udało się wygenerować URI połączenia"
   },

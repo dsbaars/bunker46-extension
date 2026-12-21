@@ -65,6 +65,15 @@
   "errorConnectionFailed": {
     "message": "Savienojums neizdevās"
   },
+  "remoteSignerSaid": {
+    "message": "Attālinātais parakstītājs teica: \"$1\""
+  },
+  "relaySaid": {
+    "message": "$1 teica: \"$2\""
+  },
+  "signerNoAckOnAnyRelay": {
+    "message": "Parakstītājs neapstiprināja savienojuma pieprasījumu nevienā relejā (katrs relejs to noraidīja)."
+  },
   "errorGenerateUri": {
     "message": "Neizdevās ģenerēt savienojuma URI"
   },

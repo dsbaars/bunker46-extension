@@ -65,6 +65,15 @@
   "errorConnectionFailed": {
     "message": "Kết nối thất bại"
   },
+  "remoteSignerSaid": {
+    "message": "Người ký từ xa trả lời: \"$1\""
+  },
+  "relaySaid": {
+    "message": "$1 trả lời: \"$2\""
+  },
+  "signerNoAckOnAnyRelay": {
+    "message": "Người ký không xác nhận yêu cầu kết nối trên relay nào (mọi relay đều từ chối)."
+  },
   "errorGenerateUri": {
     "message": "Không thể tạo URI kết nối"
   },

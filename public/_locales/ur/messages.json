@@ -65,6 +65,15 @@
   "errorConnectionFailed": {
     "message": "کنکشن ناکام ہو گیا"
   },
+  "remoteSignerSaid": {
+    "message": "ریموٹ سائنر نے کہا: \"$1\""
+  },
+  "relaySaid": {
+    "message": "$1 نے کہا: \"$2\""
+  },
+  "signerNoAckOnAnyRelay": {
+    "message": "سائنر نے کسی بھی ریلے پر کنیکٹ کی درخواست کی تصدیق نہیں کی (ہر ریلے نے اسے مسترد کر دیا)۔"
+  },
   "errorGenerateUri": {
     "message": "کنکشن URI بنانے میں ناکامی"
   },

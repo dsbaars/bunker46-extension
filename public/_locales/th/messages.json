@@ -65,6 +65,15 @@
   "errorConnectionFailed": {
     "message": "การเชื่อมต่อล้มเหลว"
   },
+  "remoteSignerSaid": {
+    "message": "ผู้ลงนามระยะไกลตอบว่า: \"$1\""
+  },
+  "relaySaid": {
+    "message": "$1 ตอบว่า: \"$2\""
+  },
+  "signerNoAckOnAnyRelay": {
+    "message": "ผู้ลงนามไม่ได้ยืนยันคำขอเชื่อมต่อบนรีเลย์ใดเลย (ทุกรีเลย์ปฏิเสธ)"
+  },
   "errorGenerateUri": {
     "message": "ไม่สามารถสร้าง URI การเชื่อมต่อ"
   },

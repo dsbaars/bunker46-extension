@@ -65,6 +65,15 @@
   "errorConnectionFailed": {
     "message": "اتصال ناموفق بود"
   },
+  "remoteSignerSaid": {
+    "message": "امضاکنندهٔ راه‌دور گفت: \"$1\""
+  },
+  "relaySaid": {
+    "message": "$1 گفت: \"$2\""
+  },
+  "signerNoAckOnAnyRelay": {
+    "message": "امضاکننده درخواست اتصال را روی هیچ رله‌ای تأیید نکرد (هر رله آن را رد کرد)."
+  },
   "errorGenerateUri": {
     "message": "ایجاد URI اتصال ناموفق بود"
   },

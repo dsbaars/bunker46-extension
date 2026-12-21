@@ -65,6 +65,15 @@
   "errorConnectionFailed": {
     "message": "연결 실패"
   },
+  "remoteSignerSaid": {
+    "message": "원격 서명자의 응답: \"$1\""
+  },
+  "relaySaid": {
+    "message": "$1의 응답: \"$2\""
+  },
+  "signerNoAckOnAnyRelay": {
+    "message": "서명자가 어떤 릴레이에서도 연결 요청을 확인하지 않았습니다(모든 릴레이가 거부했습니다)."
+  },
   "errorGenerateUri": {
     "message": "연결 URI 생성 실패"
   },

@@ -15,7 +15,12 @@ import { allowedRelayUrls } from '@/lib/relay-url';
 import { switchRelaysChecked } from '@/lib/nip46-switch-relays';
 import { newestEventWithin } from '@/lib/newest-event';
 import { cleanProfileName } from '@/lib/profile-name';
-import { formatBunkerConnectionError, fromRemoteSigner } from '@/lib/bunker-error';
+import {
+  describeBunkerConnectionError,
+  formatBunkerConnectionError,
+  fromRemoteSigner,
+  type ConnectErrorDetail,
+} from '@/lib/bunker-error';
 import { fetchAvatarDataUrl } from '@/lib/avatar';
 import { normalizeBunker46BaseUrl } from '@/lib/bunker46-url';
 import {
@@ -1132,6 +1137,7 @@ async function connectWithBunkerUri(
   signerPubkey?: string;
   profileId?: string;
   error?: string;
+  errorDetail?: ConnectErrorDetail;
   permissionsCleared?: boolean;
 }> {
   // Captured before the first await: the generation this connection may install into,
@@ -1283,7 +1289,12 @@ async function connectWithBunkerUri(
     else pool?.destroy();
     if (relaysForError.length) logBunkerFailure('connectWithBunkerUri failed', e, relaysForError);
     else console.error(BUNKER_LOG_PREFIX, 'connectWithBunkerUri failed (no relays context)', e);
-    return { success: false, error: formatBunkerConnectionError(e, relaysForError) };
+    return {
+      success: false,
+      error: formatBunkerConnectionError(e, relaysForError),
+      // Lets the popup label a relay's or the signer's words in the user's language.
+      errorDetail: describeBunkerConnectionError(e, relaysForError) ?? undefined,
+    };
   }
 }
 

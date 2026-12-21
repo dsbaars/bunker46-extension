@@ -65,6 +65,15 @@
   "errorConnectionFailed": {
     "message": "Anslutningen misslyckades"
   },
+  "remoteSignerSaid": {
+    "message": "Fjärrsigneraren sa: \"$1\""
+  },
+  "relaySaid": {
+    "message": "$1 sa: \"$2\""
+  },
+  "signerNoAckOnAnyRelay": {
+    "message": "Signeraren bekräftade inte anslutningsbegäran på något relä (varje relä avvisade den)."
+  },
   "errorGenerateUri": {
     "message": "Det gick inte att skapa anslutnings-URI"
   },

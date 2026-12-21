@@ -65,6 +65,15 @@
   "errorConnectionFailed": {
     "message": "Verbinding mislukt"
   },
+  "remoteSignerSaid": {
+    "message": "De externe ondertekenaar zei: \"$1\""
+  },
+  "relaySaid": {
+    "message": "$1 zei: \"$2\""
+  },
+  "signerNoAckOnAnyRelay": {
+    "message": "De ondertekenaar heeft het verbindingsverzoek op geen enkele relay bevestigd (elke relay heeft het geweigerd)."
+  },
   "errorGenerateUri": {
     "message": "Kon verbindings-URI niet genereren"
   },

@@ -65,6 +65,15 @@
   "errorConnectionFailed": {
     "message": "A kapcsolat sikertelen"
   },
+  "remoteSignerSaid": {
+    "message": "A távoli aláíró ezt mondta: \"$1\""
+  },
+  "relaySaid": {
+    "message": "$1 ezt mondta: \"$2\""
+  },
+  "signerNoAckOnAnyRelay": {
+    "message": "Az aláíró egyik relén sem igazolta vissza a csatlakozási kérést (minden relé elutasította)."
+  },
   "errorGenerateUri": {
     "message": "Nem sikerült a kapcsolati URI létrehozása"
   },

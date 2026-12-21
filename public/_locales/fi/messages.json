@@ -65,6 +65,15 @@
   "errorConnectionFailed": {
     "message": "Yhteys epäonnistui"
   },
+  "remoteSignerSaid": {
+    "message": "Etäallekirjoittaja sanoi: \"$1\""
+  },
+  "relaySaid": {
+    "message": "$1 sanoi: \"$2\""
+  },
+  "signerNoAckOnAnyRelay": {
+    "message": "Allekirjoittaja ei vahvistanut yhteyspyyntöä missään välittimessä (jokainen välitin hylkäsi sen)."
+  },
   "errorGenerateUri": {
     "message": "Yhteys-URI:n luominen epäonnistui"
   },

@@ -65,6 +65,15 @@
   "errorConnectionFailed": {
     "message": "Forbindelsen mislykkedes"
   },
+  "remoteSignerSaid": {
+    "message": "Fjernunderskriveren sagde: \"$1\""
+  },
+  "relaySaid": {
+    "message": "$1 sagde: \"$2\""
+  },
+  "signerNoAckOnAnyRelay": {
+    "message": "Underskriveren bekræftede ikke forbindelsesanmodningen på noget relæ (hvert relæ afviste den)."
+  },
   "errorGenerateUri": {
     "message": "Kunne ikke generere forbindelses-URI"
   },

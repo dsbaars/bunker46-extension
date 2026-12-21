@@ -65,6 +65,15 @@
   "errorConnectionFailed": {
     "message": "Pripojenie zlyhalo"
   },
+  "remoteSignerSaid": {
+    "message": "Vzdialený podpisovač povedal: \"$1\""
+  },
+  "relaySaid": {
+    "message": "$1 povedal: \"$2\""
+  },
+  "signerNoAckOnAnyRelay": {
+    "message": "Podpisovač nepotvrdil žiadosť o pripojenie na žiadnom relayi (každý relay ju odmietol)."
+  },
   "errorGenerateUri": {
     "message": "Nepodarilo sa vygenerovať URI pripojenia"
   },

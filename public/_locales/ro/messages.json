@@ -65,6 +65,15 @@
   "errorConnectionFailed": {
     "message": "Conexiunea a eșuat"
   },
+  "remoteSignerSaid": {
+    "message": "Semnatarul de la distanță a spus: \"$1\""
+  },
+  "relaySaid": {
+    "message": "$1 a spus: \"$2\""
+  },
+  "signerNoAckOnAnyRelay": {
+    "message": "Semnatarul nu a confirmat cererea de conectare pe niciun releu (fiecare releu a respins-o)."
+  },
   "errorGenerateUri": {
     "message": "Generarea URI de conexiune a eșuat"
   },
